@@ -181,6 +181,59 @@ public static class SchemaColumnRepair
             CREATE INDEX [IX_RadiusEndpoints_NetworkId]
                 ON [dbo].[RadiusEndpoints] ([NetworkId]);
             """, logger, ct);
+
+        await EnsureTwoFactorDefaultOffAsync(db, logger, ct);
+    }
+
+    /// <summary>
+    /// التحقق بخطوتين يبقى غير مفعّل افتراضياً. يُطفأ مرة واحدة للحسابات التي فُرض عليها سابقاً،
+    /// ثم يبقى اختيار صاحب الحساب بعد ذلك.
+    /// </summary>
+    private static async Task EnsureTwoFactorDefaultOffAsync(
+        ApplicationDbContext db,
+        ILogger? logger,
+        CancellationToken ct)
+    {
+        await EnsureTableAsync(db, "AppRuntimeFlags", """
+            CREATE TABLE [dbo].[AppRuntimeFlags] (
+                [FlagName] nvarchar(80) NOT NULL,
+                [AppliedAtUtc] datetime2 NOT NULL CONSTRAINT [DF_AppRuntimeFlags_AppliedAtUtc] DEFAULT (SYSUTCDATETIME()),
+                CONSTRAINT [PK_AppRuntimeFlags] PRIMARY KEY ([FlagName])
+            );
+            """, logger, ct);
+
+        int alreadyApplied = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(1) AS [Value]
+                FROM [dbo].[AppRuntimeFlags]
+                WHERE [FlagName] = N'TwoFactorDefaultOff'
+                """)
+            .SingleAsync(ct);
+
+        if (alreadyApplied > 0)
+        {
+            return;
+        }
+
+        int disabled = await db.Database.ExecuteSqlRawAsync(
+            """
+            UPDATE [dbo].[AspNetUsers]
+            SET [TwoFactorEnabled] = 0
+            WHERE [TwoFactorEnabled] = 1;
+            """,
+            ct);
+
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO [dbo].[AppRuntimeFlags] ([FlagName], [AppliedAtUtc])
+            VALUES (N'TwoFactorDefaultOff', SYSUTCDATETIME());
+            """,
+            ct);
+
+        logger?.LogInformation(
+            "التحقق بخطوتين أُعيد إلى غير مفعّل افتراضياً. الحسابات التي كانت مفعّلة: {Count}.",
+            disabled);
     }
 
     private static async Task EnsureColumnAsync(

@@ -41,6 +41,13 @@ public sealed class HardeningFollowUpTests
         {
             Assert.Contains("\"EnforceForRoles\": []", defaults);
         }
+
+        string repair = File.ReadAllText(Find("RadaTik", "Data", "SchemaColumnRepair.cs"));
+        Assert.Contains("TwoFactorDefaultOff", repair);
+        Assert.Contains("SET [TwoFactorEnabled] = 0", repair);
+
+        string settings = File.ReadAllText(Find("RadaTik", "Views", "Shared", "Components", "TwoFactorSettings", "Default.cshtml"));
+        Assert.Contains("غير مفعّل افتراضياً", settings);
     }
 
     [Fact]
