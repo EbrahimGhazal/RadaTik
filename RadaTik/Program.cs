@@ -150,7 +150,7 @@ namespace RadaTik
 
             builder.Services.AddMemoryCache();
 
-            // Configure DbContext with SQL Server + مزامنة MikroTik التلقائية
+            // Configure DbContext with SQL Server + durable MikroTik sync outbox
             builder.Services.AddSingleton<IMikroTikSyncQueue, MikroTikSyncQueue>();
             builder.Services.AddScoped<MikroTikSaveChangesInterceptor>();
             builder.Services.AddSingleton<RadaTik.Services.Notifications.INativePushQueue, RadaTik.Services.Notifications.NativePushQueue>();

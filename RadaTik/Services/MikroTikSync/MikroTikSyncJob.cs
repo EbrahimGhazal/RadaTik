@@ -5,6 +5,9 @@ namespace RadaTik.Services.MikroTikSync;
 /// </summary>
 public sealed class MikroTikSyncJob
 {
+    /// <summary>معرف صف الطابور الدائم. صفر للمهام غير المحفوظة في الاختبارات.</summary>
+    public long OutboxId { get; set; }
+
     /// <summary>نوع الكيان: Client أو Profile</summary>
     public string EntityType { get; set; } = null!;
 
@@ -31,5 +34,7 @@ public enum MikroTikSyncAction
 {
     Add,
     Update,
+    /// <summary>تفعيل/تعطيل فقط دون المساس بكلمة السر أو البروفايل على السيرفر.</summary>
+    SetActiveStatus,
     Delete
 }

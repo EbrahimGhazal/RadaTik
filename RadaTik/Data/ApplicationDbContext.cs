@@ -98,6 +98,7 @@ namespace RadaTik.Data
         public DbSet<CompanyComplaintContact> CompanyComplaintContacts { get; set; }
         public DbSet<CalibrationScenario> CalibrationScenarios { get; set; }
         public DbSet<CalibrationSessionRecord> CalibrationSessions { get; set; }
+        public DbSet<MikroTikSyncOutboxItem> MikroTikSyncOutboxItems { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

@@ -39,7 +39,7 @@ public sealed class MikroTikSaveChangesInterceptor : SaveChangesInterceptor
     {
         if (result > 0)
         {
-            EnqueueCapturedJobs();
+            EnqueueCapturedJobsAsync().GetAwaiter().GetResult();
         }
         else
         {
@@ -50,14 +50,14 @@ public sealed class MikroTikSaveChangesInterceptor : SaveChangesInterceptor
         return result;
     }
 
-    public override ValueTask<int> SavedChangesAsync(
+    public override async ValueTask<int> SavedChangesAsync(
         SaveChangesCompletedEventData eventData,
         int result,
         CancellationToken cancellationToken = default)
     {
         if (result > 0)
         {
-            EnqueueCapturedJobs(cancellationToken);
+            await EnqueueCapturedJobsAsync(cancellationToken);
         }
         else
         {
@@ -65,7 +65,7 @@ public sealed class MikroTikSaveChangesInterceptor : SaveChangesInterceptor
             _pendingProfiles.Clear();
         }
 
-        return ValueTask.FromResult(result);
+        return result;
     }
 
     private void CapturePendingJobs(DbContext? context)
@@ -94,7 +94,10 @@ public sealed class MikroTikSaveChangesInterceptor : SaveChangesInterceptor
                 continue;
             }
 
-            _pendingClients.Add(new CapturedClientChange(entry.Entity, ToAction(entry.State)));
+            MikroTikSyncAction action = entry.State == EntityState.Modified && IsActiveStatusOnlyChange(entry)
+                ? MikroTikSyncAction.SetActiveStatus
+                : ToAction(entry.State);
+            _pendingClients.Add(new CapturedClientChange(entry.Entity, action));
         }
 
         foreach (Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<Profile> entry in context.ChangeTracker.Entries<Profile>())
@@ -108,44 +111,49 @@ public sealed class MikroTikSaveChangesInterceptor : SaveChangesInterceptor
         }
     }
 
-    private void EnqueueCapturedJobs(CancellationToken cancellationToken = default)
+    private async Task EnqueueCapturedJobsAsync(CancellationToken cancellationToken = default)
     {
-        foreach (CapturedClientChange change in _pendingClients)
+        try
         {
-            if (change.Action != MikroTikSyncAction.Delete && change.Client.Id <= 0)
+            foreach (CapturedClientChange change in _pendingClients)
             {
-                continue;
+                if (change.Action != MikroTikSyncAction.Delete && change.Client.Id <= 0)
+                {
+                    continue;
+                }
+
+                await _queue.EnqueueAsync(new MikroTikSyncJob
+                {
+                    EntityType = nameof(Client),
+                    EntityId = change.Client.Id,
+                    Action = change.Action,
+                    ServerId = change.Client.MikroTikServerId,
+                    UserName = change.Client.UserName
+                }, cancellationToken);
             }
 
-            _ = _queue.EnqueueAsync(new MikroTikSyncJob
+            foreach (CapturedProfileChange change in _pendingProfiles)
             {
-                EntityType = nameof(Client),
-                EntityId = change.Client.Id,
-                Action = change.Action,
-                ServerId = change.Client.MikroTikServerId,
-                UserName = change.Client.UserName
-            }, cancellationToken);
-        }
+                if (change.Action != MikroTikSyncAction.Delete && change.Profile.Id <= 0)
+                {
+                    continue;
+                }
 
-        foreach (CapturedProfileChange change in _pendingProfiles)
-        {
-            if (change.Action != MikroTikSyncAction.Delete && change.Profile.Id <= 0)
-            {
-                continue;
+                await _queue.EnqueueAsync(new MikroTikSyncJob
+                {
+                    EntityType = nameof(Profile),
+                    EntityId = change.Profile.Id,
+                    Action = change.Action,
+                    ServerId = change.Profile.MikroTikServerId,
+                    ProfileName = change.Profile.Name
+                }, cancellationToken);
             }
-
-            _ = _queue.EnqueueAsync(new MikroTikSyncJob
-            {
-                EntityType = nameof(Profile),
-                EntityId = change.Profile.Id,
-                Action = change.Action,
-                ServerId = change.Profile.MikroTikServerId,
-                ProfileName = change.Profile.Name
-            }, cancellationToken);
         }
-
-        _pendingClients.Clear();
-        _pendingProfiles.Clear();
+        finally
+        {
+            _pendingClients.Clear();
+            _pendingProfiles.Clear();
+        }
     }
 
     private static readonly HashSet<string> MikroTikIdentityProperties =
@@ -156,15 +164,40 @@ public sealed class MikroTikSaveChangesInterceptor : SaveChangesInterceptor
         nameof(Client.ProfileName),
         nameof(Client.MikroTikServerId),
         nameof(Client.IsActive),
-        nameof(Client.AccountExpirationDate),
         nameof(Client.Service),
         nameof(Client.Address)
+    ];
+
+    /// <summary>
+    /// تغيير تاريخ الانتهاء وحده لا يُزامَن مع MikroTik (الصلاحية تُدار في التطبيق؛
+    /// مسار التجديد يستدعي RenewPPPoESubscription مباشرة).
+    /// </summary>
+    private static readonly HashSet<string> ActiveStatusOnlyProperties =
+    [
+        nameof(Client.IsActive)
     ];
 
     private static bool HasMikroTikIdentityChange(
         Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<Client> entry) =>
         entry.Properties.Any(property =>
             property.IsModified && MikroTikIdentityProperties.Contains(property.Metadata.Name));
+
+    /// <summary>
+    /// عند تفعيل/تعطيل المشترك فقط، لا ندفع كلمة سر التطبيق إلى السيرفر
+    /// (كلمة سر السيرفر قد تختلف عن التطبيق).
+    /// </summary>
+    private static bool IsActiveStatusOnlyChange(
+        Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<Client> entry)
+    {
+        List<string> modifiedIdentity = entry.Properties
+            .Where(property =>
+                property.IsModified && MikroTikIdentityProperties.Contains(property.Metadata.Name))
+            .Select(property => property.Metadata.Name)
+            .ToList();
+
+        return modifiedIdentity.Count > 0
+            && modifiedIdentity.All(ActiveStatusOnlyProperties.Contains);
+    }
 
     private static MikroTikSyncAction ToAction(EntityState state) => state switch
     {

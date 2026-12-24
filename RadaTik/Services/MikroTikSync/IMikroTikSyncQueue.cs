@@ -14,4 +14,10 @@ public interface IMikroTikSyncQueue
     /// استهلاك المهمة التالية (يُستدعى من BackgroundService، ينتظر حتى تصل مهمة أو إلغاء)
     /// </summary>
     ValueTask<MikroTikSyncJob> DequeueAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>تأكيد نجاح المهمة حتى لا تُعاد بعد إعادة التشغيل.</summary>
+    ValueTask CompleteAsync(MikroTikSyncJob job, CancellationToken cancellationToken = default);
+
+    /// <summary>تسجيل فشل المهمة مع إعادة محاولة محدودة.</summary>
+    ValueTask FailAsync(MikroTikSyncJob job, string error, CancellationToken cancellationToken = default);
 }

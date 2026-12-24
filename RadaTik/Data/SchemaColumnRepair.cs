@@ -10,6 +10,30 @@ public static class SchemaColumnRepair
 {
     public static async Task EnsurePendingColumnsAsync(ApplicationDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
+        await EnsureTableAsync(db, "MikroTikSyncOutbox", """
+            CREATE TABLE [dbo].[MikroTikSyncOutbox] (
+                [Id] bigint NOT NULL IDENTITY(1,1),
+                [EntityType] nvarchar(32) NOT NULL,
+                [EntityId] int NOT NULL,
+                [Action] int NOT NULL,
+                [ServerId] int NULL,
+                [UserName] nvarchar(128) NULL,
+                [ProfileName] nvarchar(128) NULL,
+                [Status] int NOT NULL CONSTRAINT [DF_MikroTikSyncOutbox_Status] DEFAULT (0),
+                [AttemptCount] int NOT NULL CONSTRAINT [DF_MikroTikSyncOutbox_AttemptCount] DEFAULT (0),
+                [CreatedAtUtc] datetime2 NOT NULL,
+                [AvailableAtUtc] datetime2 NOT NULL,
+                [LockedUntilUtc] datetime2 NULL,
+                [CompletedAtUtc] datetime2 NULL,
+                [LastError] nvarchar(1000) NULL,
+                CONSTRAINT [PK_MikroTikSyncOutbox] PRIMARY KEY ([Id])
+            );
+            CREATE INDEX [IX_MikroTikSyncOutbox_Status_AvailableAtUtc_Id]
+                ON [dbo].[MikroTikSyncOutbox] ([Status], [AvailableAtUtc], [Id]);
+            CREATE INDEX [IX_MikroTikSyncOutbox_EntityType_EntityId]
+                ON [dbo].[MikroTikSyncOutbox] ([EntityType], [EntityId]);
+            """, logger, ct);
+
         await EnsureColumnAsync(db, "AspNetUsers", "EmployeeDepartment", """
             ALTER TABLE [dbo].[AspNetUsers] ADD [EmployeeDepartment] int NOT NULL
                 CONSTRAINT [DF_AspNetUsers_EmployeeDepartment] DEFAULT (0);

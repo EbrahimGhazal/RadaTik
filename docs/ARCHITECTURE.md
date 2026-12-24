@@ -38,6 +38,7 @@ RadaTik/
 | Application | `Services/**` بواجهات `I*` | تنسيق DB، MikroTik، محفظة، إشعارات، بوابات |
 | Domain | `RadaTik/Domain/**` | سياسات خالصة بلا EF/HTTP (أهلية التجديد، محفظة، رسوم خادم، …) |
 | Infrastructure | `Data/`، Identity، tik4net، Background services | Persistence واتصالات خارجية |
+| MikroTik sync | `MikroTikSyncOutbox` + `MikroTikSyncBackgroundService` | مهام المزامنة تُحفظ في SQL وتُستعاد بعد إعادة التشغيل |
 
 ---
 
