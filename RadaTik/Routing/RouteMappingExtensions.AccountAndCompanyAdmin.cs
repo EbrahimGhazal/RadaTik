@@ -260,6 +260,11 @@ public static partial class RouteMappingExtensions
             defaults: new { area = "CompanyAdmin", controller = "MikroTikTraffic", action = "Index" });
 
         app.MapControllerRoute(
+            name: "networkManager-network-access",
+            pattern: "networkManager/NetworkAccess/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "NetworkAccess", action = "Index" });
+
+        app.MapControllerRoute(
             name: "networkManager-network",
             pattern: "networkManager/Network/{action=Index}/{id?}",
             defaults: new { area = "CompanyAdmin", controller = "Network", action = "Index" });

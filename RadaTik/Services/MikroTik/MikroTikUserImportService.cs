@@ -6,6 +6,7 @@ using RadaTik.Domain.Common;
 using RadaTik.Domain.ValueObjects;
 using RadaTik.Helpers;
 using RadaTik.Models;
+using RadaTik.Security;
 using RadaTik.Services.Clients;
 
 namespace RadaTik.Services.MikroTik;
@@ -14,13 +15,13 @@ namespace RadaTik.Services.MikroTik;
 public sealed class MikroTikUserImportService(
     ApplicationDbContext context,
     UserManager<ApplicationUser> userManager,
-    MikroTikUserService userService,
+    IMikroTikPppoeUserService userService,
     ILogger<MikroTikUserImportService> logger)
     : IMikroTikUserImportService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly UserManager<ApplicationUser> _userManager = userManager;
-    private readonly MikroTikUserService _userService = userService;
+    private readonly IMikroTikPppoeUserService _userService = userService;
     private readonly ILogger<MikroTikUserImportService> _logger = logger;
 
     public async Task<ImportUsersResult> ImportAllUsersToDatabase(int serverId, int networkId)
@@ -70,16 +71,13 @@ public sealed class MikroTikUserImportService(
                             existingClient.LastUpdated = DateTime.Now;
                         }
 
-                        Profile? existingProfile = await ResolveOrCreateProfileAsync(
+                        Profile? existingProfile = await ResolveExistingProfileAsync(
                             mtUser.ProfileName,
-                            serverId,
-                            networkId,
-                            profilesByName,
-                            result);
+                            profilesByName);
                         if (existingProfile == null)
                         {
                             result.FailedCount++;
-                            result.Errors.Add($"المستخدم {userName}: تعذر مزامنة البروفايل ({mtUser.ProfileName})");
+                            result.Errors.Add($"المستخدم {userName}: البروفايل «{mtUser.ProfileName}» غير موجود في صفحة البروفايلات");
                             continue;
                         }
 
@@ -97,26 +95,23 @@ public sealed class MikroTikUserImportService(
                     // موجود في الشبكة بلا ربط بالسيرفر → ربطه بدل إنشاء مكرر يفشل لاحقاً
                     if (orphansByUserName.TryGetValue(userName, out Client? orphan))
                     {
-                        Profile? orphanProfile = await ResolveOrCreateProfileAsync(
+                        Profile? orphanProfile = await ResolveExistingProfileAsync(
                             mtUser.ProfileName,
-                            serverId,
-                            networkId,
-                            profilesByName,
-                            result);
+                            profilesByName);
 
                         if (orphanProfile == null)
                         {
                             result.FailedCount++;
-                            result.Errors.Add($"المستخدم {userName}: تعذر ربط/إنشاء البروفايل ({mtUser.ProfileName})");
+                            result.Errors.Add($"المستخدم {userName}: البروفايل «{mtUser.ProfileName}» غير موجود في صفحة البروفايلات");
                             continue;
                         }
 
                         orphan.MikroTikServerId = serverId;
                         orphan.ProfileId = orphanProfile.Id;
                         orphan.ProfileName = orphanProfile.Name;
-                        orphan.Password = string.IsNullOrWhiteSpace(mtUser.Password)
-                            ? orphan.Password
-                            : mtUser.Password;
+                        orphan.Password = MikroTikSecretPassword.IsUsableRouterPassword(mtUser.Password)
+                            ? mtUser.Password
+                            : orphan.Password;
                         orphan.Service = string.IsNullOrEmpty(mtUser.Service) ? orphan.Service ?? "pppoe" : mtUser.Service;
                         orphan.Address = mtUser.Address ?? orphan.Address;
                         orphan.ConnectionStatus = mtUser.ConnectionStatus ?? orphan.ConnectionStatus;
@@ -128,18 +123,15 @@ public sealed class MikroTikUserImportService(
                         continue;
                     }
 
-                    Profile? profile = await ResolveOrCreateProfileAsync(
+                    Profile? profile = await ResolveExistingProfileAsync(
                         mtUser.ProfileName,
-                        serverId,
-                        networkId,
-                        profilesByName,
-                        result);
+                        profilesByName);
 
                     if (profile == null)
                     {
                         result.FailedCount++;
                         result.Errors.Add(
-                            $"المستخدم {userName}: لم يتم العثور على بروفايل مناسب ({mtUser.ProfileName}) وتعذر إنشاؤه");
+                            $"المستخدم {userName}: البروفايل «{mtUser.ProfileName}» غير موجود في صفحة البروفايلات — استورده أولاً ثم أعد المحاولة");
                         continue;
                     }
 
@@ -184,9 +176,9 @@ public sealed class MikroTikUserImportService(
                         Name = string.IsNullOrWhiteSpace(mtUser.Name) ? userName : mtUser.Name,
                         SID = sid,
                         UserName = userName,
-                        Password = string.IsNullOrWhiteSpace(mtUser.Password)
-                            ? MikroTikApiSupport.GenerateDefaultPassword()
-                            : mtUser.Password,
+                        Password = MikroTikSecretPassword.IsUsableRouterPassword(mtUser.Password)
+                            ? mtUser.Password
+                            : MikroTikApiSupport.GenerateDefaultPassword(),
                         ProfileId = profile.Id,
                         ProfileName = profile.Name,
                         PhoneNumber = phoneNumber,
@@ -253,7 +245,6 @@ public sealed class MikroTikUserImportService(
                 (result.DuplicateCount > 0 ? $" (منها {result.DuplicateCount} رُبط حضوراً على سيرفر إضافي بدون تكرار صف)" : "") +
                 (result.RemovedStaleDuplicateCount > 0 ? $"، أُلغي {result.RemovedStaleDuplicateCount} تكرار بعد حذفه من البرج" : "") +
                 (result.RelinkedCount > 0 ? $"، تم ربط {result.RelinkedCount} مشترك كان بلا سيرفر" : "") +
-                (result.ProfilesCreatedCount > 0 ? $"، أُنشئ {result.ProfilesCreatedCount} بروفايل تلقائياً" : "") +
                 $"، تم تخطي {result.ExistingCount} مستخدم موجود مسبقاً، وفشل استيراد {result.FailedCount} مستخدم.{userMsg}";
         }
         catch (Exception ex)
@@ -331,6 +322,24 @@ public sealed class MikroTikUserImportService(
                 .ToListAsync())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        HashSet<string> missingProfileNames = new(StringComparer.OrdinalIgnoreCase);
+
+        void NoteMissingProfile(string? profileNameRaw)
+        {
+            string? profileName = profileNameRaw?.Trim();
+            preview.MissingProfileCount++;
+            if (!string.IsNullOrWhiteSpace(profileName))
+            {
+                missingProfileNames.Add(profileName);
+            }
+        }
+
+        bool IsKnownProfile(string? profileNameRaw)
+        {
+            string? profileName = profileNameRaw?.Trim();
+            return !string.IsNullOrWhiteSpace(profileName) && profileNames.Contains(profileName);
+        }
+
         foreach (Client user in allUsers)
         {
             string? userName = user.UserName?.Trim();
@@ -345,6 +354,14 @@ public sealed class MikroTikUserImportService(
                 preview.ExistingUsersCount++;
                 if (HasMikroTikChanges(existingClient, user))
                 {
+                    string? mtProfile = user.ProfileName?.Trim();
+                    if (!string.IsNullOrWhiteSpace(mtProfile)
+                        && !string.Equals(existingClient.ProfileName, mtProfile, StringComparison.OrdinalIgnoreCase)
+                        && !profileNames.Contains(mtProfile))
+                    {
+                        NoteMissingProfile(mtProfile);
+                    }
+
                     preview.UpdatableUsersCount++;
                 }
                 continue;
@@ -352,22 +369,20 @@ public sealed class MikroTikUserImportService(
 
             if (orphanUserNames.Contains(userName))
             {
+                if (!IsKnownProfile(user.ProfileName))
+                {
+                    NoteMissingProfile(user.ProfileName);
+                    continue;
+                }
+
                 preview.RelinkableUsersCount++;
                 continue;
             }
 
-            string? profileName = user.ProfileName?.Trim();
-            if (string.IsNullOrWhiteSpace(profileName))
+            if (!IsKnownProfile(user.ProfileName))
             {
-                preview.MissingProfileCount++;
-                // سيُرفض عند الاستيراد إن لم يوجد اسم بروفايل
+                NoteMissingProfile(user.ProfileName);
                 continue;
-            }
-
-            if (!profileNames.Contains(profileName))
-            {
-                preview.MissingProfileCount++;
-                // سيُنشأ البروفايل تلقائياً عند الاستيراد → يبقى قابلاً للاستيراد
             }
 
             preview.ImportableUsersCount++;
@@ -377,10 +392,22 @@ public sealed class MikroTikUserImportService(
             }
         }
 
+        if (missingProfileNames.Count > 0)
+        {
+            preview.MissingProfileNames = missingProfileNames
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         if (preview.MissingProfileCount > 0 && string.IsNullOrWhiteSpace(preview.PreviewNote))
         {
+            string namesPart = preview.MissingProfileNames.Count > 0
+                ? string.Join("، ", preview.MissingProfileNames.Take(8))
+                  + (preview.MissingProfileNames.Count > 8 ? "…" : "")
+                : "بدون اسم بروفايل";
             preview.PreviewNote =
-                $"{preview.MissingProfileCount} مشترك بروفايلهم غير موجود في قاعدة البيانات — سيُنشأ البروفايل تلقائياً عند الاستيراد.";
+                $"لا يمكن مزامنة المشتركين قبل استيراد البروفايلات المطلوبة من صفحة البروفايلات. " +
+                $"الناقص: {namesPart}. لن يُنشأ أي بروفايل تلقائياً.";
         }
 
         return preview;
@@ -427,7 +454,7 @@ public sealed class MikroTikUserImportService(
         changed |= SetIfDifferent(client.ProfileId, profile.Id, value => client.ProfileId = value);
         changed |= SetIfDifferent(client.ProfileName, profile.Name, value => client.ProfileName = value);
 
-        if (!string.IsNullOrWhiteSpace(mikroTikUser.Password))
+        if (MikroTikSecretPassword.IsUsableRouterPassword(mikroTikUser.Password))
         {
             changed |= SetIfDifferent(client.Password, mikroTikUser.Password, value => client.Password = value);
         }
@@ -479,7 +506,7 @@ public sealed class MikroTikUserImportService(
     {
         return (!string.IsNullOrWhiteSpace(mikroTikUser.ProfileName) &&
                 !string.Equals(client.ProfileName, mikroTikUser.ProfileName, StringComparison.OrdinalIgnoreCase))
-            || (!string.IsNullOrWhiteSpace(mikroTikUser.Password) &&
+            || (MikroTikSecretPassword.IsUsableRouterPassword(mikroTikUser.Password) &&
                 !string.Equals(client.Password, mikroTikUser.Password, StringComparison.Ordinal))
             || (!string.IsNullOrWhiteSpace(mikroTikUser.Service) &&
                 !string.Equals(client.Service, mikroTikUser.Service, StringComparison.Ordinal))
@@ -522,53 +549,21 @@ public sealed class MikroTikUserImportService(
         return map;
     }
 
-    private async Task<Profile?> ResolveOrCreateProfileAsync(
+    /// <summary>
+    /// يربط المشترك ببروفايل موجود مسبقاً في صفحة البروفايلات فقط — دون إنشاء عشوائي.
+    /// </summary>
+    private static Task<Profile?> ResolveExistingProfileAsync(
         string? profileNameRaw,
-        int serverId,
-        int networkId,
-        Dictionary<string, Profile> profilesByName,
-        ImportUsersResult result)
+        Dictionary<string, Profile> profilesByName)
     {
         string? profileName = profileNameRaw?.Trim();
         if (string.IsNullOrWhiteSpace(profileName))
         {
-            return null;
+            return Task.FromResult<Profile?>(null);
         }
 
-        if (profilesByName.TryGetValue(profileName, out Profile? existing))
-        {
-            return existing;
-        }
-
-        Profile stub = new()
-        {
-            Name = profileName,
-            Description = $"أُنشئ تلقائياً أثناء استيراد المشتركين — {DateTime.Now:yyyy-MM-dd}",
-            Type = ProfileType.Internet,
-            BillingCycle = BillingCycle.Monthly,
-            Price = 100m,
-            VATPercentage = 15,
-            DownloadSpeed = 1,
-            DownloadSpeedUnit = SpeedUnit.Mbps,
-            UploadSpeed = 1,
-            UploadSpeedUnit = SpeedUnit.Mbps,
-            MikroTikServerId = serverId,
-            NetworkId = networkId,
-            IsSyncedWithMikroTik = false,
-            IsActive = true,
-            CreatedDate = DateTime.Now,
-            UpdatedDate = DateTime.Now
-        };
-
-        _context.Profiles.Add(stub);
-        await _context.SaveChangesAsync();
-        profilesByName[profileName] = stub;
-        result.ProfilesCreatedCount++;
-        _logger.LogInformation(
-            "أُنشئ بروفايل تلقائي {ProfileName} للخادم {ServerId} أثناء استيراد المشتركين",
-            profileName,
-            serverId);
-        return stub;
+        profilesByName.TryGetValue(profileName, out Profile? existing);
+        return Task.FromResult(existing);
     }
 
     private void DetachAddedEntities()
@@ -634,16 +629,24 @@ public sealed class MikroTikUserImportService(
 
                         if (!string.IsNullOrWhiteSpace(client.Password))
                         {
-                            string token = await _userManager.GeneratePasswordResetTokenAsync(existingUser);
-                            IdentityResult resetResult = await _userManager.ResetPasswordAsync(
-                                existingUser,
-                                token,
-                                client.Password);
-                            if (!resetResult.Succeeded)
+                            if (!ClientPasswordRules.MeetsMinimum(client.Password))
                             {
-                                result.UsersFailedCount++;
                                 result.Errors.Add(
-                                    $"المستخدم {client.UserName}: تعذر مطابقة كلمة مرور المنصة ({string.Join(", ", resetResult.Errors.Select(e => e.Description))})");
+                                    $"المستخدم {client.UserName}: {ClientPasswordRules.ShortMikroTikPortalMessage}");
+                            }
+                            else
+                            {
+                                string token = await _userManager.GeneratePasswordResetTokenAsync(existingUser);
+                                IdentityResult resetResult = await _userManager.ResetPasswordAsync(
+                                    existingUser,
+                                    token,
+                                    client.Password);
+                                if (!resetResult.Succeeded)
+                                {
+                                    result.UsersFailedCount++;
+                                    result.Errors.Add(
+                                        $"المستخدم {client.UserName}: تعذر مطابقة كلمة مرور المنصة ({string.Join(", ", resetResult.Errors.Select(e => e.Description))})");
+                                }
                             }
                         }
 
@@ -667,6 +670,14 @@ public sealed class MikroTikUserImportService(
                     NetworkId = client.NetworkId,
                     MustChangePassword = true
                 };
+
+                if (!ClientPasswordRules.MeetsMinimum(client.Password))
+                {
+                    result.UsersFailedCount++;
+                    result.Errors.Add(
+                        $"المستخدم {client.UserName}: {ClientPasswordRules.ShortMikroTikPortalMessage}");
+                    continue;
+                }
 
                 IdentityResult createResult = await _userManager.CreateAsync(appUser, client.Password!);
                 if (!createResult.Succeeded)

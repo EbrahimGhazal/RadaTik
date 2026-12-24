@@ -173,8 +173,8 @@ namespace RadaTik
             // Configure Identity
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
-                // حد Identity المنخفض يسمح بمزامنة كلمات مرور MikroTik القصيرة للمشتركين.
-                // الحسابات غير المرتبطة بمشترك تُراجع في StrongPasswordValidator.
+                // حد Identity ثمانية أحرف لحسابات الدخول. سر MikroTik الأقصر لا يُنسخ إلى البوابة.
+                // الحسابات غير المرتبطة بمشترك تُراجع أيضاً في StrongPasswordValidator.
                 ClientPasswordRules.ConfigureIdentityOptions(options.Password);
 
                 // User settings
@@ -195,6 +195,7 @@ namespace RadaTik
 
             builder.Services.AddScoped<TwoFactorDeviceRememberCookie>();
             builder.Services.AddScoped<IPasswordValidator<ApplicationUser>, StrongPasswordValidator>();
+            builder.Services.AddScoped<IPasswordValidator<ApplicationUser>, ClientPasswordValidator>();
 
             // Cookie settings
             builder.Services.ConfigureApplicationCookie(options =>

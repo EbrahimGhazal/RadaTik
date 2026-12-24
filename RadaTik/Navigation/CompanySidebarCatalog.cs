@@ -507,7 +507,7 @@ public static class CompanySidebarCatalog
         Audience = NavAudience.Admin,
         ExpandControllers =
         [
-            "Network", "Profile", "PriceOffers", "MikroTikServers", "MikroTikTraffic", "Sector", "Receiver", "AntennaCalibration"
+            "Network", "Profile", "PriceOffers", "MikroTikServers", "MikroTikTraffic", "NetworkAccess", "Sector", "Receiver", "AntennaCalibration"
         ],
         Entries =
         [
@@ -527,7 +527,7 @@ public static class CompanySidebarCatalog
                 feature: FeatureKeys.Profiles,
                 permission: "PriceOffers.View",
                 activeControllers: ["PriceOffers"])),
-            Dropdown("MikroTik", "fas fa-server", ["MikroTikServers", "MikroTikTraffic"], NavAudience.Admin,
+            Dropdown("MikroTik", "fas fa-server", ["MikroTikServers", "MikroTikTraffic", "NetworkAccess"], NavAudience.Admin,
                 visibleWhen: ctx => ctx.CanMikroTik,
                 children:
                 [
@@ -549,7 +549,13 @@ public static class CompanySidebarCatalog
                         routeValues: ActionId("Index"),
                         feature: FeatureKeys.MikroTikServers,
                         requiresNetworkAdmin: true,
-                        activeControllers: ["MikroTikTraffic"])
+                        activeControllers: ["MikroTikTraffic"]),
+                    Link("admin-network-access", "العناوين والدخول", "fas fa-diagram-project", NavAudience.Admin,
+                        route: "networkManager-network-access",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.MikroTikServers,
+                        requiresNetworkAdmin: true,
+                        activeControllers: ["NetworkAccess"])
                 ]),
             Dropdown("المرسلات", "fas fa-broadcast-tower", ["Sector"], NavAudience.Admin,
                 visibleWhen: ctx => ctx.CanSectors,

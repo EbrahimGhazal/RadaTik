@@ -268,6 +268,7 @@ internal static class ServiceRegistrationExtensions
         services.AddScoped<Services.Auth.IPasswordResetAudienceDirectory, Services.Auth.PasswordResetAudienceDirectory>();
         services.AddScoped<Services.Auth.IPasswordResetIdentityResolver, Services.Auth.PasswordResetIdentityResolver>();
         services.AddScoped<Services.Auth.IClientPortalCredentialAligner, Services.Auth.ClientPortalCredentialAligner>();
+        services.AddScoped<Services.NetworkAccess.INetworkAccessService, Services.NetworkAccess.NetworkAccessService>();
         services.AddScoped<IClientWalletTopUpApprovalService, ClientWalletTopUpApprovalService>();
         services.AddScoped<Services.Clients.IClientSelectedExportService, Services.Clients.ClientSelectedExportService>();
         services.AddScoped<Services.Clients.IClientRowSnapshotService, Services.Clients.ClientRowSnapshotService>();

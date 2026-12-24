@@ -1,0 +1,146 @@
+@using RadaTik.Services.NetworkAccess
+@{
+    ViewData["Title"] = "Hotspot";
+    var servers = ViewBag.Servers as IReadOnlyList<NetworkAccessServerOption> ?? [];
+    int? selectedServerId = ViewBag.SelectedServerId as int?;
+    var hotspotServers = ViewBag.HotspotServers as MikroTikLiveReadResult;
+    var hotspotUsers = ViewBag.HotspotUsers as MikroTikLiveReadResult;
+    var hotspotActive = ViewBag.HotspotActive as MikroTikLiveReadResult;
+}
+<link rel="stylesheet" href="~/css/network-access.css" asp-append-version="true" />
+<div class="network-access-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-wifi"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">Hotspot</h1>
+                <p class="sys-hero-subtitle mb-0">قراءة خوادم Hotspot والمستخدمين والجلسات النشطة من MikroTik. التعديل يبقى على الراوتر.</p>
+            </div>
+        </div>
+    </div>
+    <partial name="_NetworkAccessNav" />
+
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-4">
+            <select class="form-select" name="serverId">
+                @foreach (NetworkAccessServerOption server in servers)
+                {
+                    if (selectedServerId == server.Id)
+                    {
+                        <option value="@server.Id" selected>@server.Name</option>
+                    }
+                    else
+                    {
+                        <option value="@server.Id">@server.Name</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-2"><button class="btn btn-outline-secondary" type="submit">قراءة</button></div>
+    </form>
+
+    @if (servers.Count == 0)
+    {
+        <div class="alert alert-secondary">لا يوجد خادم MikroTik نشط في نطاق الشركة.</div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h6">خوادم Hotspot</h2>
+            @if (hotspotServers is { Succeeded: false })
+            {
+                <p class="text-danger mb-0">@hotspotServers.Error</p>
+            }
+            else if (hotspotServers == null || hotspotServers.Rows.Count == 0)
+            {
+                <p class="text-muted mb-0">لا توجد سجلات.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>الاسم</th><th>الواجهة</th><th>المجمع</th><th>معطّل</th></tr></thead>
+                        <tbody>
+                        @foreach (MikroTikLiveRow row in hotspotServers.Rows)
+                        {
+                            <tr>
+                                <td>@row.Get("name")</td>
+                                <td>@row.Get("interface")</td>
+                                <td>@row.Get("address-pool")</td>
+                                <td>@row.Get("disabled")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h6">مستخدمو Hotspot</h2>
+            @if (hotspotUsers is { Succeeded: false })
+            {
+                <p class="text-danger mb-0">@hotspotUsers.Error</p>
+            }
+            else if (hotspotUsers == null || hotspotUsers.Rows.Count == 0)
+            {
+                <p class="text-muted mb-0">لا توجد سجلات.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>المستخدم</th><th>البروفايل</th><th>معطّل</th><th>ملاحظة</th></tr></thead>
+                        <tbody>
+                        @foreach (MikroTikLiveRow row in hotspotUsers.Rows)
+                        {
+                            <tr>
+                                <td>@row.Get("name")</td>
+                                <td>@row.Get("profile")</td>
+                                <td>@row.Get("disabled")</td>
+                                <td>@row.Get("comment")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h2 class="h6">الجلسات النشطة</h2>
+            @if (hotspotActive is { Succeeded: false })
+            {
+                <p class="text-danger mb-0">@hotspotActive.Error</p>
+            }
+            else if (hotspotActive == null || hotspotActive.Rows.Count == 0)
+            {
+                <p class="text-muted mb-0">لا توجد سجلات.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>المستخدم</th><th>العنوان</th><th>MAC</th><th>المدة</th><th>الخادم</th></tr></thead>
+                        <tbody>
+                        @foreach (MikroTikLiveRow row in hotspotActive.Rows)
+                        {
+                            <tr>
+                                <td>@row.Get("user")</td>
+                                <td>@row.Get("address")</td>
+                                <td>@row.Get("mac-address")</td>
+                                <td>@row.Get("uptime")</td>
+                                <td>@row.Get("server")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

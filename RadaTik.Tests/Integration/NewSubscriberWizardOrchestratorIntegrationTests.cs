@@ -54,7 +54,7 @@ public class NewSubscriberWizardOrchestratorIntegrationTests
             Name = "Existing",
             SID = "111",
             UserName = "dup-user",
-            Password = "secret",
+            Password = "secret12",
             ProfileId = 11,
             ProfileName = "P-A",
             PhoneNumber = "099",
@@ -155,7 +155,7 @@ public class NewSubscriberWizardOrchestratorIntegrationTests
 
         Mock<IMikroTikPppoeUserService> mikroTik = new(MockBehavior.Strict);
         mikroTik
-            .Setup(m => m.AddPPPoEUser(It.Is<Client>(c => c.UserName == "tower-user")))
+            .Setup(m => m.AddPPPoEUser(It.Is<Client>(c => c.UserName == "tower-user"), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("فشل الاتصال بالخادم 10.0.0.1 بعد 3 محاولات"));
 
         NewSubscriberWizardOrchestrator orchestrator = BuildOrchestrator(
@@ -199,7 +199,7 @@ public class NewSubscriberWizardOrchestratorIntegrationTests
 
         Mock<IMikroTikPppoeUserService> mikroTik = new(MockBehavior.Strict);
         mikroTik
-            .Setup(m => m.AddPPPoEUser(It.Is<Client>(c => c.UserName == "existing-mt")))
+            .Setup(m => m.AddPPPoEUser(It.Is<Client>(c => c.UserName == "existing-mt"), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("المستخدم existing-mt موجود مسبقاً في الخادم"));
 
         NewSubscriberWizardOrchestrator orchestrator = BuildOrchestrator(
@@ -307,6 +307,65 @@ public class NewSubscriberWizardOrchestratorIntegrationTests
         Assert.Equal(0, await db.Clients.CountAsync(c => c.UserName == "wrong-profile"));
     }
 
+    [Fact]
+    public async Task CreateSubscriberAsync_WhenOrphanPortalUserExists_ReclaimsAndSucceeds()
+    {
+        await using ApplicationDbContext db = CreateDbContext();
+        SeedCompanyScope(db);
+        db.Users.Add(new ApplicationUser
+        {
+            Id = "orphan-wiz",
+            UserName = "reuse-wiz",
+            NormalizedUserName = "REUSE-WIZ",
+            Email = "reuse-wiz@radatik.local",
+            ClientId = 404,
+            NetworkId = 2,
+            FullName = "reuse-wiz"
+        });
+        await db.SaveChangesAsync();
+
+        Mock<UserManager<ApplicationUser>> userManager = BuildUserManagerMock();
+        userManager.Setup(m => m.FindByNameAsync(It.IsAny<string>()))
+            .Returns((string name) => Task.FromResult(db.Users.FirstOrDefault(u => u.UserName == name)));
+        userManager.Setup(m => m.GetRolesAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync([RoleNames.Client]);
+        userManager.Setup(m => m.DeleteAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync(IdentityResult.Success)
+            .Callback<ApplicationUser>(user =>
+            {
+                ApplicationUser? tracked = db.Users.FirstOrDefault(u => u.Id == user.Id);
+                if (tracked != null)
+                {
+                    db.Users.Remove(tracked);
+                    db.SaveChanges();
+                }
+            });
+        userManager.Setup(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()))
+            .ReturnsAsync(IdentityResult.Success);
+        userManager.Setup(m => m.AddToRoleAsync(It.IsAny<ApplicationUser>(), "Client"))
+            .ReturnsAsync(IdentityResult.Success);
+
+        Mock<IMikroTikPppoeUserService> mikroTik = new(MockBehavior.Strict);
+        NewSubscriberWizardOrchestrator orchestrator = BuildOrchestrator(
+            db,
+            userManager,
+            mikroTik,
+            BuildInvoiceMock(),
+            BuildUsageChargeMock());
+
+        NewSubscriberWizardOrchestrator.CreateSubscriberResult result = await orchestrator.CreateSubscriberAsync(
+            BuildClient("reuse-wiz", serverId: null),
+            new ApplicationUser { Id = "actor-1", UserName = "admin" },
+            networkId: 2,
+            path: NewSubscriberWizardPath.TowerDirect,
+            dbUserName: null,
+            dbPassword: null);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.NotNull(await db.Clients.SingleOrDefaultAsync(c => c.UserName == "reuse-wiz"));
+        userManager.Verify(m => m.DeleteAsync(It.Is<ApplicationUser>(u => u.Id == "orphan-wiz")), Times.Once);
+    }
+
     private static ApplicationDbContext CreateDbContext()
     {
         DbContextOptions<ApplicationDbContext> options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -343,7 +402,7 @@ public class NewSubscriberWizardOrchestratorIntegrationTests
             Name = "Test Client",
             SID = "123456",
             UserName = userName,
-            Password = "123456",
+            Password = "12345678",
             ProfileId = 10,
             PhoneNumber = "0999999999",
             MikroTikServerId = serverId,
@@ -359,6 +418,25 @@ public class NewSubscriberWizardOrchestratorIntegrationTests
         Mock<IUsageBasedSubscriptionChargeService> usage,
         IEmployeeServiceApprovalRequestService? approvals = null)
     {
+        Mock<RadaTik.Services.Clients.IClientPhoneDuplicateService> phoneDup = new();
+        phoneDup.Setup(p => p.CheckAsync(
+                It.IsAny<string?>(),
+                It.IsAny<int>(),
+                It.IsAny<int?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RadaTik.Services.Clients.ClientPhoneDuplicateResult.None());
+        phoneDup.Setup(p => p.CheckSidAsync(
+                It.IsAny<string?>(),
+                It.IsAny<int>(),
+                It.IsAny<int?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RadaTik.Services.Clients.ClientPhoneDuplicateResult.None());
+
+        Mock<RadaTik.Services.Payments.ISmartPaySettingsService> smartPay = new();
+        smartPay
+            .Setup(s => s.GetOptionsForNetworkAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RadaTik.Services.Payments.SmartPayCompanyOptions());
+
         return new NewSubscriberWizardOrchestrator(
             db,
             userManager.Object,
@@ -366,6 +444,9 @@ public class NewSubscriberWizardOrchestratorIntegrationTests
             invoice.Object,
             usage.Object,
             approvals ?? Mock.Of<IEmployeeServiceApprovalRequestService>(),
+            new ErpCustomerLinkService(db),
+            phoneDup.Object,
+            smartPay.Object,
             NullLogger<NewSubscriberWizardOrchestrator>.Instance);
     }
 

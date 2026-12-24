@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using RadaTik.Data;
+using RadaTik.Domain.CollectionPoint;
 using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Security;
@@ -9,6 +10,7 @@ using RadaTik.Services;
 using RadaTik.Services.Approvals;
 using RadaTik.Services.Clients;
 using RadaTik.Services.MikroTik;
+using RadaTik.Services.Payments;
 
 namespace RadaTik.Services.NewSubscriberWizard;
 
@@ -20,6 +22,9 @@ public sealed class NewSubscriberWizardOrchestrator
     private readonly ISubscriberInstallationInvoiceService _invoiceService;
     private readonly IUsageBasedSubscriptionChargeService _usageChargeService;
     private readonly IEmployeeServiceApprovalRequestService _approvalRequests;
+    private readonly IErpCustomerLinkService _erpCustomers;
+    private readonly IClientPhoneDuplicateService _phoneDuplicates;
+    private readonly ISmartPaySettingsService _smartPaySettings;
     private readonly ILogger<NewSubscriberWizardOrchestrator> _logger;
 
     public NewSubscriberWizardOrchestrator(
@@ -29,6 +34,9 @@ public sealed class NewSubscriberWizardOrchestrator
         ISubscriberInstallationInvoiceService invoiceService,
         IUsageBasedSubscriptionChargeService usageChargeService,
         IEmployeeServiceApprovalRequestService approvalRequests,
+        IErpCustomerLinkService erpCustomers,
+        IClientPhoneDuplicateService phoneDuplicates,
+        ISmartPaySettingsService smartPaySettings,
         ILogger<NewSubscriberWizardOrchestrator> logger)
     {
         _context = context;
@@ -37,7 +45,30 @@ public sealed class NewSubscriberWizardOrchestrator
         _invoiceService = invoiceService;
         _usageChargeService = usageChargeService;
         _approvalRequests = approvalRequests;
+        _erpCustomers = erpCustomers;
+        _phoneDuplicates = phoneDuplicates;
+        _smartPaySettings = smartPaySettings;
         _logger = logger;
+    }
+
+    private async Task ApplyDefaultOrUnifiedExpirationAsync(Client client, int networkId, CancellationToken ct)
+    {
+        SmartPayCompanyOptions options =
+            await _smartPaySettings.GetOptionsForNetworkAsync(networkId, ct);
+        UnifiedSubscriptionEnd? unified = options.EffectiveUnifiedEnd;
+        if (!client.AccountExpirationDate.HasValue)
+        {
+            client.AccountExpirationDate =
+                SubscriptionRenewalMath.ResolveDefaultNewClientExpiration(DateTime.Now, unified);
+            return;
+        }
+
+        if (unified.HasValue
+            && client.AccountExpirationDate.Value.TimeOfDay == TimeSpan.Zero)
+        {
+            client.AccountExpirationDate =
+                SubscriptionRenewalMath.ApplyUnifiedEndTime(client.AccountExpirationDate.Value, unified.Value);
+        }
     }
 
     public sealed class CreateSubscriberResult
@@ -58,8 +89,39 @@ public sealed class NewSubscriberWizardOrchestrator
         NewSubscriberWizardPath path,
         string? dbUserName,
         string? dbPassword,
+        bool acknowledgeOtherCompanyPhone = false,
         CancellationToken cancellationToken = default)
     {
+        ClientPhoneDuplicateResult phoneDup = await _phoneDuplicates.CheckAsync(
+            client.PhoneNumber,
+            networkId,
+            excludeClientId: null,
+            cancellationToken);
+        if (phoneDup.BlocksSave)
+        {
+            return new CreateSubscriberResult { Success = false, ErrorMessage = phoneDup.Message };
+        }
+
+        if (phoneDup.RequiresOtherCompanyAcknowledgement && !acknowledgeOtherCompanyPhone)
+        {
+            return new CreateSubscriberResult { Success = false, ErrorMessage = phoneDup.Message };
+        }
+
+        ClientPhoneDuplicateResult sidDup = await _phoneDuplicates.CheckSidAsync(
+            client.SID,
+            networkId,
+            excludeClientId: null,
+            cancellationToken);
+        if (sidDup.BlocksSave)
+        {
+            return new CreateSubscriberResult { Success = false, ErrorMessage = sidDup.Message };
+        }
+
+        if (sidDup.RequiresOtherCompanyAcknowledgement && !acknowledgeOtherCompanyPhone)
+        {
+            return new CreateSubscriberResult { Success = false, ErrorMessage = sidDup.Message };
+        }
+
         Profile? profile = await _context.Profiles
             .AsNoTracking()
             .FirstOrDefaultAsync(p =>
@@ -162,20 +224,26 @@ public sealed class NewSubscriberWizardOrchestrator
             return new CreateSubscriberResult { Success = false, ErrorMessage = duplicateMessage };
         }
 
-        ApplicationUser? existing = await _userManager.FindByNameAsync(client.UserName!);
-        if (existing != null)
+        string? portalConflict = await EnsurePortalUserNameAvailableAsync(client.UserName, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(portalConflict))
         {
-            return new CreateSubscriberResult { Success = false, ErrorMessage = "اسم المستخدم موجود مسبقاً." };
+            return new CreateSubscriberResult { Success = false, ErrorMessage = portalConflict };
+        }
+
+        if (!ClientPasswordRules.TryResolvePortalPassword(dbPassword, client.Password, out _, out string pendingPortalPasswordError))
+        {
+            return new CreateSubscriberResult { Success = false, ErrorMessage = pendingPortalPasswordError };
         }
 
         client.IsActive = false;
         client.ConnectionStatus = EmployeeApprovalStates.PendingClientConnectionStatus;
-        client.AccountExpirationDate ??= DateTime.Now.AddMonths(1);
+        await ApplyDefaultOrUnifiedExpirationAsync(client, networkId, cancellationToken);
         client.ServiceStartDate ??= DateTime.Now.Date;
         client.LastRenewalDate = DateTime.Now.Date;
 
         _context.Clients.Add(client);
         await _context.SaveChangesAsync(cancellationToken);
+        await _erpCustomers.EnsureForClientAsync(client, actor.Id, cancellationToken);
 
         string requestNotes = EmployeeApprovalRequestHelper.BuildClientCreate(client.Id, dbUserName, dbPassword);
         decimal expectedCharge = await ResolveExpectedClientCreateChargeAsync(networkId);
@@ -213,10 +281,20 @@ public sealed class NewSubscriberWizardOrchestrator
             return new CreateSubscriberResult { Success = false, ErrorMessage = duplicateMessage };
         }
 
-        ApplicationUser? existing = await _userManager.FindByNameAsync(client.UserName!);
-        if (existing != null)
+        string? portalConflict = await EnsurePortalUserNameAvailableAsync(client.UserName, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(portalConflict))
         {
-            return new CreateSubscriberResult { Success = false, ErrorMessage = "اسم المستخدم موجود مسبقاً." };
+            return new CreateSubscriberResult { Success = false, ErrorMessage = portalConflict };
+        }
+
+        if (!string.IsNullOrWhiteSpace(dbUserName)
+            && !string.Equals(dbUserName.Trim(), client.UserName?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            string? dbPortalConflict = await EnsurePortalUserNameAvailableAsync(dbUserName, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(dbPortalConflict))
+            {
+                return new CreateSubscriberResult { Success = false, ErrorMessage = dbPortalConflict };
+            }
         }
 
         if (client.ReceiverId.HasValue && client.ReceiverId.Value <= 0)
@@ -227,6 +305,11 @@ public sealed class NewSubscriberWizardOrchestrator
         if (path == NewSubscriberWizardPath.TowerDirect)
         {
             client.ReceiverId = null;
+        }
+
+        if (!ClientPasswordRules.TryResolvePortalPassword(dbPassword, client.Password, out _, out string portalPasswordError))
+        {
+            return new CreateSubscriberResult { Success = false, ErrorMessage = portalPasswordError };
         }
 
         try
@@ -254,17 +337,25 @@ public sealed class NewSubscriberWizardOrchestrator
             await using (IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
             {
                 client.ConnectionStatus = client.IsActive ? "مفعل" : "معطل";
-                client.AccountExpirationDate ??= DateTime.Now.AddMonths(1);
+                await ApplyDefaultOrUnifiedExpirationAsync(client, networkId, cancellationToken);
                 client.ServiceStartDate ??= DateTime.Now.Date;
                 client.LastRenewalDate = DateTime.Now.Date;
 
                 _context.Clients.Add(client);
                 await _context.SaveChangesAsync(cancellationToken);
+                await _erpCustomers.EnsureForClientAsync(client, actor.Id, cancellationToken);
 
                 invoiceId = await _invoiceService.CreateDraftInitialSetupInvoiceAsync(client, path, actor.Id, cancellationToken);
 
                 string? normalizedDbUserName = string.IsNullOrWhiteSpace(dbUserName) ? client.UserName : dbUserName.Trim();
-                string? normalizedDbPassword = string.IsNullOrWhiteSpace(dbPassword) ? client.Password : dbPassword.Trim();
+                if (!ClientPasswordRules.TryResolvePortalPassword(
+                        dbPassword,
+                        client.Password,
+                        out string normalizedDbPassword,
+                        out string innerPortalPasswordError))
+                {
+                    throw new InvalidOperationException(innerPortalPasswordError);
+                }
                 string userEmail = !string.IsNullOrWhiteSpace(normalizedDbUserName) && normalizedDbUserName.Contains("@")
                     ? normalizedDbUserName
                     : $"{normalizedDbUserName}@radatik.local";
@@ -282,7 +373,7 @@ public sealed class NewSubscriberWizardOrchestrator
                     MustChangePassword = true
                 };
 
-                IdentityResult createResult = await _userManager.CreateAsync(newUser, normalizedDbPassword!);
+                IdentityResult createResult = await _userManager.CreateAsync(newUser, normalizedDbPassword);
                 if (!createResult.Succeeded)
                 {
                     throw new Exception(string.Join(", ", createResult.Errors.Select(e => e.Description)));
@@ -300,7 +391,7 @@ public sealed class NewSubscriberWizardOrchestrator
             {
                 try
                 {
-                    await _mikroTikService.AddPPPoEUser(client);
+                    await _mikroTikService.AddPPPoEUser(client, cancellationToken);
                     mikroTikSynced = true;
                 }
                 catch (Exception mikroTikEx) when (MikroTikApiSupport.IsAlreadyExistsMessage(mikroTikEx))
@@ -335,6 +426,58 @@ public sealed class NewSubscriberWizardOrchestrator
             _logger.LogError(ex, "Wizard subscriber create failed for {UserName}", client.UserName);
             return new CreateSubscriberResult { Success = false, ErrorMessage = ex.Message };
         }
+    }
+
+    /// <summary>
+    /// إذا بقي حساب بوابة يتيماً بعد حذف المشترك، نحذفه لنسمح بإعادة استخدام الاسم.
+    /// </summary>
+    private async Task<string?> EnsurePortalUserNameAvailableAsync(
+        string? userName,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            return null;
+        }
+
+        ApplicationUser? existing = await _userManager.FindByNameAsync(userName.Trim());
+        if (existing == null)
+        {
+            return null;
+        }
+
+        bool clientMissing = !existing.ClientId.HasValue
+            || !await _context.Clients.AsNoTracking()
+                .AnyAsync(c => c.Id == existing.ClientId.Value, cancellationToken);
+        if (!clientMissing)
+        {
+            return "اسم المستخدم موجود مسبقاً.";
+        }
+
+        IList<string> roles = await _userManager.GetRolesAsync(existing);
+        bool hasNonClientRole = roles.Any(role =>
+            !string.Equals(role, RoleNames.Client, StringComparison.OrdinalIgnoreCase));
+        if (hasNonClientRole)
+        {
+            return "اسم المستخدم موجود مسبقاً.";
+        }
+
+        IdentityResult deleteResult = await _userManager.DeleteAsync(existing);
+        if (!deleteResult.Succeeded)
+        {
+            _logger.LogWarning(
+                "Could not remove orphan portal user {UserId}/{UserName}: {Errors}",
+                existing.Id,
+                existing.UserName,
+                string.Join(", ", deleteResult.Errors.Select(e => e.Description)));
+            return "اسم المستخدم موجود مسبقاً.";
+        }
+
+        _logger.LogInformation(
+            "Removed orphan portal user {UserId}/{UserName} so the subscriber username can be reused",
+            existing.Id,
+            existing.UserName);
+        return null;
     }
 
     private async Task<string?> ValidateCompanyScopedDuplicateSubscriberAsync(

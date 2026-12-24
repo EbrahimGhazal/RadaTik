@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Constants;
+using RadaTik.Domain.Clients;
 using RadaTik.Helpers;
 using RadaTik.Security;
 using RadaTik.Models;
@@ -40,6 +41,55 @@ public sealed partial class ClientProvisioningService
         {
             PreserveMikroTikIdentity(submitted, originalClient);
         }
+        else if (!string.IsNullOrWhiteSpace(submitted.UserName))
+        {
+            submitted.UserName = submitted.UserName.Trim();
+        }
+
+        // SID غير مُحرَّر من نموذج التعديل — حافظ على القيمة الأصلية قبل التحقق.
+        if (string.IsNullOrWhiteSpace(submitted.SID))
+        {
+            submitted.SID = originalClient.SID;
+        }
+
+        bool allowUserNameChange = effectiveRequest.ApplyMikroTikChanges && !effectiveRequest.IsEmployee;
+        ClientValidationResult validation = ValidateForEdit(submitted, allowUserNameChange);
+        if (!validation.IsValid)
+        {
+            return ClientEditOutcome.Failed(string.Join(" ", validation.Errors.Values));
+        }
+
+        ClientPhoneDuplicateResult phoneDup = await _phoneDuplicates.CheckAsync(
+            submitted.PhoneNumber,
+            effectiveRequest.NetworkId,
+            excludeClientId: effectiveRequest.ClientId,
+            ct);
+        if (phoneDup.BlocksSave)
+        {
+            return ClientEditOutcome.Failed(phoneDup.Message ?? "رقم الجوال مستخدم داخل نفس الشركة.");
+        }
+
+        if (phoneDup.RequiresOtherCompanyAcknowledgement && !effectiveRequest.AcknowledgeOtherCompanyPhone)
+        {
+            return ClientEditOutcome.Failed(
+                phoneDup.Message ?? "هذا الرقم مسجّل لدى شركة أخرى. أكّد للمتابعة.");
+        }
+
+        ClientPhoneDuplicateResult sidDup = await _phoneDuplicates.CheckSidAsync(
+            submitted.SID,
+            effectiveRequest.NetworkId,
+            excludeClientId: effectiveRequest.ClientId,
+            ct);
+        if (sidDup.BlocksSave)
+        {
+            return ClientEditOutcome.Failed(sidDup.Message ?? "رقم المشترك مستخدم داخل نفس الشركة.");
+        }
+
+        if (sidDup.RequiresOtherCompanyAcknowledgement && !effectiveRequest.AcknowledgeOtherCompanyPhone)
+        {
+            return ClientEditOutcome.Failed(
+                sidDup.Message ?? "هذا الـ SID مسجّل لدى شركة أخرى. أكّد للمتابعة.");
+        }
 
         try
         {
@@ -58,7 +108,7 @@ public sealed partial class ClientProvisioningService
         catch (Exception ex)
         {
             _logger.LogError(ex, "خطأ في تعديل العميل {ClientId}", request.ClientId);
-            return ClientEditOutcome.Failed(MikroTikErrorFormatter.Format("خطأ في التعديل", ex.Message));
+            return ClientEditOutcome.Failed(MikroTikErrorFormatter.Format("خطأ في التعديل", ex));
         }
     }
 
@@ -106,11 +156,11 @@ public sealed partial class ClientProvisioningService
         Client submitted,
         CancellationToken ct)
     {
+        // الموظف لا يغيّر اعتمادات MikroTik/البوابة — لا نضخّم طلب الموافقة بها.
         ClientApprovalPayload payload = new()
         {
             Name = submitted.Name,
-            UserName = submitted.UserName,
-            Password = string.IsNullOrWhiteSpace(submitted.Password) ? null : submitted.Password,
+            SID = string.IsNullOrWhiteSpace(submitted.SID) ? null : submitted.SID.Trim(),
             PhoneNumber = submitted.PhoneNumber,
             ResidenceAddress = submitted.ResidenceAddress,
             Occupation = submitted.Occupation,
@@ -118,13 +168,13 @@ public sealed partial class ClientProvisioningService
             Latitude = submitted.Latitude,
             Longitude = submitted.Longitude,
             PowerSource = submitted.PowerSource,
+            SecondaryPowerSource = submitted.SecondaryPowerSource,
             Building = submitted.Building,
             Floor = submitted.Floor,
+            Apartment = submitted.Apartment,
             ReceiverId = submitted.ReceiverId,
             IsVip = submitted.IsVip,
-            VipNote = submitted.VipNote,
-            DbUserName = request.DbUserName,
-            DbPassword = request.DbPassword
+            VipNote = string.IsNullOrWhiteSpace(submitted.VipNote) ? null : submitted.VipNote
         };
 
         string? requestNotes = EmployeeApprovalRequestHelper.BuildClientEdit(existingClient.Id, payload);
@@ -157,23 +207,59 @@ public sealed partial class ClientProvisioningService
             throw new InvalidOperationException("البروفايل المحدد غير موجود");
         }
 
+        if (request.ApplyMikroTikChanges)
+        {
+            int? selectedServerId = submitted.MikroTikServerId ?? originalClient.MikroTikServerId;
+            if (selectedServerId is not int serverId || profile.MikroTikServerId != serverId)
+            {
+                throw new InvalidOperationException("السرعة المحددة غير موجودة على خادم MikroTik لهذا المشترك.");
+            }
+
+            bool keepingCurrentProfile = originalClient.ProfileId == profile.Id
+                && originalClient.MikroTikServerId == serverId;
+            if (!profile.IsActive && !keepingCurrentProfile)
+            {
+                throw new InvalidOperationException("السرعة المحددة غير مفعّلة.");
+            }
+
+            if (!profile.IsVisibleToSubscriber && !keepingCurrentProfile)
+            {
+                throw new InvalidOperationException("هذه السرعة غير مسموح عرضها من مدير الشركة.");
+            }
+        }
+
         existingClient.Name = submitted.Name;
+        if (!string.IsNullOrWhiteSpace(submitted.SID))
+        {
+            existingClient.SID = submitted.SID.Trim();
+        }
+
         existingClient.UserName = submitted.UserName;
         existingClient.PhoneNumber = submitted.PhoneNumber;
         existingClient.ProfileId = submitted.ProfileId;
         existingClient.ProfileName = profile.Name;
+        // اربط كيان البروفايل صراحةً حتى لا تبقى ملاحة قديمة تؤثر على مزامنة MikroTik.
+        existingClient.Profile = profile;
         existingClient.ReceiverId = submitted.ReceiverId;
         existingClient.MikroTikServerId = submitted.MikroTikServerId;
-        existingClient.AccountExpirationDate = submitted.AccountExpirationDate;
         existingClient.ResidenceAddress = submitted.ResidenceAddress;
         existingClient.Occupation = string.IsNullOrWhiteSpace(submitted.Occupation) ? null : submitted.Occupation.Trim();
         existingClient.Workplace = string.IsNullOrWhiteSpace(submitted.Workplace) ? null : submitted.Workplace.Trim();
         existingClient.Latitude = submitted.Latitude;
         existingClient.Longitude = submitted.Longitude;
-        existingClient.PowerSource = submitted.PowerSource;
-        existingClient.Building = submitted.Building;
-        existingClient.Floor = submitted.Floor;
-        existingClient.ServiceStartDate = submitted.ServiceStartDate;
+        existingClient.PowerSource = string.IsNullOrWhiteSpace(submitted.PowerSource) ? null : submitted.PowerSource.Trim();
+        existingClient.SecondaryPowerSource = string.IsNullOrWhiteSpace(submitted.SecondaryPowerSource)
+            ? null
+            : submitted.SecondaryPowerSource.Trim();
+        existingClient.Building = string.IsNullOrWhiteSpace(submitted.Building) ? null : submitted.Building.Trim();
+        existingClient.Floor = string.IsNullOrWhiteSpace(submitted.Floor) ? null : submitted.Floor.Trim();
+        existingClient.Apartment = string.IsNullOrWhiteSpace(submitted.Apartment) ? null : submitted.Apartment.Trim();
+        existingClient.AccountCurrency = submitted.AccountCurrency;
+        // نموذج التعديل لا يحرّر تواريخ الاشتراك/التجديد — لا تُمسَح عند غيابها في POST.
+        existingClient.ServiceStartDate = submitted.ServiceStartDate ?? originalClient.ServiceStartDate;
+        existingClient.AccountExpirationDate =
+            submitted.AccountExpirationDate ?? originalClient.AccountExpirationDate;
+        // LastRenewalDate يُحدَّث فقط من مسارات التجديد، وليس من Edit.
         ClientVipAssignment.Apply(
             existingClient,
             submitted.IsVip,
@@ -192,11 +278,17 @@ public sealed partial class ClientProvisioningService
         existingClient.IsActive = submitted.IsActive;
         existingClient.Service = submitted.Service;
         existingClient.Address = submitted.Address;
-        existingClient.ConnectionStatus = submitted.IsActive ? "مفعل" : "معطل";
+        existingClient.ConnectionStatus = ClientProvisioningRules.ConnectionStatusFor(submitted.IsActive);
+
+        bool profileChanged = originalClient.ProfileId != existingClient.ProfileId
+            || !string.Equals(
+                originalClient.ProfileName?.Trim(),
+                existingClient.ProfileName?.Trim(),
+                StringComparison.OrdinalIgnoreCase);
 
         if (request.ApplyMikroTikChanges)
         {
-            await PushEditedClientToMikroTikAsync(existingClient, originalClient, ct);
+            await PushEditedClientToMikroTikAsync(existingClient, originalClient, profileChanged, ct);
         }
         else
         {
@@ -213,6 +305,7 @@ public sealed partial class ClientProvisioningService
     private async Task PushEditedClientToMikroTikAsync(
         Client existingClient,
         Client originalClient,
+        bool profileChanged,
         CancellationToken ct)
     {
         int? originalServerId = originalClient.MikroTikServerId;
@@ -225,7 +318,7 @@ public sealed partial class ClientProvisioningService
             bool existsOnNewServer = await _mikroTik.CheckUserExists(existingClient.UserName!, newServerId.Value);
             if (!existsOnNewServer)
             {
-                await _mikroTik.AddPPPoEUser(existingClient);
+                await _mikroTik.AddPPPoEUser(existingClient, ct);
             }
             else
             {
@@ -241,7 +334,7 @@ public sealed partial class ClientProvisioningService
             return;
         }
 
-        if (existingClient.MikroTikServerId.HasValue)
+        if (ClientProvisioningRules.ShouldProvisionOnMikroTik(existingClient.MikroTikServerId))
         {
             if (userNameChanged)
             {
@@ -253,9 +346,40 @@ public sealed partial class ClientProvisioningService
             {
                 await _mikroTik.UpdatePPPoEUser(existingClient);
             }
+
+            // تغيير الاسم أو البروفايل لا ينعكس على الجلسة الحالية حتى يُعاد الاتصال.
+            if (userNameChanged && !string.IsNullOrWhiteSpace(originalUserName))
+            {
+                await DisconnectAfterEditAsync(existingClient.MikroTikServerId.Value, originalUserName);
+            }
+
+            if (profileChanged && !string.IsNullOrWhiteSpace(existingClient.UserName)
+                && !string.Equals(existingClient.UserName, originalUserName, StringComparison.Ordinal))
+            {
+                await DisconnectAfterEditAsync(existingClient.MikroTikServerId.Value, existingClient.UserName!);
+            }
+            else if (profileChanged && !string.IsNullOrWhiteSpace(existingClient.UserName) && !userNameChanged)
+            {
+                await DisconnectAfterEditAsync(existingClient.MikroTikServerId.Value, existingClient.UserName!);
+            }
         }
 
         await Db.SaveChangesAsync(ct);
+    }
+
+    private async Task DisconnectAfterEditAsync(int serverId, string userName)
+    {
+        try
+        {
+            await _mikroTik.DisconnectActiveUser(serverId, userName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(
+                ex,
+                "لا توجد جلسة نشطة لقطعها بعد تعديل {UserName} (هذا طبيعي إن كان غير متصل)",
+                userName);
+        }
     }
 
     private async Task UpdateLinkedIdentityUserAsync(
@@ -265,19 +389,69 @@ public sealed partial class ClientProvisioningService
     {
         ApplicationUser? linkedUser = await Db.Users
             .FirstOrDefaultAsync(u => u.ClientId == existingClient.Id, ct);
+
+        string portalUserName = string.IsNullOrWhiteSpace(request.DbUserName)
+            ? (existingClient.UserName ?? string.Empty).Trim()
+            : request.DbUserName.Trim();
+        if (!ClientPasswordRules.TryResolvePortalPassword(
+                request.DbPassword,
+                existingClient.Password,
+                out string portalPassword,
+                out string portalPasswordError))
+        {
+            if (linkedUser == null)
+            {
+                _logger.LogWarning(
+                    "لم يُنشأ حساب بوابة للمشترك {UserName}: {Error}",
+                    existingClient.UserName,
+                    portalPasswordError);
+            }
+
+            portalPassword = string.Empty;
+        }
+
         if (linkedUser == null)
         {
+            if (string.IsNullOrWhiteSpace(portalUserName) || string.IsNullOrEmpty(portalPassword))
+            {
+                return;
+            }
+
+            string userEmail = portalUserName.Contains('@', StringComparison.Ordinal)
+                ? portalUserName
+                : $"{portalUserName}@radatik.local";
+
+            linkedUser = new ApplicationUser
+            {
+                UserName = portalUserName,
+                Email = userEmail,
+                FullName = existingClient.Name,
+                PhoneNumber = existingClient.PhoneNumber,
+                CreatedDate = DateTime.Now,
+                IsActive = existingClient.IsActive,
+                ClientId = existingClient.Id,
+                NetworkId = existingClient.NetworkId,
+                MustChangePassword = false
+            };
+
+            IdentityResult createResult = await _userManager.CreateAsync(linkedUser, portalPassword);
+            if (!createResult.Succeeded)
+            {
+                _logger.LogWarning(
+                    "فشل إنشاء حساب النظام للمشترك {UserName}: {Errors}",
+                    portalUserName,
+                    string.Join(", ", createResult.Errors.Select(e => e.Description)));
+                return;
+            }
+
+            await _userManager.AddToRoleAsync(linkedUser, "Client");
             return;
         }
 
-        string? normalizedDbUserName = string.IsNullOrWhiteSpace(request.DbUserName)
-            ? linkedUser.UserName
-            : request.DbUserName.Trim();
-
-        if (!string.IsNullOrWhiteSpace(normalizedDbUserName) &&
-            !string.Equals(linkedUser.UserName, normalizedDbUserName, StringComparison.Ordinal))
+        if (!string.IsNullOrWhiteSpace(portalUserName) &&
+            !string.Equals(linkedUser.UserName, portalUserName, StringComparison.Ordinal))
         {
-            IdentityResult setUserNameResult = await _userManager.SetUserNameAsync(linkedUser, normalizedDbUserName);
+            IdentityResult setUserNameResult = await _userManager.SetUserNameAsync(linkedUser, portalUserName);
             if (!setUserNameResult.Succeeded)
             {
                 _logger.LogWarning(
@@ -288,16 +462,30 @@ public sealed partial class ClientProvisioningService
 
         if (!string.IsNullOrWhiteSpace(request.DbPassword))
         {
-            string token = await _userManager.GeneratePasswordResetTokenAsync(linkedUser);
-            IdentityResult resetResult = await _userManager.ResetPasswordAsync(
-                linkedUser,
-                token,
-                request.DbPassword.Trim());
-            if (!resetResult.Succeeded)
+            if (!ClientPasswordRules.MeetsMinimum(request.DbPassword.Trim()))
             {
                 _logger.LogWarning(
-                    "فشل تحديث كلمة المرور في النظام: {Errors}",
-                    string.Join(", ", resetResult.Errors.Select(e => e.Description)));
+                    "لم تُحدَّث كلمة مرور البوابة للمشترك {UserName}: {Error}",
+                    existingClient.UserName,
+                    ClientPasswordRules.Validate(request.DbPassword.Trim()).First());
+            }
+            else
+            {
+                string token = await _userManager.GeneratePasswordResetTokenAsync(linkedUser);
+                IdentityResult resetResult = await _userManager.ResetPasswordAsync(
+                    linkedUser,
+                    token,
+                    request.DbPassword.Trim());
+                if (!resetResult.Succeeded)
+                {
+                    _logger.LogWarning(
+                        "فشل تحديث كلمة المرور في النظام: {Errors}",
+                        string.Join(", ", resetResult.Errors.Select(e => e.Description)));
+                }
+                else
+                {
+                    linkedUser.MustChangePassword = false;
+                }
             }
         }
 

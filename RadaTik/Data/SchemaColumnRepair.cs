@@ -130,6 +130,57 @@ public static class SchemaColumnRepair
             CREATE INDEX [IX_CompanyComplaintContacts_CompanyNetworkId_SortOrder]
                 ON [dbo].[CompanyComplaintContacts] ([CompanyNetworkId], [SortOrder]);
             """, logger, ct);
+
+        await EnsureTableAsync(db, "IpamSubnets", """
+            CREATE TABLE [dbo].[IpamSubnets] (
+                [Id] int NOT NULL IDENTITY(1,1),
+                [NetworkId] int NOT NULL,
+                [Name] nvarchar(80) NOT NULL,
+                [Cidr] nvarchar(32) NOT NULL,
+                [Gateway] nvarchar(45) NULL,
+                [Vlan] int NULL,
+                [Notes] nvarchar(400) NULL,
+                [CreatedAtUtc] datetime2 NOT NULL,
+                CONSTRAINT [PK_IpamSubnets] PRIMARY KEY ([Id])
+            );
+            CREATE UNIQUE INDEX [IX_IpamSubnets_NetworkId_Cidr]
+                ON [dbo].[IpamSubnets] ([NetworkId], [Cidr]);
+            """, logger, ct);
+
+        await EnsureTableAsync(db, "IpamAllocations", """
+            CREATE TABLE [dbo].[IpamAllocations] (
+                [Id] int NOT NULL IDENTITY(1,1),
+                [NetworkId] int NOT NULL,
+                [SubnetId] int NOT NULL,
+                [Address] nvarchar(45) NOT NULL,
+                [ClientId] int NULL,
+                [Label] nvarchar(120) NOT NULL,
+                [Notes] nvarchar(400) NULL,
+                [CreatedAtUtc] datetime2 NOT NULL,
+                CONSTRAINT [PK_IpamAllocations] PRIMARY KEY ([Id])
+            );
+            CREATE UNIQUE INDEX [IX_IpamAllocations_SubnetId_Address]
+                ON [dbo].[IpamAllocations] ([SubnetId], [Address]);
+            CREATE INDEX [IX_IpamAllocations_NetworkId]
+                ON [dbo].[IpamAllocations] ([NetworkId]);
+            """, logger, ct);
+
+        await EnsureTableAsync(db, "RadiusEndpoints", """
+            CREATE TABLE [dbo].[RadiusEndpoints] (
+                [Id] int NOT NULL IDENTITY(1,1),
+                [NetworkId] int NOT NULL,
+                [Name] nvarchar(80) NOT NULL,
+                [Host] nvarchar(200) NOT NULL,
+                [AuthPort] int NOT NULL CONSTRAINT [DF_RadiusEndpoints_AuthPort] DEFAULT (1812),
+                [AccountingPort] int NOT NULL CONSTRAINT [DF_RadiusEndpoints_AccountingPort] DEFAULT (1813),
+                [SecretProtected] nvarchar(800) NULL,
+                [Notes] nvarchar(400) NULL,
+                [CreatedAtUtc] datetime2 NOT NULL,
+                CONSTRAINT [PK_RadiusEndpoints] PRIMARY KEY ([Id])
+            );
+            CREATE INDEX [IX_RadiusEndpoints_NetworkId]
+                ON [dbo].[RadiusEndpoints] ([NetworkId]);
+            """, logger, ct);
     }
 
     private static async Task EnsureColumnAsync(
