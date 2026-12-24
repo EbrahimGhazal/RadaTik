@@ -17,6 +17,8 @@ public sealed class LoginMobileViewTests
         Assert.Contains("input-wrapper\" dir=\"ltr\"", view);
         Assert.Contains("autocapitalize=\"none\"", view);
         Assert.Contains("اسم المستخدم أو رقم الجوال", view);
+        Assert.Contains("مشترك", view);
+        Assert.Contains("نقطة تحصيل", view);
         Assert.Contains("MikroTik", view);
         Assert.DoesNotContain("autocorrect=\"off\"", view);
 
@@ -35,6 +37,8 @@ public sealed class LoginMobileViewTests
         Assert.Contains("RadaTikNative", js);
         Assert.Contains("pointer: coarse", js);
         Assert.Contains("isNativePlatform", js);
+        Assert.DoesNotContain("value.length < 6", js);
+        Assert.DoesNotContain("كلمة المرور يجب أن تكون 6 أحرف على الأقل", js);
     }
 
     [Fact]

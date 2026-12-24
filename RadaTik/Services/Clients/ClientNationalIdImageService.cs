@@ -18,7 +18,7 @@ public sealed class ClientNationalIdImageService(IWebHostEnvironment environment
             return ServiceResult.Fail<string>("اختر صورة الهوية أولاً.");
         }
 
-        if (ImageUploadRules.IsTooLarge(file))
+        if (ImageUploadRules.IsNationalIdTooLarge(file))
         {
             return ServiceResult.Fail<string>(ImageUploadRules.MaxNationalIdImageSizeMessage);
         }
@@ -36,10 +36,20 @@ public sealed class ClientNationalIdImageService(IWebHostEnvironment environment
             clientId.ToString(CultureInfo.InvariantCulture));
         Directory.CreateDirectory(folder);
 
+        byte[] bytes;
+        try
+        {
+            await using Stream input = file.OpenReadStream();
+            bytes = await SafeRasterImage.ReadAndValidateAsync(input, ct);
+        }
+        catch (UnsupportedRasterImageException)
+        {
+            return ServiceResult.Fail<string>("صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP.");
+        }
+
         string fileName = $"{Guid.NewGuid():N}{extension}";
         string fullPath = Path.Combine(folder, fileName);
-        await using FileStream stream = new(fullPath, FileMode.Create);
-        await file.CopyToAsync(stream, ct);
+        await File.WriteAllBytesAsync(fullPath, bytes, ct);
 
         return ServiceResult.Ok($"/uploads/{FolderName}/{clientId}/{fileName}");
     }

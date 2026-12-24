@@ -45,8 +45,8 @@ public partial class ApplicationDbContext
         {
             modelBuilder.Entity<TEntity>().HasQueryFilter(e =>
                 NetworkQueryFilterDisabled
-                || EF.Property<int?>(e, propertyName) == null
-                || NetworkFilterIds.Contains(EF.Property<int?>(e, propertyName)!.Value));
+                || (EF.Property<int?>(e, propertyName) != null
+                    && NetworkFilterIds.Contains(EF.Property<int?>(e, propertyName)!.Value)));
         }
         else
         {

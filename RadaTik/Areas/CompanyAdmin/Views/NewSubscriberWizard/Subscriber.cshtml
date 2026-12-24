@@ -1,71 +1,181 @@
 @model RadaTik.Areas.CompanyAdmin.ViewModels.NewSubscriberWizardSubscriberFormModel
+@using RadaTik.Helpers
+@using RadaTik.Models
+@using RadaTik.ViewModels.UI
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2><i class="fas fa-user-plus text-success"></i> @ViewData["Title"]</h2>
-    <a asp-route="@ViewData["WizardRoute"]" asp-route-action="Start" class="btn btn-outline-secondary"><i class="fas fa-arrow-right"></i> رجوع</a>
-</div>
+@{
+    bool requireMikroTikServer = ViewBag.RequireMikroTikServer == true;
+    bool lockMikroTikServer = ViewBag.LockMikroTikServer == true;
+    bool profileSelectEnabled = ViewBag.ProfileSelectEnabled == true;
+    bool canEditVipBenefits = !string.Equals(ViewData["WizardArea"] as string, "CompanyEmployee", StringComparison.OrdinalIgnoreCase);
+    decimal defaultVipPercent = (decimal?)ViewBag.CompanyVipDefaultPercent ?? 0m;
+    var vipKind = Model.VipBenefitKind == ClientVipBenefitKind.None
+        ? ClientVipBenefitKind.Discount
+        : Model.VipBenefitKind;
+    string? sectorName = ViewBag.SelectedSectorName as string;
+    string? receiverName = ViewBag.SelectedReceiverName as string;
+}
 
-<div class="alert alert-secondary mb-3">
-    <i class="fas fa-info-circle"></i> المسار: <strong>@ViewBag.WizardPathLabel</strong>
-</div>
+<partial name="_WizardStepper" model="2" />
 
-@if (!string.IsNullOrWhiteSpace((string?)ViewBag.SelectedSectorName) || !string.IsNullOrWhiteSpace((string?)ViewBag.SelectedReceiverName))
-{
-    <div class="alert alert-success mb-3">
-        <i class="fas fa-link"></i>
-        @if (!string.IsNullOrWhiteSpace((string?)ViewBag.SelectedSectorName))
+<div class="subscriber-wizard radtk-surface">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="h4 mb-1"><i class="fas fa-user-plus text-success"></i> @ViewData["Title"]</h2>
+            <p class="text-muted small mb-0">أدخل بيانات المشترك كاملة. الحقول الاختيارية يمكن تركها فارغة وإكمالها لاحقاً من ملف المشترك.</p>
+        </div>
+        <a asp-route="@ViewData["WizardRoute"]" asp-route-action="Start" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-right"></i> رجوع
+        </a>
+    </div>
+
+    <div class="subscriber-wizard__context mb-3">
+        <span class="subscriber-wizard__chip">
+            <i class="fas fa-route"></i>
+            <span>المسار</span>
+            <strong>@ViewBag.WizardPathLabel</strong>
+        </span>
+        @if (!string.IsNullOrWhiteSpace(sectorName))
         {
-            <span class="me-3">المرسل (القطاع): <strong>@ViewBag.SelectedSectorName</strong></span>
+            <span class="subscriber-wizard__chip">
+                <i class="fas fa-broadcast-tower"></i>
+                <span>المرسل</span>
+                <strong>@sectorName</strong>
+            </span>
         }
-        @if (!string.IsNullOrWhiteSpace((string?)ViewBag.SelectedReceiverName))
+        @if (!string.IsNullOrWhiteSpace(receiverName))
         {
-            <span>المستقبل (اللاقط): <strong>@ViewBag.SelectedReceiverName</strong></span>
+            <span class="subscriber-wizard__chip">
+                <i class="fas fa-satellite-dish"></i>
+                <span>اللاقط</span>
+                <strong>@receiverName</strong>
+            </span>
+        }
+        else if (Model.Path == NewSubscriberWizardPath.TowerDirect)
+        {
+            <span class="subscriber-wizard__chip">
+                <i class="fas fa-broadcast-tower"></i>
+                <strong>اتصال مباشر من البرج</strong>
+            </span>
         }
     </div>
-}
 
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger">@TempData["Error"]</div>
-}
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
 
-<div class="card">
-    <div class="card-header bg-success text-white">الخطوة 2 — بيانات المشترك</div>
-    <div class="card-body">
-        <form asp-route="@ViewData["WizardRoute"]" asp-route-action="Subscriber" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" asp-for="Path" />
-            <input type="hidden" asp-for="ReceiverId" />
+    <form asp-route="@ViewData["WizardRoute"]" asp-route-action="Subscriber" method="post" enctype="multipart/form-data" class="radtk-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Path" />
+        <input type="hidden" asp-for="ReceiverId" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
-
+        <section class="form-section">
+            <h3 class="form-section-title"><i class="fas fa-id-card text-primary"></i> الهوية والتواصل</h3>
             <div class="row g-3">
                 <div class="col-md-6">
                     <label asp-for="Name" class="form-label"></label>
-                    <input asp-for="Name" class="form-control" />
+                    <input asp-for="Name" class="form-control" placeholder="الاسم الثلاثي" />
                     <span asp-validation-for="Name" class="text-danger small"></span>
                 </div>
                 <div class="col-md-6">
                     <label asp-for="SID" class="form-label"></label>
-                    <input asp-for="SID" class="form-control" />
+                    <input asp-for="SID" class="form-control" id="SID" inputmode="numeric" placeholder="أرقام فقط" />
                     <span asp-validation-for="SID" class="text-danger small"></span>
                 </div>
+                <div class="col-md-4">
+                    <label asp-for="PhoneNumber" class="form-label"></label>
+                    <input asp-for="PhoneNumber" class="form-control" id="PhoneNumber" autocomplete="tel" placeholder="09xxxxxxxx" />
+                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                    @{ ViewBag.AcknowledgeOtherCompanyPhone = Model.AcknowledgeOtherCompanyPhone; }
+                    <partial name="~/Areas/CompanyAdmin/Views/Shared/_IdentityDuplicateAck.cshtml" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="TelegramChatId" class="form-label"></label>
+                    <input asp-for="TelegramChatId" class="form-control" placeholder="اختياري — لتذكير التجديد" />
+                    <span asp-validation-for="TelegramChatId" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Occupation" class="form-label"></label>
+                    <input asp-for="Occupation" class="form-control" placeholder="موظف، تاجر، طالب..." />
+                    <span asp-validation-for="Occupation" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Workplace" class="form-label"></label>
+                    <input asp-for="Workplace" class="form-control" placeholder="اسم الشركة أو الجهة" />
+                    <span asp-validation-for="Workplace" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="NationalIdFront" class="form-label"></label>
+                    <input asp-for="NationalIdFront" type="file" class="form-control js-national-id-image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-max-bytes="@ImageUploadRules.MaxNationalIdImageBytes" />
+                    <small class="form-text text-muted">@ImageUploadRules.NationalIdImageHint</small>
+                    <span asp-validation-for="NationalIdFront" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="NationalIdBack" class="form-label"></label>
+                    <input asp-for="NationalIdBack" type="file" class="form-control js-national-id-image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-max-bytes="@ImageUploadRules.MaxNationalIdImageBytes" />
+                    <small class="form-text text-muted">@ImageUploadRules.NationalIdImageHint</small>
+                    <span asp-validation-for="NationalIdBack" class="text-danger small"></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-section">
+            <h3 class="form-section-title"><i class="fas fa-map-marker-alt text-danger"></i> السكن والموقع</h3>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="ResidenceAddress" class="form-label"></label>
+                    <input asp-for="ResidenceAddress" class="form-control" placeholder="المدينة، الحي، وصف الوصول" />
+                    <span asp-validation-for="ResidenceAddress" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Building" class="form-label"></label>
+                    <input asp-for="Building" class="form-control" placeholder="اسم أو رقم البناء" />
+                    <span asp-validation-for="Building" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Floor" class="form-label"></label>
+                    <input asp-for="Floor" class="form-control" placeholder="رقم أو اسم الطابق" />
+                    <span asp-validation-for="Floor" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="PowerSource" class="form-label"></label>
+                    <input asp-for="PowerSource" class="form-control" placeholder="كهرباء عامة، مولدة، طاقة شمسية" />
+                    <span asp-validation-for="PowerSource" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Latitude" class="form-label"></label>
+                    <input asp-for="Latitude" class="form-control" type="number" step="0.000001" placeholder="مثال: 33.513800" />
+                    <span asp-validation-for="Latitude" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Longitude" class="form-label"></label>
+                    <input asp-for="Longitude" class="form-control" type="number" step="0.000001" placeholder="مثال: 36.276500" />
+                    <span asp-validation-for="Longitude" class="text-danger small"></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-section">
+            <h3 class="form-section-title"><i class="fas fa-network-wired text-primary"></i> حساب الخدمة</h3>
+            <div class="row g-3">
                 <div class="col-md-6">
                     <label asp-for="UserName" class="form-label"></label>
-                    <input asp-for="UserName" class="form-control" />
+                    <input asp-for="UserName" class="form-control" autocomplete="off" placeholder="اسم الدخول على MikroTik" />
                     <span asp-validation-for="UserName" class="text-danger small"></span>
                 </div>
                 <div class="col-md-6">
                     <label asp-for="Password" class="form-label"></label>
-                    <input asp-for="Password" type="password" class="form-control" />
+                    <div class="input-group">
+                        <input asp-for="Password" type="password" class="form-control js-secret" autocomplete="new-password" />
+                        <button type="button" class="btn btn-outline-secondary js-toggle-secret" title="إظهار أو إخفاء">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
                     <span asp-validation-for="Password" class="text-danger small"></span>
                 </div>
                 <div class="col-md-6">
-                    @{
-                        bool requireMikroTikServer = ViewBag.RequireMikroTikServer == true;
-                        bool lockMikroTikServer = ViewBag.LockMikroTikServer == true;
-                        bool profileSelectEnabled = ViewBag.ProfileSelectEnabled == true;
-                    }
                     <label asp-for="MikroTikServerId" class="form-label">
                         خادم MikroTik
                         <span class="text-danger">*</span>
@@ -108,106 +218,169 @@
                     </div>
                     <span asp-validation-for="ProfileId" class="text-danger small"></span>
                 </div>
-                <div class="col-md-6">
-                    <label asp-for="PhoneNumber" class="form-label"></label>
-                    <input asp-for="PhoneNumber" class="form-control" />
-                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="ResidenceAddress" class="form-label">الموقع</label>
-                    <input asp-for="ResidenceAddress" class="form-control" />
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="Occupation" class="form-label"></label>
-                    <input asp-for="Occupation" class="form-control" placeholder="موظف، تاجر، طالب..." />
-                    <span asp-validation-for="Occupation" class="text-danger small"></span>
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="Workplace" class="form-label"></label>
-                    <input asp-for="Workplace" class="form-control" placeholder="اسم الشركة أو الجهة" />
-                    <span asp-validation-for="Workplace" class="text-danger small"></span>
-                </div>
                 <div class="col-md-4">
+                    <label asp-for="Service" class="form-label"></label>
+                    <select asp-for="Service" class="form-select">
+                        <option value="pppoe">PPPoE</option>
+                        <option value="pptp">PPTP</option>
+                        <option value="l2tp">L2TP</option>
+                    </select>
+                    <span asp-validation-for="Service" class="text-danger small"></span>
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Address" class="form-label"></label>
+                    <input asp-for="Address" class="form-control" placeholder="اختياري — يُترك فارغاً للتخصيص التلقائي" />
+                    <span asp-validation-for="Address" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
                     <label asp-for="ServiceStartDate" class="form-label"></label>
                     <input asp-for="ServiceStartDate" type="date" class="form-control" />
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="AccountExpirationDate" class="form-label"></label>
-                    <input asp-for="AccountExpirationDate" type="date" class="form-control" />
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="DbUserName" class="form-label">حساب النظام (اختياري)</label>
-                    <input asp-for="DbUserName" class="form-control" />
+                    <span asp-validation-for="ServiceStartDate" class="text-danger small"></span>
                 </div>
                 <div class="col-md-6">
-                    <label asp-for="DbPassword" class="form-label">كلمة مرور النظام (اختياري)</label>
-                    <input asp-for="DbPassword" type="password" class="form-control" />
-                </div>
-                <div class="col-12">
-                    @{
-                        bool canEditVipBenefits = !string.Equals(ViewData["WizardArea"] as string, "CompanyEmployee", StringComparison.OrdinalIgnoreCase);
-                        decimal defaultVipPercent = (decimal?)ViewBag.CompanyVipDefaultPercent ?? 0m;
-                        var vipKind = Model.VipBenefitKind == ClientVipBenefitKind.None
-                            ? ClientVipBenefitKind.Discount
-                            : Model.VipBenefitKind;
-                    }
-                    <div class="border rounded p-3 js-vip-fields">
-                        <div class="form-check form-switch radtk-switch-left-label mb-2" dir="ltr">
-                            <label asp-for="IsVip" class="form-check-label">مشترك مميز (VIP)</label>
-                            <input asp-for="IsVip" class="form-check-input js-vip-enabled" />
-                        </div>
-                        <div class="form-group mb-0">
-                            <label asp-for="VipNote" class="form-label"></label>
-                            <input asp-for="VipNote" class="form-control" placeholder="شريك، موظف، عائلة..." maxlength="200" />
-                            <span asp-validation-for="VipNote" class="text-danger small"></span>
-                        </div>
-                        @if (canEditVipBenefits)
-                        {
-                            <div class="js-vip-benefits mt-3">
-                                <div class="small text-muted mb-2">ميزة الفوترة يحددها مدير الشركة حسب أهمية المشترك:</div>
-                                <div class="form-check">
-                                    <input class="form-check-input js-vip-kind" type="radio" name="VipBenefitKind" id="vipKindDiscount"
-                                           value="@((int)ClientVipBenefitKind.Discount)"
-                                           @(vipKind != ClientVipBenefitKind.PermanentlyFree ? "checked" : null) />
-                                    <label class="form-check-label" for="vipKindDiscount">حسم بنسبة يحددها المدير</label>
-                                </div>
-                                <div class="form-group js-vip-percent-wrap mt-2 mb-2">
-                                    <label asp-for="VipDiscountPercent" class="form-label"></label>
-                                    <div class="input-group">
-                                        <input asp-for="VipDiscountPercent" class="form-control" type="number" step="0.01" min="0" max="100" />
-                                        <span class="input-group-text">%</span>
-                                    </div>
-                                    <span asp-validation-for="VipDiscountPercent" class="text-danger small"></span>
-                                    <small class="form-text text-muted">اترك 0 لاستخدام النسبة الافتراضية للشركة@(defaultVipPercent > 0m ? $" ({defaultVipPercent:0.##}%)" : "").</small>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input js-vip-kind" type="radio" name="VipBenefitKind" id="vipKindFree"
-                                           value="@((int)ClientVipBenefitKind.PermanentlyFree)"
-                                           @(vipKind == ClientVipBenefitKind.PermanentlyFree ? "checked" : null) />
-                                    <label class="form-check-label" for="vipKindFree">مجاني دائم</label>
-                                </div>
-                            </div>
-                        }
-                        else
-                        {
-                            <p class="small text-muted mb-0 mt-2">بعد الاعتماد يحدد مدير الشركة نسبة الحسم أو المجانية أو الهدية.</p>
-                        }
-                    </div>
-                </div>
-                <div class="col-12">
-                    <div class="form-check form-switch radtk-switch-left-label mb-3" dir="ltr">
-                        <label asp-for="IsActive" class="form-check-label">تفعيل المشترك</label>
-                        <input asp-for="IsActive" class="form-check-input" />
-                    </div>
+                    <label asp-for="AccountExpirationDate" class="form-label"></label>
+                    <input asp-for="AccountExpirationDate" type="date" class="form-control" />
+                    <span asp-validation-for="AccountExpirationDate" class="text-danger small"></span>
                 </div>
             </div>
+        </section>
 
-            <button type="submit" class="btn btn-success mt-3">
+        <section class="form-section">
+            <h3 class="form-section-title"><i class="fas fa-database text-secondary"></i> حساب النظام</h3>
+            <p class="small text-muted">اختياري. إن تُرك فارغاً يُستخدم اسم المستخدم وكلمة مرور الخدمة لدخول بوابة المشترك.</p>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="DbUserName" class="form-label"></label>
+                    <input asp-for="DbUserName" class="form-control" autocomplete="off" placeholder="اسم دخول البوابة" />
+                    <span asp-validation-for="DbUserName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="DbPassword" class="form-label"></label>
+                    <div class="input-group">
+                        <input asp-for="DbPassword" type="password" class="form-control js-secret" autocomplete="new-password" />
+                        <button type="button" class="btn btn-outline-secondary js-toggle-secret" title="إظهار أو إخفاء">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <span asp-validation-for="DbPassword" class="text-danger small"></span>
+                </div>
+                @if (canEditVipBenefits)
+                {
+                    <div class="col-md-6">
+                        <label asp-for="AccountCurrency" class="form-label"></label>
+                        <select asp-for="AccountCurrency" class="form-select" asp-items="CurrencyHelper.GetCompanyOperatingCurrencySelectItems(Model.AccountCurrency)"></select>
+                        <small class="form-text text-muted">ل.س.ج هو السلوك الحالي. الدولار يُحصَّل بالليرة حسب سعر الصرف.</small>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="form-section">
+            <h3 class="form-section-title"><i class="fas fa-crown text-warning"></i> التمييز والتفعيل</h3>
+            <div class="border rounded p-3 js-vip-fields mb-3">
+                <div class="form-check form-switch radtk-switch-left-label mb-2" dir="ltr">
+                    <label asp-for="IsVip" class="form-check-label">مشترك مميز (VIP)</label>
+                    <input asp-for="IsVip" class="form-check-input js-vip-enabled" />
+                </div>
+                <div class="form-group mb-0">
+                    <label asp-for="VipNote" class="form-label"></label>
+                    <input asp-for="VipNote" class="form-control" placeholder="شريك، موظف، عائلة..." maxlength="200" />
+                    <span asp-validation-for="VipNote" class="text-danger small"></span>
+                </div>
+                @if (canEditVipBenefits)
+                {
+                    <div class="js-vip-benefits mt-3">
+                        <div class="small text-muted mb-2">ميزة الفوترة يحددها مدير الشركة حسب أهمية المشترك:</div>
+                        <div class="form-check">
+                            <input class="form-check-input js-vip-kind" type="radio" name="VipBenefitKind" id="vipKindDiscount"
+                                   value="@((int)ClientVipBenefitKind.Discount)"
+                                   @(vipKind != ClientVipBenefitKind.PermanentlyFree ? "checked" : null) />
+                            <label class="form-check-label" for="vipKindDiscount">حسم بنسبة يحددها المدير</label>
+                        </div>
+                        <div class="form-group js-vip-percent-wrap mt-2 mb-2">
+                            <label asp-for="VipDiscountPercent" class="form-label"></label>
+                            <div class="input-group">
+                                <input asp-for="VipDiscountPercent" class="form-control" type="number" step="0.01" min="0" max="100" />
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <span asp-validation-for="VipDiscountPercent" class="text-danger small"></span>
+                            <small class="form-text text-muted">اترك 0 لاستخدام النسبة الافتراضية للشركة@(defaultVipPercent > 0m ? $" ({defaultVipPercent:0.##}%)" : "").</small>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input js-vip-kind" type="radio" name="VipBenefitKind" id="vipKindFree"
+                                   value="@((int)ClientVipBenefitKind.PermanentlyFree)"
+                                   @(vipKind == ClientVipBenefitKind.PermanentlyFree ? "checked" : null) />
+                            <label class="form-check-label" for="vipKindFree">مجاني دائم</label>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="small text-muted mb-0 mt-2">بعد الاعتماد يحدد مدير الشركة نسبة الحسم أو المجانية أو الهدية.</p>
+                }
+            </div>
+            <div class="form-check form-switch radtk-switch-left-label" dir="ltr">
+                <label asp-for="IsActive" class="form-check-label">تفعيل المشترك</label>
+                <input asp-for="IsActive" class="form-check-input" />
+            </div>
+        </section>
+
+        <div class="subscriber-wizard__actions">
+            <a asp-route="@ViewData["WizardRoute"]" asp-route-action="Start" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-right"></i> رجوع
+            </a>
+            <button type="submit" class="btn btn-success">
                 <i class="fas fa-save"></i> حفظ والانتقال للفاتورة
             </button>
-        </form>
-    </div>
+        </div>
+    </form>
 </div>
+
+<style>
+    .subscriber-wizard__context {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .subscriber-wizard__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.4rem 0.8rem;
+        border-radius: 999px;
+        background: var(--rtk-card, #fff);
+        border: 1px solid var(--rtk-border, #e2e8f0);
+        color: var(--rtk-text, #1a202c);
+        font-size: 0.85rem;
+    }
+
+    .subscriber-wizard__chip i {
+        color: var(--rtk-primary, #0066cc);
+    }
+
+    .subscriber-wizard__chip span {
+        color: var(--rtk-text-muted, #718096);
+    }
+
+    .subscriber-wizard .form-section-title {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .subscriber-wizard__actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.85rem 1rem;
+        background: var(--rtk-card, #fff);
+        border: 1px solid var(--rtk-border, #e2e8f0);
+        border-radius: var(--rtk-radius, 12px);
+        box-shadow: var(--rtk-shadow, 0 2px 8px rgba(0, 0, 0, 0.08));
+    }
+</style>
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
@@ -337,7 +510,29 @@
                 syncVipFields(root);
                 root.addEventListener('change', function () { syncVipFields(root); });
             });
+
+            document.querySelectorAll('.js-toggle-secret').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var input = button.parentElement.querySelector('.js-secret');
+                    if (!input) return;
+                    var show = input.type === 'password';
+                    input.type = show ? 'text' : 'password';
+                    var icon = button.querySelector('i');
+                    if (icon) {
+                        icon.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+                    }
+                });
+            });
         })();
     </script>
+    <script src="~/js/identity-duplicate-guard.js" asp-append-version="true"></script>
+    <script>
+        IdentityDuplicateGuard.init({
+            phoneInputId: 'PhoneNumber',
+            sidInputId: 'SID',
+            checkPhoneUrl: '@Url.Action("CheckPhoneDuplicate", "Clients", new { area = "CompanyAdmin" })',
+            checkSidUrl: '@Url.Action("CheckSidDuplicate", "Clients", new { area = "CompanyAdmin" })'
+        });
+    </script>
+    <script src="~/js/national-id-image.js" asp-append-version="true"></script>
 }
-
