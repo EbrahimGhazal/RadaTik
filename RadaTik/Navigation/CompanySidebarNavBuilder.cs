@@ -7,6 +7,7 @@ using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Security;
 using RadaTik.Services;
+using RadaTik.Services.Company;
 using RadaTik.Services.CompanySettings;
 
 namespace RadaTik.Navigation;
@@ -28,6 +29,8 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly LinkGenerator _links;
     private readonly CompanySettingsService _companySettings;
+    private readonly ICompanyLaunchWizardService _launchWizard;
+    private readonly ICompanyClientPresenceService _clientPresence;
 
     public CompanySidebarNavBuilder(
         IFeatureAccessService features,
@@ -35,7 +38,9 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
         LinkGenerator links,
-        CompanySettingsService companySettings)
+        CompanySettingsService companySettings,
+        ICompanyLaunchWizardService launchWizard,
+        ICompanyClientPresenceService clientPresence)
     {
         _features = features;
         _permissions = permissions;
@@ -43,6 +48,8 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
         _userManager = userManager;
         _links = links;
         _companySettings = companySettings;
+        _launchWizard = launchWizard;
+        _clientPresence = clientPresence;
     }
 
     public async Task<SidebarNavViewModel> BuildAsync(
@@ -60,12 +67,23 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
             currentType = routeData["type"]?.ToString() ?? "";
         }
 
+        if (string.IsNullOrWhiteSpace(currentType))
+        {
+            currentType = httpContext.Request.Query["tab"].ToString();
+        }
+
+        if (string.IsNullOrWhiteSpace(currentType))
+        {
+            currentType = routeData["tab"]?.ToString() ?? "";
+        }
+
         NavBuildContext ctx = await CreateContextAsync(user, httpContext, role, controller, action, currentType, ct);
 
         List<SidebarSectionVm> sections = [];
         bool anyWorkSection = false;
+        IReadOnlyList<NavSectionDef> catalog = GetCatalog(role);
 
-        foreach (NavSectionDef def in CompanySidebarCatalog.GetSections())
+        foreach (NavSectionDef def in catalog)
         {
             if (!AudienceMatches(def.Audience, role))
             {
@@ -142,14 +160,14 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
                 continue;
             }
 
-            bool expanded = def.Key == "reports"
-                || def.ExpandControllers.Any(c =>
-                    string.Equals(c, controller, StringComparison.OrdinalIgnoreCase));
+            bool expanded = def.ExpandControllers.Any(c =>
+                string.Equals(c, controller, StringComparison.OrdinalIgnoreCase));
             bool hasActive = entries.Any(e =>
                 (e.Link?.IsActive ?? false) ||
                 e.Children.Any(c => c.IsActive));
 
-            if (def.Key is "subscribers" or "support" or "ai" or "network" or "finance" or "erp" or "reports" or "team")
+            if (def.Key is "subscribers" or "support" or "ai" or "network" or "finance" or "erp" or "reports" or "team"
+                or "operations" or "entities" or "services")
             {
                 anyWorkSection = true;
             }
@@ -204,6 +222,8 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
             Sections = sections,
             ShowEmptyWorkHint = showEmpty,
             CompanySettingsSetupIncomplete = ctx.CompanySettingsSetupIncomplete,
+            LaunchWizardRequiredIncomplete = false,
+            LaunchWizardContinueAvailable = ctx.LaunchWizardContinueAvailable,
             CompanySettingsSetupUrl = setupUrl,
             PendingCompanySettingsApprovalsCount = ctx.PendingCompanySettingsApprovalsCount
         };
@@ -222,7 +242,43 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
 
         int pending = 0;
         int pendingSettings = 0;
+        int pendingJoin = 0;
         bool setupIncomplete = false;
+        bool launchRequiredIncomplete = false;
+        bool launchContinue = false;
+        bool hasComplaints = false;
+        bool hasSocial = false;
+
+        if (role == CompanySidebarRole.SystemAdmin)
+        {
+            try
+            {
+                pendingJoin = await _db.JoinRequests.AsNoTracking()
+                    .Where(r => r.Status == JoinRequestStatus.Pending &&
+                                (r.RequestType == JoinRequestType.NetworkAdministrator ||
+                                 r.RequestType == JoinRequestType.CollectionPoint))
+                    .CountAsync(ct);
+            }
+            catch
+            {
+                pendingJoin = 0;
+            }
+        }
+        else if (role == CompanySidebarRole.Client)
+        {
+            try
+            {
+                CompanyClientPresenceSnapshot presence = await _clientPresence.GetForCurrentClientAsync(user, ct);
+                hasComplaints = presence.HasComplaintContacts;
+                hasSocial = presence.HasSocialLinks;
+            }
+            catch
+            {
+                hasComplaints = false;
+                hasSocial = false;
+            }
+        }
+
         if (role == CompanySidebarRole.Admin)
         {
             try
@@ -249,6 +305,15 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
                     {
                         pendingSettings = await _companySettings.CountPendingApprovalsForUserAsync(
                             companyNetworkId, currentUser.Id, ct);
+
+                        ViewModels.Onboarding.CompanyLaunchWizardViewModel? launch =
+                            await _launchWizard.GetAsync(currentUser.Id, companyNetworkId, ct);
+                        if (launch != null)
+                        {
+                            // المعالج اختياري: لا تنبيه إلزامي، فقط رابط متابعة إن لم يُخفَ.
+                            launchRequiredIncomplete = false;
+                            launchContinue = launch.ShouldShowBanner;
+                        }
                     }
                 }
             }
@@ -257,6 +322,8 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
                 pending = 0;
                 pendingSettings = 0;
                 setupIncomplete = false;
+                launchRequiredIncomplete = false;
+                launchContinue = false;
             }
         }
 
@@ -283,9 +350,23 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
             IsNetworkAdmin = user.IsInRole(RoleNames.NetworkAdministrator),
             PendingEmployeeApprovalsCount = pending,
             PendingCompanySettingsApprovalsCount = pendingSettings,
-            CompanySettingsSetupIncomplete = setupIncomplete
+            CompanySettingsSetupIncomplete = setupIncomplete,
+            LaunchWizardRequiredIncomplete = launchRequiredIncomplete,
+            LaunchWizardContinueAvailable = launchContinue,
+            PendingJoinRequestsCount = pendingJoin,
+            HasComplaintContacts = hasComplaints,
+            HasSocialLinks = hasSocial
         };
     }
+
+    private static IReadOnlyList<NavSectionDef> GetCatalog(CompanySidebarRole role) =>
+        role switch
+        {
+            CompanySidebarRole.SystemAdmin => SystemAdminSidebarCatalog.GetSections(),
+            CompanySidebarRole.CollectionPoint => CollectionPointSidebarCatalog.GetSections(),
+            CompanySidebarRole.Client => ClientPortalSidebarCatalog.GetSections(),
+            _ => CompanySidebarCatalog.GetSections()
+        };
 
     private async Task<SidebarEntryVm?> BuildDropdownAsync(
         NavEntryDef entry,
@@ -302,6 +383,7 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
             {
                 children.Add(new SidebarLinkVm
                 {
+                    Key = child.Key,
                     Title = child.Title,
                     Href = "#",
                     IconClass = "",
@@ -439,9 +521,14 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
         {
             badgeCount = ctx.PendingCompanySettingsApprovalsCount;
         }
+        else if (def.UseJoinRequestsBadge && ctx.PendingJoinRequestsCount > 0)
+        {
+            badgeCount = ctx.PendingJoinRequestsCount;
+        }
 
         return new SidebarLinkVm
         {
+            Key = def.Key,
             Title = def.Title,
             Href = href,
             IconClass = def.IconClass,
@@ -451,7 +538,8 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
             BadgeDomId = def.BadgeDomId,
             BadgeCount = badgeCount,
             Hint = def.Hint,
-            ExtraCssClass = def.ExtraCssClass
+            ExtraCssClass = def.ExtraCssClass,
+            SearchAliases = RoleNavSearchAliasMap.For(def.Key, def.Title)
         };
     }
 
@@ -494,10 +582,12 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
             {
                 Link = new SidebarLinkVm
                 {
+                    Key = "custom:" + s.Key,
                     Title = s.DisplayName,
                     Href = href,
                     IconClass = string.IsNullOrWhiteSpace(s.IconClass) ? "fas fa-layer-group" : s.IconClass,
-                    IsActive = active
+                    IsActive = active,
+                    SearchAliases = RoleNavSearchAliasMap.For("custom:" + s.Key, s.DisplayName)
                 }
             });
         }
@@ -558,7 +648,14 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
 
         if (!string.IsNullOrWhiteSpace(def.ActiveQueryType))
         {
-            return string.Equals(def.ActiveQueryType, ctx.CurrentType, StringComparison.OrdinalIgnoreCase);
+            string current = ctx.CurrentType;
+            if (string.IsNullOrWhiteSpace(current) &&
+                def.ActiveControllers.Any(c => string.Equals(c, "SystemAdmin", StringComparison.OrdinalIgnoreCase)))
+            {
+                current = "dashboard";
+            }
+
+            return string.Equals(def.ActiveQueryType, current, StringComparison.OrdinalIgnoreCase);
         }
 
         if (def.ExcludeActions is { Length: > 0 } &&
@@ -576,7 +673,11 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
     }
 
     private static bool AudienceMatches(NavAudience audience, CompanySidebarRole role) =>
-        role == CompanySidebarRole.Admin
-            ? audience.HasFlag(NavAudience.Admin)
-            : audience.HasFlag(NavAudience.Employee);
+        role switch
+        {
+            CompanySidebarRole.Admin => audience.HasFlag(NavAudience.Admin),
+            CompanySidebarRole.Employee => audience.HasFlag(NavAudience.Employee),
+            // أدوار النظام/التحصيل/العميل تستخدم كتالوجها الخاص — لا فلترة جمهور شركة
+            _ => true
+        };
 }

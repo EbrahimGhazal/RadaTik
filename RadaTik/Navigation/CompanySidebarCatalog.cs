@@ -7,7 +7,7 @@ public static class CompanySidebarCatalog
 {
     public static IReadOnlyList<NavSectionDef> GetSections() =>
     [
-        // ترتيب تشغيلي: بداية → مشتركون → طلبات → AI → شبكة → مالية → ERP → تقارير → فريق → حساب
+        // ترتيب تشغيلي يومي: بداية → مشتركون → طلبات → شبكة → مالية → تقارير → فريق، ثم الأدوات الثانوية
         HomeAdmin(),
         HomeEmployee(),
         WorkHeadingEmployee(),
@@ -15,18 +15,18 @@ public static class CompanySidebarCatalog
         SubscribersEmployee(),
         SupportAdmin(),
         SupportEmployee(),
-        AiAdmin(),
-        AiEmployee(),
         NetworkAdmin(),
         NetworkEmployee(),
         FinanceAdmin(),
         FinanceEmployee(),
-        ErpAdmin(),
-        ErpEmployee(),
         ReportsAdmin(),
         ReportsEmployee(),
         TeamAdmin(),
         TeamEmployee(),
+        AiAdmin(),
+        AiEmployee(),
+        ErpAdmin(),
+        ErpEmployee(),
         CustomAdmin(),
         AccountAdmin(),
         AccountEmployee()
@@ -36,29 +36,29 @@ public static class CompanySidebarCatalog
     {
         Key = "home",
         Title = "البداية",
-        IconClass = "fas fa-gauge-high",
+        IconClass = "fas fa-house",
         CssClass = "nav-section-home",
         Flat = true,
         Audience = NavAudience.Admin,
         Entries =
         [
-            Entry(Link("admin-company-settings-finish", "أكمل تهيئة إعدادات الشركة", "fas fa-exclamation-triangle", NavAudience.Admin,
+            Entry(Link("admin-company-settings-finish", "أكمل إعدادات الشركة", "fas fa-triangle-exclamation", NavAudience.Admin,
                 route: "networkManager-company-settings-setup",
                 activeControllers: ["CompanySettings"],
                 activeActions: ["Setup"],
                 featured: true,
                 extraCss: "nav-link-setup-alert",
-                hint: "مطلوب لإنهاء الإعداد",
+                hint: "مطلوب قبل التشغيل الكامل",
                 visibleWhen: ctx => ctx.CompanySettingsSetupIncomplete)),
             Entry(Link("admin-dashboard", "لوحة التحكم", "fas fa-gauge-high", NavAudience.Admin,
                 route: "networkManager-dashboard",
                 activeControllers: ["Dashboard"],
                 excludeActions: ["Operations"])),
-            Entry(Link("admin-ops", "مركز العمليات", "fas fa-bolt", NavAudience.Admin,
+            Entry(Link("admin-ops", "مركز العمليات", "fas fa-diagram-project", NavAudience.Admin,
                 route: "networkManager-operations-hub",
                 activeControllers: ["Dashboard"],
                 activeActions: ["Operations"],
-                featured: true)),
+                hint: "مهام موسّعة بعد طابور اللوحة")),
             Entry(Link("admin-notif", "التنبيهات", "fas fa-bell", NavAudience.Admin,
                 route: "networkManager-notifications",
                 activeControllers: ["Notifications"],
@@ -168,7 +168,7 @@ public static class CompanySidebarCatalog
                         routeValues: ActionId("Index"),
                         feature: FeatureKeys.Clients,
                         activeControllers: ["SubscriberInstallationPricing"]),
-                    Link("admin-presence", "صفحات التواصل", "fas fa-thumbs-up", NavAudience.Admin,
+                    Link("admin-presence", "صفحات التواصل", "fas fa-share-nodes", NavAudience.Admin,
                         route: "networkManager-client-presence",
                         routeValues: ActionId("Index"),
                         feature: FeatureKeys.Clients,
@@ -227,7 +227,7 @@ public static class CompanySidebarCatalog
         ]
     };
 
-    /// <summary>قسم مستقل لكل أدوات موظفي AI — أوضح من دمجها تحت الطلبات.</summary>
+    /// <summary>قسم مستقل لكل أدوات موظفي AI — مجمّع في قوائم فرعية لتقليل الازدحام.</summary>
     private static NavSectionDef AiAdmin() => new()
     {
         Key = "ai",
@@ -243,57 +243,70 @@ public static class CompanySidebarCatalog
                 feature: FeatureKeys.Clients,
                 activeControllers: ["CustomerService"],
                 activeActions: ["Index", "Conversation"],
+                featured: true,
                 badgeDomId: "csWaitingHumanBadge")),
-            Entry(Link("admin-cs-social", "منشورات السوشال", "fas fa-share-alt", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "SocialPosts",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["SocialPosts"])),
-            Entry(Link("admin-cs-tech-reports", "التقارير التقنية", "fas fa-chart-area", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiTechnicalReports",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiTechnicalReports", "AiTechnicalReport"])),
-            Entry(Link("admin-cs-study-reports", "تقارير الدراسات", "fas fa-graduation-cap", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiStudyReports",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiStudyReports", "AiStudyReport"])),
-            Entry(Link("admin-cs-mt-scripts", "سكربتات MikroTik", "fas fa-terminal", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiMikroTikScripts",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiMikroTikScripts", "AiMikroTikScript"])),
-            Entry(Link("admin-cs-ai-agents", "موظفو AI", "fas fa-user-tie", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiAgents",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiAgents", "AiAgent"])),
-            Entry(Link("admin-cs-ai-training", "تدريب فريق AI", "fas fa-graduation-cap", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiTraining",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiTraining"])),
-            Entry(Link("admin-cs-ai-workforce", "تنظيم عمل AI", "fas fa-clock", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiWorkforce",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiWorkforce", "AiWorkReport"])),
-            Entry(Link("admin-cs-ai-desk", "مكتب المدير", "fas fa-briefcase", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiDesk",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiDesk", "AiDeskThread"])),
-            Entry(Link("admin-cs-ai-report", "تقرير فريق AI", "fas fa-chart-line", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "AiTeamReport",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["AiTeamReport"])),
-            Entry(Link("admin-cs-settings", "إعدادات فريق AI", "fas fa-sliders-h", NavAudience.Admin,
-                area: "CompanyAdmin", controller: "CustomerService", action: "Settings",
-                feature: FeatureKeys.Clients,
-                activeControllers: ["CustomerService"],
-                activeActions: ["Settings"]))
+            Dropdown("تشغيل يومي", "fas fa-bolt", ["CustomerService"], NavAudience.Admin,
+                children:
+                [
+                    Link("admin-cs-social", "منشورات السوشال", "fas fa-share-nodes", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "SocialPosts",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["SocialPosts"]),
+                    Link("admin-cs-ai-desk", "مكتب المدير", "fas fa-briefcase", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiDesk",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiDesk", "AiDeskThread"])
+                ]),
+            Dropdown("تقارير ومخرجات", "fas fa-file-lines", ["CustomerService"], NavAudience.Admin,
+                children:
+                [
+                    Link("admin-cs-tech-reports", "التقارير التقنية", "fas fa-chart-area", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiTechnicalReports",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiTechnicalReports", "AiTechnicalReport"]),
+                    Link("admin-cs-study-reports", "تقارير الدراسات", "fas fa-book-open", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiStudyReports",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiStudyReports", "AiStudyReport"]),
+                    Link("admin-cs-mt-scripts", "سكربتات MikroTik", "fas fa-terminal", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiMikroTikScripts",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiMikroTikScripts", "AiMikroTikScript"]),
+                    Link("admin-cs-ai-report", "تقرير فريق AI", "fas fa-chart-column", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiTeamReport",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiTeamReport"])
+                ]),
+            Dropdown("فريق وإعدادات AI", "fas fa-robot", ["CustomerService"], NavAudience.Admin,
+                children:
+                [
+                    Link("admin-cs-ai-agents", "موظفو AI", "fas fa-user-gear", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiAgents",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiAgents", "AiAgent"]),
+                    Link("admin-cs-ai-training", "تدريب فريق AI", "fas fa-chalkboard-user", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiTraining",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiTraining"]),
+                    Link("admin-cs-ai-workforce", "تنظيم عمل AI", "fas fa-clock", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "AiWorkforce",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["AiWorkforce", "AiWorkReport"]),
+                    Link("admin-cs-settings", "إعدادات فريق AI", "fas fa-sliders", NavAudience.Admin,
+                        area: "CompanyAdmin", controller: "CustomerService", action: "Settings",
+                        feature: FeatureKeys.Clients,
+                        activeControllers: ["CustomerService"],
+                        activeActions: ["Settings"])
+                ])
         ]
     };
 
@@ -387,7 +400,7 @@ public static class CompanySidebarCatalog
                 feature: FeatureKeys.Requests,
                 activeControllers: ["EmployeeServiceApprovals"],
                 usePendingApprovalsBadge: true)),
-            Entry(Link("admin-speed", "تغيير السرعة", "fas fa-tachometer-alt", NavAudience.Admin,
+            Entry(Link("admin-speed", "تغيير السرعة", "fas fa-gauge", NavAudience.Admin,
                 route: "networkManager-requestsManagement",
                 routeValues: ActionId("SpeedChangeRequests"),
                 feature: FeatureKeys.Requests,
@@ -398,13 +411,13 @@ public static class CompanySidebarCatalog
                 NavAudience.Admin,
                 children:
                 [
-                    Link("admin-maint-req", "طلبات الصيانة", "fas fa-tools", NavAudience.Admin,
+                    Link("admin-maint-req", "طلبات الصيانة", "fas fa-screwdriver-wrench", NavAudience.Admin,
                         route: "networkManager-requestsManagement",
                         routeValues: ActionId("MaintenanceRequests"),
                         feature: FeatureKeys.Requests,
                         activeControllers: ["RequestsManagement"],
                         activeActions: ["MaintenanceRequests"]),
-                    Link("admin-maint-inv", "فواتير الصيانة", "fas fa-file-invoice", NavAudience.Admin,
+                    Link("admin-maint-inv", "فواتير الصيانة", "fas fa-file-invoice-dollar", NavAudience.Admin,
                         route: "networkManager-maintenance-invoices",
                         routeValues: ActionId("Index"),
                         feature: FeatureKeys.Requests,
@@ -415,12 +428,22 @@ public static class CompanySidebarCatalog
                         feature: FeatureKeys.Networks,
                         activeControllers: ["MaintenancePricing"])
                 ]),
-            Entry(Link("admin-password-resets", "استعادة كلمة المرور", "fas fa-key", NavAudience.Admin,
-                route: "networkManager-joinRequests-passwordResets",
-                routeValues: ActionId("PasswordResets"),
-                feature: FeatureKeys.PasswordResets,
-                activeControllers: ["JoinRequests"],
-                activeActions: ["PasswordResets", "Index"]))
+            Dropdown("انضمام وحسابات", "fas fa-user-lock", ["JoinRequests"], NavAudience.Admin,
+                children:
+                [
+                    Link("admin-client-joins", "طلبات انضمام العملاء", "fas fa-user-clock", NavAudience.Admin,
+                        route: "company-join-requests",
+                        routeValues: Dict(("action", "Index"), ("id", ""), ("type", "Client")),
+                        feature: FeatureKeys.PasswordResets,
+                        activeControllers: ["JoinRequests"],
+                        activeActions: ["Index", "Details"]),
+                    Link("admin-password-resets", "استعادة كلمة المرور", "fas fa-key", NavAudience.Admin,
+                        route: "networkManager-joinRequests-passwordResets",
+                        routeValues: ActionId("PasswordResets"),
+                        feature: FeatureKeys.PasswordResets,
+                        activeControllers: ["JoinRequests"],
+                        activeActions: ["PasswordResets", "PasswordResetDetails"])
+                ])
         ]
     };
 
@@ -484,20 +507,26 @@ public static class CompanySidebarCatalog
         Audience = NavAudience.Admin,
         ExpandControllers =
         [
-            "Network", "Profile", "MikroTikServers", "MikroTikTraffic", "Sector", "Receiver", "AntennaCalibration"
+            "Network", "Profile", "PriceOffers", "MikroTikServers", "MikroTikTraffic", "Sector", "Receiver", "AntennaCalibration"
         ],
         Entries =
         [
-            Entry(Link("admin-network", "إعدادات الشبكة", "fas fa-sitemap", NavAudience.Admin,
+            Entry(Link("admin-network", "إعدادات الشبكة", "fas fa-network-wired", NavAudience.Admin,
                 route: "networkManager-network",
                 routeValues: ActionId("Index"),
                 feature: FeatureKeys.Networks,
                 activeControllers: ["Network"])),
-            Entry(Link("admin-profiles", "باقات السرعة", "fas fa-boxes", NavAudience.Admin,
+            Entry(Link("admin-profiles", "باقات السرعة", "fas fa-gauge-high", NavAudience.Admin,
                 route: "networkManager-profile",
                 routeValues: ActionId("Index"),
                 feature: FeatureKeys.Profiles,
                 activeControllers: ["Profile"])),
+            Entry(Link("admin-price-offers", "عروض الأسعار", "fas fa-file-invoice-dollar", NavAudience.Admin,
+                route: "networkManager-price-offers",
+                routeValues: ActionId("Index"),
+                feature: FeatureKeys.Profiles,
+                permission: "PriceOffers.View",
+                activeControllers: ["PriceOffers"])),
             Dropdown("MikroTik", "fas fa-server", ["MikroTikServers", "MikroTikTraffic"], NavAudience.Admin,
                 visibleWhen: ctx => ctx.CanMikroTik,
                 children:
@@ -532,7 +561,7 @@ public static class CompanySidebarCatalog
                         feature: FeatureKeys.Sectors,
                         activeControllers: ["Sector"],
                         activeActions: ["Index", "Details", "Create", "Edit"]),
-                    Link("admin-radio-eng", "التحكم الراديوي", "fas fa-flask-vial", NavAudience.Admin,
+                    Link("admin-radio-eng", "التحكم الراديوي", "fas fa-wifi", NavAudience.Admin,
                         route: "networkManager-sector",
                         routeValues: ActionId("RadioEngineering"),
                         feature: FeatureKeys.Sectors,
@@ -550,7 +579,7 @@ public static class CompanySidebarCatalog
                 routeValues: ActionId("Index"),
                 feature: FeatureKeys.Receivers,
                 activeControllers: ["Receiver"])),
-            Entry(Link("admin-calibration", "معايرة الهوائي", "fas fa-crosshairs", NavAudience.Admin,
+            Entry(Link("admin-calibration", "معايرة الهوائي", "fas fa-compass-drafting", NavAudience.Admin,
                 route: "networkManager-calibration",
                 routeValues: ActionId("Index"),
                 feature: FeatureKeys.Receivers,
@@ -564,11 +593,11 @@ public static class CompanySidebarCatalog
         Title = "الشبكة",
         IconClass = "fas fa-network-wired",
         Audience = NavAudience.Employee,
-        ExpandControllers = ["Network", "Profile", "MikroTikServers", "MikroTikTraffic", "Sector", "Receiver", "AntennaCalibration"],
+        ExpandControllers = ["Network", "Profile", "PriceOffers", "MikroTikServers", "MikroTikTraffic", "Sector", "Receiver", "AntennaCalibration"],
         Entries =
         [
             Dropdown("البنية التحتية", "fas fa-server",
-                ["MikroTikServers", "Sector", "Receiver", "AntennaCalibration"],
+                ["MikroTikServers", "Sector", "Receiver", "AntennaCalibration", "Profile", "PriceOffers", "Network"],
                 NavAudience.Employee,
                 children:
                 [
@@ -583,6 +612,11 @@ public static class CompanySidebarCatalog
                         routeValues: ActionId("Index"),
                         feature: FeatureKeys.Profiles, permission: "Profiles.View",
                         activeControllers: ["Profile"]),
+                    Link("emp-price-offers", "عروض الأسعار", "fas fa-tags", NavAudience.Employee,
+                        route: "networkManager-price-offers",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Profiles, permission: "PriceOffers.View",
+                        activeControllers: ["PriceOffers"]),
                     Link("emp-mt", "المخدمات", "fas fa-server", NavAudience.Employee,
                         area: "CompanyEmployee", controller: "MikroTikServers", action: "Index",
                         feature: FeatureKeys.MikroTikServers, permission: "MikroTikServers.View",
@@ -635,13 +669,13 @@ public static class CompanySidebarCatalog
         Audience = NavAudience.Admin,
         ExpandControllers =
         [
-            "Wallet", "ClientWalletTopUpRequests", "CashBox", "Receipts", "CompanyBusiness",
+            "Wallet", "ClientWalletTopUpRequests", "SmartPayIntents", "EmployeeWalletTopUpRequests", "CashBox", "Receipts", "CompanyBusiness",
             "Warehouse", "MaterialPurchaseInvoices", "MaterialSalesInvoices", "WarehouseStocktake",
-            "MoneyDiary", "Payroll", "FinancialReconciliation", "RenewalRequests"
+            "MoneyDiary", "Payroll", "FinancialReconciliation", "RenewalRequests", "RenewalReminders"
         ],
         Entries =
         [
-            Dropdown("محفظة RadaTik", "fas fa-wallet", ["Wallet", "ClientWalletTopUpRequests"], NavAudience.Admin,
+            Dropdown("محفظة RadaTik", "fas fa-wallet", ["Wallet", "ClientWalletTopUpRequests", "SmartPayIntents", "EmployeeWalletTopUpRequests"], NavAudience.Admin,
                 children:
                 [
                     Link("admin-wallet", "نظرة عامة", "fas fa-chart-pie", NavAudience.Admin,
@@ -656,7 +690,15 @@ public static class CompanySidebarCatalog
                     Link("admin-client-topups", "تغذية رصيد للمشتركين", "fas fa-user-check", NavAudience.Admin,
                         route: "networkManager-client-wallet-topups",
                         routeValues: ActionId("Index"),
-                        activeControllers: ["ClientWalletTopUpRequests"])
+                        activeControllers: ["ClientWalletTopUpRequests"]),
+                    Link("admin-smart-pay", "شام كاش", "fas fa-qrcode", NavAudience.Admin,
+                        route: "networkManager-sham-cash",
+                        routeValues: ActionId("Index"),
+                        activeControllers: ["SmartPayIntents"]),
+                    Link("admin-employee-topups", "تغذية محفظة الموظف", "fas fa-users-cog", NavAudience.Admin,
+                        route: "networkManager-employee-wallet-topups",
+                        routeValues: ActionId("Index"),
+                        activeControllers: ["EmployeeWalletTopUpRequests"])
                 ]),
             Dropdown("النقد والقبض", "fas fa-money-bill-wave", ["CashBox", "Receipts"], NavAudience.Admin,
                 children:
@@ -670,28 +712,38 @@ public static class CompanySidebarCatalog
                         routeValues: ActionId("Index"),
                         activeControllers: ["Receipts"])
                 ]),
-            Dropdown("دفاتر الشركة", "fas fa-building",
-                [
-                    "CompanyBusiness", "Warehouse", "MaterialPurchaseInvoices", "MaterialSalesInvoices",
-                    "WarehouseStocktake", "MoneyDiary", "Payroll", "FinancialReconciliation"
-                ],
+            Dropdown("المستودع والمواد", "fas fa-warehouse",
+                ["Warehouse", "MaterialPurchaseInvoices", "MaterialSalesInvoices", "WarehouseStocktake"],
                 NavAudience.Admin,
                 visibleWhen: ctx => ctx.HasCompanyBooks,
-                children: BooksFullChildren()),
-            Entry(Link("admin-renewal", "تجديد نقاط التحصيل", "fas fa-sync-alt", NavAudience.Admin,
-                route: "networkManager-renewalRequests",
-                routeValues: ActionId("Index"),
-                feature: FeatureKeys.Networks,
-                activeControllers: ["RenewalRequests"]))
+                children: WarehouseBooksChildren()),
+            Dropdown("الدفاتر والرواتب", "fas fa-book",
+                ["CompanyBusiness", "MoneyDiary", "Payroll", "FinancialReconciliation"],
+                NavAudience.Admin,
+                visibleWhen: ctx => ctx.HasCompanyBooks,
+                children: LedgerBooksChildren()),
+            Dropdown("التحصيل والتجديد", "fas fa-arrows-rotate",
+                ["RenewalRequests", "RenewalReminders"],
+                NavAudience.Admin,
+                children:
+                [
+                    Link("admin-renewal", "تجديد نقاط التحصيل", "fas fa-store", NavAudience.Admin,
+                        route: "networkManager-renewalRequests",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Networks,
+                        activeControllers: ["RenewalRequests"]),
+                    Link("admin-renewal-reminders", "تذكير تجديد المشتركين", "fas fa-clock-rotate-left", NavAudience.Admin,
+                        route: "networkManager-renewal-reminders",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Networks,
+                        requiresNetworkAdmin: true,
+                        activeControllers: ["RenewalReminders"])
+                ])
         ]
     };
 
-    private static NavLinkDef[] BooksFullChildren() =>
+    private static NavLinkDef[] WarehouseBooksChildren() =>
     [
-        Link("admin-biz", "نظرة عامة", "fas fa-chart-pie", NavAudience.Admin,
-            route: "networkManager-company-business",
-            routeValues: ActionId("Index"),
-            activeControllers: ["CompanyBusiness"]),
         Link("admin-wh", "المستودع", "fas fa-warehouse", NavAudience.Admin,
             route: "networkManager-warehouse",
             routeValues: ActionId("Index"),
@@ -702,27 +754,35 @@ public static class CompanySidebarCatalog
             routeValues: ActionId("Index"),
             feature: FeatureKeys.Warehouse,
             activeControllers: ["MaterialPurchaseInvoices"]),
-        Link("admin-mat-sell", "بيع مواد", "fas fa-receipt", NavAudience.Admin,
+        Link("admin-mat-sell", "بيع مواد", "fas fa-boxes-packing", NavAudience.Admin,
             route: "networkManager-material-sales",
             routeValues: ActionId("Index"),
             feature: FeatureKeys.Warehouse,
             activeControllers: ["MaterialSalesInvoices"]),
-        Link("admin-stocktake", "جرد المستودع", "fas fa-clipboard-check", NavAudience.Admin,
+        Link("admin-stocktake", "جرد المستودع", "fas fa-clipboard-list", NavAudience.Admin,
             route: "networkManager-warehouse-stocktake",
             routeValues: ActionId("Index"),
             feature: FeatureKeys.Warehouse,
-            activeControllers: ["WarehouseStocktake"]),
-        Link("admin-diary", "دفتر الإيراد والمصروف", "fas fa-book", NavAudience.Admin,
+            activeControllers: ["WarehouseStocktake"])
+    ];
+
+    private static NavLinkDef[] LedgerBooksChildren() =>
+    [
+        Link("admin-biz", "نظرة عامة", "fas fa-chart-pie", NavAudience.Admin,
+            route: "networkManager-company-business",
+            routeValues: ActionId("Index"),
+            activeControllers: ["CompanyBusiness"]),
+        Link("admin-diary", "دفتر الإيراد والمصروف", "fas fa-book-open", NavAudience.Admin,
             route: "networkManager-money-diary",
             routeValues: ActionId("Index"),
             feature: FeatureKeys.MoneyDiary,
             activeControllers: ["MoneyDiary"]),
-        Link("admin-recon", "جرد مالي", "fas fa-balance-scale", NavAudience.Admin,
+        Link("admin-recon", "جرد مالي", "fas fa-scale-balanced", NavAudience.Admin,
             route: "networkManager-financial-reconciliation",
             routeValues: ActionId("Index"),
             feature: FeatureKeys.MoneyDiary,
             activeControllers: ["FinancialReconciliation"]),
-        Link("admin-payroll", "رواتب الموظفين", "fas fa-hand-holding-usd", NavAudience.Admin,
+        Link("admin-payroll", "رواتب الموظفين", "fas fa-money-check-dollar", NavAudience.Admin,
             route: "networkManager-payroll",
             routeValues: ActionId("Index"),
             feature: FeatureKeys.Payroll,
@@ -739,7 +799,7 @@ public static class CompanySidebarCatalog
         [
             "CompanyPayroll", "MoneyDiary", "Warehouse", "WarehouseStocktake",
             "MaterialPurchaseInvoices", "MaterialSalesInvoices", "Wallet", "CashBox",
-            "Receipts", "CompanyBusiness", "ClientWalletTopUpRequests", "RenewalRequests", "RenewalReminders"
+            "Receipts", "CompanyBusiness", "ClientWalletTopUpRequests", "SmartPayIntents", "EmployeeWalletTopUpRequests", "RenewalRequests", "RenewalReminders"
         ],
         Entries =
         [
@@ -784,6 +844,16 @@ public static class CompanySidebarCatalog
                 routeValues: ActionId("Index"),
                 permission: "ClientWalletTopUp.View|ClientWalletTopUp.Manage",
                 activeControllers: ["ClientWalletTopUpRequests"])),
+            Entry(Link("emp-smart-pay", "شام كاش", "fas fa-qrcode", NavAudience.Employee,
+                route: "networkManager-sham-cash",
+                routeValues: ActionId("Index"),
+                permission: "ClientWalletTopUp.View|ClientWalletTopUp.Manage",
+                activeControllers: ["SmartPayIntents"])),
+            Entry(Link("emp-employee-topups", "تغذية محفظة الموظف", "fas fa-users-cog", NavAudience.Employee,
+                route: "networkManager-employee-wallet-topups",
+                routeValues: ActionId("Index"),
+                permission: "Payroll.WalletTopUp.Manage",
+                activeControllers: ["EmployeeWalletTopUpRequests"])),
             Entry(Link("emp-cashbox", "الصندوق النقدي", "fas fa-cash-register", NavAudience.Employee,
                 route: "networkManager-cashbox",
                 routeValues: ActionId("Index"),
@@ -805,7 +875,8 @@ public static class CompanySidebarCatalog
                 feature: FeatureKeys.Networks, permission: "CollectionPointRenewals.View",
                 activeControllers: ["RenewalRequests"])),
             Entry(Link("emp-renewal-reminders", "تذكير التجديد", "fas fa-bell", NavAudience.Employee,
-                area: "CompanyAdmin", controller: "RenewalReminders", action: "Index",
+                route: "networkManager-renewal-reminders",
+                routeValues: ActionId("Index"),
                 feature: FeatureKeys.Networks, permission: "RenewalReminders.View",
                 activeControllers: ["RenewalReminders"]))
         ]
@@ -919,7 +990,7 @@ public static class CompanySidebarCatalog
                 routeValues: ActionId("Index"),
                 permission: "CompanySettings.View|CompanySettings.Manage",
                 activeControllers: ["CompanySettings"],
-                activeActions: ["Index"])),
+                activeActions: ["Index", "Basics", "Presence", "Documents", "Policy", "Operations", "ChangeRequests"])),
             Entry(Link("emp-company-approvals", "موافقات الإعدادات", "fas fa-clipboard-check", NavAudience.Employee,
                 route: "networkManager-company-settings",
                 routeValues: ActionId("ChangeRequests"),
@@ -933,7 +1004,7 @@ public static class CompanySidebarCatalog
     {
         Key = "erp",
         Title = "نظام ERP",
-        IconClass = "fas fa-sitemap",
+        IconClass = "fas fa-building-columns",
         CssClass = "nav-section-erp",
         Audience = NavAudience.Admin,
         ExpandControllers =
@@ -943,46 +1014,58 @@ public static class CompanySidebarCatalog
         ],
         Entries =
         [
-            Entry(Link("admin-erp-hub", "لوحة ERP", "fas fa-gauge-high", NavAudience.Admin,
+            Entry(Link("admin-erp-hub", "لوحة ERP", "fas fa-table-columns", NavAudience.Admin,
                 route: "networkManager-erp",
                 feature: FeatureKeys.Erp,
                 activeControllers: ["ErpHub"],
                 featured: true)),
-            Entry(Link("admin-erp-dossier", "الأضابير الإلكترونية", "fas fa-folder-open", NavAudience.Admin,
-                route: "networkManager-erp-dossier",
-                feature: FeatureKeys.Erp,
-                activeControllers: ["ErpDossier"])),
-            Entry(Link("admin-erp-cust", "عملاء ERP", "fas fa-handshake", NavAudience.Admin,
-                route: "networkManager-erp-customers",
-                routeValues: ActionId("Index"),
-                feature: FeatureKeys.Erp,
-                activeControllers: ["ErpCustomers"])),
-            Entry(Link("admin-erp-sup", "الموردون", "fas fa-truck", NavAudience.Admin,
-                route: "networkManager-erp-suppliers",
-                routeValues: ActionId("Index"),
-                feature: FeatureKeys.Erp,
-                activeControllers: ["ErpSuppliers"],
-                visibleWhen: ctx => ctx.CanErp && ctx.CanWarehouse)),
-            Entry(Link("admin-erp-tasks", "مهام الموظفين", "fas fa-tasks", NavAudience.Admin,
-                route: "networkManager-erp-tasks",
-                routeValues: ActionId("Index"),
-                feature: FeatureKeys.Erp,
-                activeControllers: ["CompanyEmployeeTasks"])),
-            Entry(Link("admin-erp-rewards", "مكافآت وعقوبات", "fas fa-award", NavAudience.Admin,
-                route: "networkManager-erp-rewards",
-                routeValues: ActionId("Index"),
-                feature: FeatureKeys.Erp,
-                activeControllers: ["EmployeeRewardPenalties"])),
-            Entry(Link("admin-erp-acc", "المحاسبة", "fas fa-calculator", NavAudience.Admin,
-                route: "networkManager-erp-accounting",
-                routeValues: ActionId("Index"),
-                feature: FeatureKeys.Erp,
-                activeControllers: ["CompanyAccounting"])),
-            Entry(Link("admin-erp-rep", "تقارير ERP", "fas fa-chart-bar", NavAudience.Admin,
-                route: "networkManager-erp-reports",
-                routeValues: ActionId("Index"),
-                feature: FeatureKeys.Erp,
-                activeControllers: ["ErpReports"]))
+            Dropdown("الأضابير والكيانات", "fas fa-folder-tree",
+                ["ErpDossier", "ErpCustomers", "ErpSuppliers"],
+                NavAudience.Admin,
+                children:
+                [
+                    Link("admin-erp-dossier", "الأضابير الإلكترونية", "fas fa-folder-open", NavAudience.Admin,
+                        route: "networkManager-erp-dossier",
+                        feature: FeatureKeys.Erp,
+                        activeControllers: ["ErpDossier"]),
+                    Link("admin-erp-cust", "عملاء ERP", "fas fa-handshake", NavAudience.Admin,
+                        route: "networkManager-erp-customers",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Erp,
+                        activeControllers: ["ErpCustomers"]),
+                    Link("admin-erp-sup", "الموردون", "fas fa-truck", NavAudience.Admin,
+                        route: "networkManager-erp-suppliers",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Erp,
+                        activeControllers: ["ErpSuppliers"],
+                        visibleWhen: ctx => ctx.CanErp && ctx.CanWarehouse)
+                ]),
+            Dropdown("الموارد والمحاسبة", "fas fa-calculator",
+                ["CompanyEmployeeTasks", "EmployeeRewardPenalties", "CompanyAccounting", "ErpReports"],
+                NavAudience.Admin,
+                children:
+                [
+                    Link("admin-erp-tasks", "مهام الموظفين", "fas fa-list-check", NavAudience.Admin,
+                        route: "networkManager-erp-tasks",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Erp,
+                        activeControllers: ["CompanyEmployeeTasks"]),
+                    Link("admin-erp-rewards", "مكافآت وعقوبات", "fas fa-award", NavAudience.Admin,
+                        route: "networkManager-erp-rewards",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Erp,
+                        activeControllers: ["EmployeeRewardPenalties"]),
+                    Link("admin-erp-acc", "المحاسبة", "fas fa-calculator", NavAudience.Admin,
+                        route: "networkManager-erp-accounting",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Erp,
+                        activeControllers: ["CompanyAccounting"]),
+                    Link("admin-erp-rep", "تقارير ERP", "fas fa-chart-column", NavAudience.Admin,
+                        route: "networkManager-erp-reports",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.Erp,
+                        activeControllers: ["ErpReports"])
+                ])
         ]
     };
 
@@ -992,18 +1075,14 @@ public static class CompanySidebarCatalog
         Title = "التقارير",
         IconClass = "fas fa-chart-line",
         Audience = NavAudience.Admin,
-        ExpandControllers = ["Reports", "Features"],
+        ExpandControllers = ["Reports"],
         Entries =
         [
-            Entry(Link("admin-reports", "تقارير الشبكة", "fas fa-chart-bar", NavAudience.Admin,
+            Entry(Link("admin-reports", "تقارير الشبكة", "fas fa-chart-column", NavAudience.Admin,
                 route: "networkManager-reports",
                 routeValues: ActionId("Index"),
                 feature: FeatureKeys.Reports,
-                activeControllers: ["Reports"])),
-            Entry(Link("admin-features", "الخدمات والاشتراك", "fas fa-puzzle-piece", NavAudience.Admin,
-                route: "networkManager-features",
-                activeControllers: ["Features"],
-                hint: "باقات المنصة والميزات"))
+                activeControllers: ["Reports"]))
         ]
     };
 
@@ -1011,9 +1090,9 @@ public static class CompanySidebarCatalog
     {
         Key = "team",
         Title = "الفريق",
-        IconClass = "fas fa-users-cog",
+        IconClass = "fas fa-people-group",
         Audience = NavAudience.Admin,
-        ExpandControllers = ["Admin", "CollectionPoints"],
+        ExpandControllers = ["Admin", "CollectionPoints", "RegulatoryAccess"],
         Entries =
         [
             Entry(Link("admin-employees", "الموظفون", "fas fa-user-tie", NavAudience.Admin,
@@ -1021,24 +1100,35 @@ public static class CompanySidebarCatalog
                 feature: FeatureKeys.Users,
                 activeControllers: ["Admin"],
                 activeQueryType: "employees")),
-            Entry(Link("admin-points", "حسابات نقاط التحصيل", "fas fa-store", NavAudience.Admin,
-                route: "networkManager-users-collectionPoints",
+            Entry(Link("admin-add-emp", "إضافة موظف", "fas fa-user-plus", NavAudience.Admin,
+                route: "networkManager-addnewEmployee",
                 feature: FeatureKeys.Users,
-                activeControllers: ["Admin"],
-                activeQueryType: "points")),
-            Entry(Link("admin-points-ops", "تسديدات نقاط التحصيل", "fas fa-receipt", NavAudience.Admin,
-                route: "networkManager-collectionpoints",
-                feature: FeatureKeys.CollectionPoints,
-                activeControllers: ["CollectionPoints"])),
-            Entry(Link("admin-portal-users", "حسابات البوابة", "fas fa-user-friends", NavAudience.Admin,
+                featured: true,
+                activeControllers: [])),
+            Dropdown("نقاط التحصيل", "fas fa-store",
+                ["Admin", "CollectionPoints"],
+                NavAudience.Admin,
+                children:
+                [
+                    Link("admin-points", "حسابات نقاط التحصيل", "fas fa-store", NavAudience.Admin,
+                        route: "networkManager-users-collectionPoints",
+                        feature: FeatureKeys.Users,
+                        activeControllers: ["Admin"],
+                        activeQueryType: "points"),
+                    Link("admin-points-ops", "تسديدات نقاط التحصيل", "fas fa-money-bill-transfer", NavAudience.Admin,
+                        route: "networkManager-collectionpoints",
+                        feature: FeatureKeys.CollectionPoints,
+                        activeControllers: ["CollectionPoints"])
+                ]),
+            Entry(Link("admin-portal-users", "حسابات البوابة", "fas fa-mobile-screen", NavAudience.Admin,
                 route: "networkManager-users-clients",
                 feature: FeatureKeys.Users,
                 activeControllers: ["Admin"],
                 activeQueryType: "clients")),
-            Entry(Link("admin-add-emp", "إضافة موظف", "fas fa-user-plus", NavAudience.Admin,
-                route: "networkManager-addnewEmployee",
-                feature: FeatureKeys.Users,
-                activeControllers: []))
+            Entry(Link("admin-regulatory", "الهيئة الناظمة", "fas fa-landmark", NavAudience.Admin,
+                route: "networkManager-regulatory-access",
+                activeControllers: ["RegulatoryAccess"],
+                hint: "حساب قراءة فقط وسياسة الإفصاح"))
         ]
     };
 
@@ -1054,34 +1144,37 @@ public static class CompanySidebarCatalog
     private static NavSectionDef AccountAdmin() => new()
     {
         Key = "account",
+        Title = "الحساب والإعدادات",
+        IconClass = "fas fa-user-gear",
         CssClass = "nav-section-account",
         Flat = true,
         Audience = NavAudience.Admin,
-        ExpandControllers = ["Account", "CompanySettings"],
+        ExpandControllers = ["Account", "CompanySettings", "LaunchWizard", "Features"],
         Entries =
         [
-            Entry(Link("admin-company-settings", "إعدادات الشركة", "fas fa-sliders", NavAudience.Admin,
+            Entry(Link("admin-company-settings", "إعدادات الشركة", "fas fa-gears", NavAudience.Admin,
                 route: "networkManager-company-settings",
                 routeValues: ActionId("Index"),
                 activeControllers: ["CompanySettings"],
-                activeActions: ["Index"],
-                hint: "ملكية · شركاء · زكاة",
+                activeActions: ["Index", "Basics", "Presence", "Documents", "Policy", "Operations", "ChangeRequests"],
+                hint: "مركز إعدادات الشركة",
                 visibleWhen: ctx => !ctx.CompanySettingsSetupIncomplete)),
-            Entry(Link("admin-company-settings-setup-account", "إنهاء تهيئة إعدادات الشركة", "fas fa-sliders", NavAudience.Admin,
-                route: "networkManager-company-settings-setup",
-                activeControllers: ["CompanySettings"],
-                activeActions: ["Setup"],
-                featured: true,
-                extraCss: "nav-link-setup-alert",
-                hint: "لم تكتمل بعد",
-                visibleWhen: ctx => ctx.CompanySettingsSetupIncomplete)),
+            Entry(Link("admin-launch-wizard-account", "معالج التهيئة (اختياري)", "fas fa-route", NavAudience.Admin,
+                route: "networkManager-launch",
+                activeControllers: ["LaunchWizard"],
+                hint: "دليل مرتّب بدون إجبار",
+                visibleWhen: ctx => ctx.LaunchWizardContinueAvailable)),
             Entry(Link("admin-company-settings-approvals", "موافقات الإعدادات", "fas fa-clipboard-check", NavAudience.Admin,
                 route: "networkManager-company-settings",
                 routeValues: ActionId("ChangeRequests"),
                 activeControllers: ["CompanySettings"],
                 activeActions: ["ChangeRequests"],
                 useCompanySettingsApprovalsBadge: true)),
-            Entry(Link("admin-profile", "الملف الشخصي", "fas fa-user-circle", NavAudience.Admin,
+            Entry(Link("admin-features", "الخدمات والاشتراك", "fas fa-puzzle-piece", NavAudience.Admin,
+                route: "networkManager-features",
+                activeControllers: ["Features"],
+                hint: "باقات المنصة والميزات")),
+            Entry(Link("admin-profile", "الملف الشخصي", "fas fa-id-card", NavAudience.Admin,
                 route: "networkManager-account-profile",
                 activeControllers: ["Account"],
                 activeActions: ["Profile"]))
