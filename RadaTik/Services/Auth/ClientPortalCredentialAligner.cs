@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using RadaTik.Data;
 using RadaTik.Models;
-using RadaTik.Security;
 
 namespace RadaTik.Services.Auth;
 
@@ -54,14 +53,6 @@ public sealed class ClientPortalCredentialAligner(
 
         if (client == null || !string.Equals(client.Password, password, StringComparison.Ordinal))
         {
-            return null;
-        }
-
-        if (!ClientPasswordRules.MeetsMinimum(password))
-        {
-            logger.LogInformation(
-                "رُفض إنشاء حساب بوابة للمشترك {UserName}: كلمة مرور MikroTik أقصر من حد البوابة",
-                client.UserName);
             return null;
         }
 
@@ -155,12 +146,6 @@ public sealed class ClientPortalCredentialAligner(
             .FirstOrDefaultAsync(cancellationToken);
 
         if (!string.Equals(clientPassword, password, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        if (!ClientPasswordRules.MeetsMinimum(password)
-            && !await userManager.CheckPasswordAsync(user, password))
         {
             return false;
         }

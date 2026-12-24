@@ -104,13 +104,22 @@ public class ClientPortalCredentialAlignerTests
     }
 
     [Fact]
-    public async Task EnsureFromClientCredentials_WhenMikroTikPasswordIsShorterThanPortalFloor_ReturnsNull()
+    public async Task EnsureFromClientCredentials_WhenMikroTikPasswordIsShort_CreatesPortalAccount()
     {
         await using ApplicationDbContext db = CreateDb();
         db.Clients.Add(CreateClient(13, "short", "test"));
         await db.SaveChangesAsync();
 
         Mock<UserManager<ApplicationUser>> userManager = BuildUserManagerMock();
+        userManager.Setup(m => m.Users).Returns(db.Users);
+        userManager.Setup(m => m.FindByNameAsync("short")).ReturnsAsync((ApplicationUser?)null);
+        userManager
+            .Setup(m => m.CreateAsync(It.IsAny<ApplicationUser>(), "test"))
+            .ReturnsAsync(IdentityResult.Success);
+        userManager
+            .Setup(m => m.AddToRoleAsync(It.IsAny<ApplicationUser>(), "Client"))
+            .ReturnsAsync(IdentityResult.Success);
+
         ClientPortalCredentialAligner aligner = new(
             userManager.Object,
             db,
@@ -118,12 +127,12 @@ public class ClientPortalCredentialAlignerTests
 
         ApplicationUser? result = await aligner.EnsureFromClientCredentialsAsync("short", "test");
 
-        Assert.Null(result);
-        userManager.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
+        Assert.NotNull(result);
+        userManager.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), "test"), Times.Once);
     }
 
     [Fact]
-    public async Task TrySyncPasswordFromLinkedClient_WhenShortPasswordDoesNotAlreadyMatch_ReturnsFalse()
+    public async Task TrySyncPasswordFromLinkedClient_WhenShortMikroTikPasswordMatches_ResetsIdentityPassword()
     {
         await using ApplicationDbContext db = CreateDb();
         db.Clients.Add(CreateClient(14, "short", "test"));
@@ -138,6 +147,10 @@ public class ClientPortalCredentialAlignerTests
 
         Mock<UserManager<ApplicationUser>> userManager = BuildUserManagerMock();
         userManager.Setup(m => m.CheckPasswordAsync(user, "test")).ReturnsAsync(false);
+        userManager.Setup(m => m.GeneratePasswordResetTokenAsync(user)).ReturnsAsync("token");
+        userManager.Setup(m => m.ResetPasswordAsync(user, "token", "test")).ReturnsAsync(IdentityResult.Success);
+        userManager.Setup(m => m.IsLockedOutAsync(user)).ReturnsAsync(false);
+        userManager.Setup(m => m.GetAccessFailedCountAsync(user)).ReturnsAsync(0);
 
         ClientPortalCredentialAligner aligner = new(
             userManager.Object,
@@ -146,8 +159,8 @@ public class ClientPortalCredentialAlignerTests
 
         bool synced = await aligner.TrySyncPasswordFromLinkedClientAsync(user, "test");
 
-        Assert.False(synced);
-        userManager.Verify(m => m.ResetPasswordAsync(user, It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        Assert.True(synced);
+        userManager.Verify(m => m.ResetPasswordAsync(user, "token", "test"), Times.Once);
     }
 
     [Fact]

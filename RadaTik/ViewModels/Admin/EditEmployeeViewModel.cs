@@ -32,7 +32,7 @@ namespace RadaTik.ViewModels.Admin
         /// <summary>
         /// تغيير كلمة المرور (اختياري)
         /// </summary>
-        [StringLength(100, ErrorMessage = "كلمة المرور يجب أن تكون على الأقل {2} أحرف", MinimumLength = 6)]
+        [StringLength(100, ErrorMessage = "كلمة المرور يجب أن تكون على الأقل {2} أحرف", MinimumLength = 8)]
         [DataType(DataType.Password)]
         [Display(Name = "كلمة مرور جديدة")]
         public string? NewPassword { get; set; }

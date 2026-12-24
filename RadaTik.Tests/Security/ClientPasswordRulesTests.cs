@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using RadaTik.Models;
 using RadaTik.Security;
 using Xunit;
 
@@ -7,14 +8,14 @@ namespace RadaTik.Tests.Security;
 public class ClientPasswordRulesTests
 {
     [Fact]
-    public void ConfigureIdentityOptions_RequiresEightCharacterPortalPasswords()
+    public void ConfigureIdentityOptions_AllowsShortSubscriberAndMikroTikPasswords()
     {
         PasswordOptions options = new();
 
         ClientPasswordRules.ConfigureIdentityOptions(options);
 
         Assert.Equal(ClientPasswordRules.IdentitySyncMinimumLength, options.RequiredLength);
-        Assert.Equal(8, options.RequiredLength);
+        Assert.Equal(1, options.RequiredLength);
         Assert.False(options.RequireDigit);
         Assert.False(options.RequireLowercase);
         Assert.False(options.RequireUppercase);
@@ -22,25 +23,43 @@ public class ClientPasswordRulesTests
     }
 
     [Fact]
-    public void Validate_StillRequiresEightCharactersForPortalPasswordChange()
+    public void Validate_RequiresOnlyANonEmptySubscriberPassword()
     {
         Assert.Contains(
-            ClientPasswordRules.Validate("test"),
-            e => e.Contains("8", StringComparison.Ordinal));
+            ClientPasswordRules.Validate(" "),
+            e => e.Contains("مطلوبة", StringComparison.Ordinal));
 
-        Assert.Empty(ClientPasswordRules.Validate("test1234"));
+        Assert.Empty(ClientPasswordRules.Validate("test"));
     }
 
     [Fact]
-    public void TryResolvePortalPassword_RejectsShortMikroTikFallback()
+    public void TryResolvePortalPassword_CopiesShortMikroTikPassword()
     {
-        Assert.False(ClientPasswordRules.TryResolvePortalPassword(null, "short", out _, out string error));
-        Assert.Equal(ClientPasswordRules.ShortMikroTikPortalMessage, error);
+        Assert.True(ClientPasswordRules.TryResolvePortalPassword(null, "short", out string copied, out _));
+        Assert.Equal("short", copied);
 
-        Assert.True(ClientPasswordRules.TryResolvePortalPassword(null, "router88", out string copied, out _));
-        Assert.Equal("router88", copied);
+        Assert.False(ClientPasswordRules.TryResolvePortalPassword(null, " ", out _, out string error));
+        Assert.Equal("كلمة المرور مطلوبة.", error);
+    }
 
-        Assert.True(ClientPasswordRules.TryResolvePortalPassword("portal88", "short", out string explicitPassword, out _));
-        Assert.Equal("portal88", explicitPassword);
+    [Fact]
+    public void StrongPasswordRules_StillProtectStaffAccounts()
+    {
+        Assert.Contains(
+            StrongPasswordRules.Validate("short", "admin", "admin@radatik.local"),
+            e => e.Contains("8", StringComparison.Ordinal));
+        Assert.Empty(StrongPasswordRules.Validate("Admin@1234", "manager", "manager@radatik.local"));
+    }
+
+    [Fact]
+    public void AccountPasswordPolicy_KeepsStaffStrongAndSubscribersSimple()
+    {
+        ApplicationUser staff = new() { UserName = "manager", Email = "manager@radatik.local" };
+        ApplicationUser subscriber = new() { ClientId = 4, UserName = "sub" };
+
+        Assert.NotEmpty(AccountPasswordPolicy.Validate(staff, "short"));
+        Assert.Empty(AccountPasswordPolicy.Validate(staff, "Admin@1234"));
+        Assert.Empty(AccountPasswordPolicy.Validate(subscriber, "test"));
+        Assert.Contains(AccountPasswordPolicy.Validate(subscriber, " "), e => e.Contains("مطلوبة", StringComparison.Ordinal));
     }
 }

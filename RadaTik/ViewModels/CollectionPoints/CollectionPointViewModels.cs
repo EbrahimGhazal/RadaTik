@@ -16,7 +16,7 @@ namespace RadaTik.ViewModels.CollectionPoints
 
         [Required(ErrorMessage = "كلمة المرور مطلوبة")]
         [DataType(DataType.Password)]
-        [StringLength(100, MinimumLength = 6, ErrorMessage = "كلمة المرور يجب أن تكون على الأقل 6 أحرف")]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "كلمة المرور يجب أن تكون على الأقل 8 أحرف")]
         [Display(Name = "كلمة المرور")]
         public string Password { get; set; } = string.Empty;
 

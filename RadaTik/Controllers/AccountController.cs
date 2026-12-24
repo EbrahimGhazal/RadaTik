@@ -903,6 +903,13 @@ namespace RadaTik.Controllers
                 return View(model);
             }
 
+            IReadOnlyList<string> passwordErrors = AccountPasswordPolicy.Validate(resetRequest.User, model.NewPassword);
+            if (passwordErrors.Count > 0)
+            {
+                ModelState.AddModelError(nameof(model.NewPassword), passwordErrors[0]);
+                return View(model);
+            }
+
             // إعادة تعيين كلمة المرور
             string token = await _userManager.GeneratePasswordResetTokenAsync(resetRequest.User);
             IdentityResult result = await _userManager.ResetPasswordAsync(resetRequest.User, token, model.NewPassword);

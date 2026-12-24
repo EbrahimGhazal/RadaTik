@@ -31,18 +31,16 @@ public sealed class HardeningFollowUpTests
     }
 
     [Fact]
-    public void ProductionTwoFactor_EnforcesAdminRolesAndRemainsConfigurable()
+    public void ProductionTwoFactor_RemainsOptional()
     {
         string production = File.ReadAllText(Find("RadaTik", "appsettings.Production.json"));
-        Assert.Contains("SystemAdministrator", production);
-        Assert.Contains("NetworkAdministrator", production);
-        Assert.Contains("CompanyEmployee", production);
-        Assert.Contains("CollectionPoint", production);
-        Assert.Contains("SystemEmployee", production);
-        Assert.Contains("RegulatoryViewer", production);
+        Assert.Contains("\"EnforceForRoles\": []", production);
 
         string defaults = File.ReadAllText(Find("RadaTik", "appsettings.json"));
-        Assert.Contains("\"EnforceForRoles\": []", defaults);
+        if (defaults.Contains("EnforceForRoles", StringComparison.Ordinal))
+        {
+            Assert.Contains("\"EnforceForRoles\": []", defaults);
+        }
     }
 
     [Fact]

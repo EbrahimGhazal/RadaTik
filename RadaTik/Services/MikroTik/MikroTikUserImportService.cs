@@ -629,29 +629,28 @@ public sealed class MikroTikUserImportService(
 
                         if (!string.IsNullOrWhiteSpace(client.Password))
                         {
-                            if (!ClientPasswordRules.MeetsMinimum(client.Password))
+                            string token = await _userManager.GeneratePasswordResetTokenAsync(existingUser);
+                            IdentityResult resetResult = await _userManager.ResetPasswordAsync(
+                                existingUser,
+                                token,
+                                client.Password);
+                            if (!resetResult.Succeeded)
                             {
+                                result.UsersFailedCount++;
                                 result.Errors.Add(
-                                    $"المستخدم {client.UserName}: {ClientPasswordRules.ShortMikroTikPortalMessage}");
-                            }
-                            else
-                            {
-                                string token = await _userManager.GeneratePasswordResetTokenAsync(existingUser);
-                                IdentityResult resetResult = await _userManager.ResetPasswordAsync(
-                                    existingUser,
-                                    token,
-                                    client.Password);
-                                if (!resetResult.Succeeded)
-                                {
-                                    result.UsersFailedCount++;
-                                    result.Errors.Add(
-                                        $"المستخدم {client.UserName}: تعذر مطابقة كلمة مرور المنصة ({string.Join(", ", resetResult.Errors.Select(e => e.Description))})");
-                                }
+                                    $"المستخدم {client.UserName}: تعذر مطابقة كلمة مرور المنصة ({string.Join(", ", resetResult.Errors.Select(e => e.Description))})");
                             }
                         }
 
                         continue;
                     }
+                }
+
+                if (string.IsNullOrWhiteSpace(client.Password))
+                {
+                    result.UsersFailedCount++;
+                    result.Errors.Add($"المستخدم {client.UserName}: كلمة المرور مطلوبة لإنشاء حساب البوابة");
+                    continue;
                 }
 
                 string userEmail = !string.IsNullOrWhiteSpace(client.UserName) && client.UserName!.Contains('@')
@@ -670,14 +669,6 @@ public sealed class MikroTikUserImportService(
                     NetworkId = client.NetworkId,
                     MustChangePassword = true
                 };
-
-                if (!ClientPasswordRules.MeetsMinimum(client.Password))
-                {
-                    result.UsersFailedCount++;
-                    result.Errors.Add(
-                        $"المستخدم {client.UserName}: {ClientPasswordRules.ShortMikroTikPortalMessage}");
-                    continue;
-                }
 
                 IdentityResult createResult = await _userManager.CreateAsync(appUser, client.Password!);
                 if (!createResult.Succeeded)

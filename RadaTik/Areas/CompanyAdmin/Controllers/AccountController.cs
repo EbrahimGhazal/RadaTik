@@ -208,6 +208,12 @@ public class AccountController : Controller
             return RedirectToProfile();
         }
 
+        foreach (string error in StrongPasswordRules.Validate(model.NewPassword, user.UserName, user.Email))
+        {
+            TempData["Error"] = error;
+            return RedirectToProfile();
+        }
+
         IdentityResult result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
         if (!result.Succeeded)
         {

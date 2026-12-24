@@ -334,9 +334,10 @@ namespace RadaTik.Controllers
                 return NotFound();
             }
 
-            if (string.IsNullOrEmpty(newPassword) || newPassword.Length < 6)
+            IReadOnlyList<string> passwordErrors = AccountPasswordPolicy.Validate(request.User, newPassword);
+            if (passwordErrors.Count > 0)
             {
-                TempData["Error"] = AppMessages.PasswordMinLength;
+                TempData["Error"] = passwordErrors[0];
                 return RedirectToAction(nameof(PasswordResetDetails), new { id = requestId });
             }
 

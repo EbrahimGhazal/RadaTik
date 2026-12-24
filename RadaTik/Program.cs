@@ -173,8 +173,8 @@ namespace RadaTik
             // Configure Identity
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
-                // حد Identity ثمانية أحرف لحسابات الدخول. سر MikroTik الأقصر لا يُنسخ إلى البوابة.
-                // الحسابات غير المرتبطة بمشترك تُراجع أيضاً في StrongPasswordValidator.
+                // حد Identity منخفض حتى تُزامَن كلمات مرور المشترك وMikroTik القصيرة.
+                // مدير النظام ومدير الشركة والموظف ونقطة التحصيل يُراجعون في StrongPasswordValidator.
                 ClientPasswordRules.ConfigureIdentityOptions(options.Password);
 
                 // User settings

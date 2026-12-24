@@ -9,24 +9,23 @@ namespace RadaTik.Tests.Security;
 public sealed class ClientPasswordValidatorTests
 {
     [Fact]
-    public async Task ValidateAsync_RejectsShortClientPassword()
+    public async Task ValidateAsync_RejectsEmptyClientPassword()
     {
         ClientPasswordValidator validator = new();
         ApplicationUser user = new() { ClientId = 7 };
 
-        IdentityResult result = await validator.ValidateAsync(CreateManager(), user, "short");
+        IdentityResult result = await validator.ValidateAsync(CreateManager(), user, " ");
 
         Assert.False(result.Succeeded);
-        Assert.Contains(result.Errors, e => e.Description.Contains("8", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task ValidateAsync_AcceptsEightCharacterClientPassword()
+    public async Task ValidateAsync_AcceptsShortClientPassword()
     {
         ClientPasswordValidator validator = new();
         ApplicationUser user = new() { ClientId = 7 };
 
-        IdentityResult result = await validator.ValidateAsync(CreateManager(), user, "portal88");
+        IdentityResult result = await validator.ValidateAsync(CreateManager(), user, "test");
 
         Assert.True(result.Succeeded);
     }
