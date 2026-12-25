@@ -28,6 +28,27 @@ public sealed class SharedCssImportantFlagsTests
         Assert.Contains("-webkit-text-fill-color: var(--text-on-primary) !important;", css);
     }
 
+    [Fact]
+    public void FirstSharedSection_KeepsOnlyFlagsThatPreserveComparedAppearance()
+    {
+        Assert.Equal(0, CountFlags("main.css"));
+        Assert.Equal(0, CountFlags("components.css"));
+        Assert.Equal(5, CountFlags("page-chrome.css"));
+        Assert.Equal(0, CountFlags("role-nav-search.css"));
+
+        string pageChrome = File.ReadAllText(FindFile("RadaTik", "wwwroot", "css", "page-chrome.css"));
+        Assert.Contains("border: 1px solid var(--page-hero-border) !important;", pageChrome);
+        Assert.Contains("var(--page-hero-bg) !important;", pageChrome);
+        Assert.Contains("box-shadow: var(--page-card-shadow) !important;", pageChrome);
+        Assert.Contains("color: #fff !important;", pageChrome);
+    }
+
+    private static int CountFlags(string fileName)
+    {
+        string css = File.ReadAllText(FindFile("RadaTik", "wwwroot", "css", fileName));
+        return css.Split("!important", StringSplitOptions.None).Length - 1;
+    }
+
     private static string FindFile(params string[] relativeParts)
     {
         string? dir = AppContext.BaseDirectory;
