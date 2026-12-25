@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using RadaTik.Constants;
 using RadaTik.Data;
 using RadaTik.Models;
@@ -12,6 +13,8 @@ using RadaTik.Services.PricingPolicies;
 using RadaTik.Services.PricingPreview;
 using RadaTik.Helpers;
 using RadaTik.Security;
+using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -275,7 +278,7 @@ namespace RadaTik.Controllers
         }
 
         // AJAX: جلب البروفايلات حسب الخادم من قاعدة البيانات
-        public async Task<IActionResult> GetProfilesByServer(int serverId)
+        public async Task<IActionResult> GetProfilesByServer(int serverId, int? currentProfileId = null)
         {
             try
             {
@@ -287,7 +290,7 @@ namespace RadaTik.Controllers
                 }
 
                 IReadOnlyList<ClientFormProfileOption> profiles =
-                    await _app.FormLookup.GetProfilesByServerAsync(serverId, networkId.Value);
+                    await _app.FormLookup.GetProfilesByServerAsync(serverId, networkId.Value, currentProfileId);
                 return Json(profiles.Select(p => new { id = p.Id, name = p.Name }));
             }
             catch (Exception ex)
@@ -295,6 +298,61 @@ namespace RadaTik.Controllers
                 _logger.LogError(ex, "❌ خطأ في جلب البروفايلات للخادم {ServerId}", serverId);
                 return Json(Array.Empty<object>());
             }
+        }
+
+        // AJAX: فحص تكرار رقم الجوال (نفس الشركة / شركة أخرى)
+        [HttpGet]
+        [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
+        public async Task<IActionResult> CheckPhoneDuplicate(string? phone, int? excludeClientId = null)
+        {
+            return await JsonIdentityDuplicateAsync(
+                (svc, networkId, ct) => svc.CheckAsync(phone, networkId, excludeClientId, ct));
+        }
+
+        // AJAX: فحص تكرار رقم المشترك SID
+        [HttpGet]
+        [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
+        public async Task<IActionResult> CheckSidDuplicate(string? sid, int? excludeClientId = null)
+        {
+            return await JsonIdentityDuplicateAsync(
+                (svc, networkId, ct) => svc.CheckSidAsync(sid, networkId, excludeClientId, ct));
+        }
+
+        private async Task<IActionResult> JsonIdentityDuplicateAsync(
+            Func<IClientPhoneDuplicateService, int, CancellationToken, Task<ClientPhoneDuplicateResult>> check)
+        {
+            ApplicationUser? user = await _userManager.GetUserAsync(User);
+            int? networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
+            if (!networkId.HasValue)
+            {
+                return Json(new { kind = "none" });
+            }
+
+            IClientPhoneDuplicateService phoneDup =
+                HttpContext.RequestServices.GetRequiredService<IClientPhoneDuplicateService>();
+            ClientPhoneDuplicateResult result = await check(
+                phoneDup,
+                networkId.Value,
+                HttpContext.RequestAborted);
+
+            return Json(new
+            {
+                kind = result.Kind.ToString().ToLowerInvariant(),
+                field = result.Field.ToString().ToLowerInvariant(),
+                message = result.Message,
+                match = result.Match == null
+                    ? null
+                    : new
+                    {
+                        result.Match.ClientId,
+                        result.Match.UserName,
+                        result.Match.DisplayName,
+                        result.Match.NetworkName,
+                        result.Match.CompanyName,
+                        result.Match.Balance,
+                        expiration = result.Match.AccountExpirationDate?.ToString("yyyy/MM/dd")
+                    }
+            });
         }
 
         // AJAX: جلب المستقبلات المرتبطة بمرسلات الخادم المحدد
@@ -311,7 +369,7 @@ namespace RadaTik.Controllers
 
                 IReadOnlyList<ClientFormReceiverOption> receivers =
                     await _app.FormLookup.GetReceiversByServerAsync(serverId, networkId.Value);
-                return Json(receivers.Select(r => new { id = r.Id, name = r.Name, sectorName = r.SectorName }));
+                return Json(receivers.Select(r => new { id = r.Id, name = r.Name, sectorId = r.SectorId, sectorName = r.SectorName }));
             }
             catch (Exception ex)
             {

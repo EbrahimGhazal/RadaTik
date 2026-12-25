@@ -1,0 +1,33 @@
+@model RadaTik.Services.PriceOffers.ClientPriceOfferPortalPage
+@{
+    ViewData["Title"] = "عروض الأسعار";
+    ViewBag.PageHeroIcon = "fas fa-tags";
+    ViewBag.PageHeroBackUrl = Url.RouteUrl("clientPortal-actions", new { action = "Index" });
+    ViewBag.PageHeroBackText = "العودة";
+    ViewData["OffersReturnAction"] = "Offers";
+    ViewData["OffersCompact"] = false;
+}
+
+<div class="radtk-page--clientportal-offers">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <p class="text-muted mb-3">اختر بطاقة العرض للاطلاع على التفاصيل ثم انضم وخصم المبلغ من المحفظة عند سريان الحملة.</p>
+
+    @if (Model.Offers.Count == 0)
+    {
+        <div class="alert alert-light border">
+            لا توجد عروض أسعار نشطة لحسابك حالياً.
+        </div>
+    }
+    else
+    {
+        <partial name="~/Areas/ClientPortal/Views/ClientPortal/_PriceOffersPanel.cshtml" model="Model" />
+    }
+</div>

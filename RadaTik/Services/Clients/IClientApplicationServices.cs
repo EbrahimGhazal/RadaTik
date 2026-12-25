@@ -15,10 +15,13 @@ public interface IClientApplicationServices
     IRequestNotificationService Notifications { get; }
     IClientRenewalGuardService RenewalGuard { get; }
     ISubscriberInstallationInvoiceService SubscriberInstallationInvoices { get; }
-    ClientOperationsHubService OperationsHub { get; }
+    IClientOperationsHubService OperationsHub { get; }
     IClientMikroTikLifecycleService Lifecycle { get; }
     IClientProvisioningService Provisioning { get; }
     IClientListQueryService ListQuery { get; }
+    IClientSelectedExportService SelectedExport { get; }
+    IClientRowSnapshotService RowSnapshot { get; }
+    IClientCredentialsCopyService CredentialsCopy { get; }
     IClientPendingApprovalQueryService PendingApprovals { get; }
     IEmployeeServiceApprovalRequestService EmployeeApprovals { get; }
     IClientFormViewDataService FormViewData { get; }
@@ -31,4 +34,6 @@ public interface IClientApplicationServices
     IClientInfoFileImportService InfoFileImport { get; }
     ISubscriberFaultDiagnosisService FaultDiagnosis { get; }
     IClientNationalIdImageService NationalIdImages { get; }
+    ITemporarySpeedScheduleService TemporarySpeed { get; }
+    IRecurringSpeedScheduleService RecurringSpeed { get; }
 }

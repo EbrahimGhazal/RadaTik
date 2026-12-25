@@ -1,0 +1,190 @@
+@using RadaTik.Helpers
+@model RadaTik.ViewModels.SubscriberPresencePanelModel
+@{
+    var activity = Model.Activity;
+    var presence = Model.Window;
+    var mode = presence.Mode;
+    var todayDamascus = DateOnly.FromDateTime(AppClock.Today);
+    var dayValue = (presence.Day ?? todayDamascus).ToString("yyyy-MM-dd");
+    var monthValue = presence.Month ?? AppClock.Today.ToString("yyyy-MM");
+    var fromValue = (presence.From ?? todayDamascus.AddDays(-6)).ToString("yyyy-MM-dd");
+    var toValue = (presence.To ?? todayDamascus).ToString("yyyy-MM-dd");
+    var isDayMode = string.Equals(mode, "day", StringComparison.OrdinalIgnoreCase);
+    var isMonthMode = string.Equals(mode, "month", StringComparison.OrdinalIgnoreCase);
+    var axisStartLabel = isDayMode
+        ? "00:00"
+        : AppClock.ToDamascus(activity.WindowStartUtc).ToString("yyyy/MM/dd");
+    var axisEndLabel = isDayMode
+        ? "23:59"
+        : AppClock.ToDamascus(activity.WindowEndUtc.AddTicks(-1)).ToString("yyyy/MM/dd");
+    var showHourTicks = isDayMode
+        && (activity.WindowEndUtc - activity.WindowStartUtc).TotalHours >= 20;
+    var monthDayCount = 0;
+    if (isMonthMode)
+    {
+        monthDayCount = Math.Max(1, (int)Math.Round((activity.WindowEndUtc - activity.WindowStartUtc).TotalDays));
+        if (monthDayCount > 31) { monthDayCount = 31; }
+    }
+}
+
+<div class="presence-strip-host dossier-activity mb-1">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h2 class="h6 mb-0">@Model.Heading — @activity.WindowLabel</h2>
+        @if (Model.ShowOnlineBadges)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                @if (activity.IsAppOnline)
+                {
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">التطبيق متصل</span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border">التطبيق غير متصل</span>
+                }
+                @if (activity.IsInternetOnline)
+                {
+                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">الإنترنت متصل</span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border">الإنترنت غير متصل</span>
+                }
+            </div>
+        }
+    </div>
+
+    <form method="get" action="@Model.FormActionUrl" class="dossier-presence-filter" id="dossierPresenceFilter" data-mode="@mode">
+        <div class="dossier-presence-filter__modes" role="group" aria-label="نوع الفلترة">
+            <label class="dossier-presence-filter__mode">
+                <input type="radio" name="presence" value="day" @(mode == "day" ? "checked" : null) />
+                <span>يوم</span>
+            </label>
+            <label class="dossier-presence-filter__mode">
+                <input type="radio" name="presence" value="month" @(mode == "month" ? "checked" : null) />
+                <span>شهر</span>
+            </label>
+            <label class="dossier-presence-filter__mode">
+                <input type="radio" name="presence" value="range" @(mode == "range" ? "checked" : null) />
+                <span>بين تاريخين</span>
+            </label>
+        </div>
+        <div class="dossier-presence-filter__fields">
+            <div class="dossier-presence-filter__field" data-for-mode="day" @(mode == "day" ? null : "hidden")>
+                <label for="presenceDay">اليوم</label>
+                <input type="date" id="presenceDay" name="day" value="@dayValue" />
+            </div>
+            <div class="dossier-presence-filter__field" data-for-mode="month" @(mode == "month" ? null : "hidden")>
+                <label for="presenceMonth">الشهر</label>
+                <input type="month" id="presenceMonth" name="month" value="@monthValue" />
+            </div>
+            <div class="dossier-presence-filter__field" data-for-mode="range" @(mode == "range" ? null : "hidden")>
+                <label for="presenceFrom">من</label>
+                <input type="date" id="presenceFrom" name="from" value="@fromValue" />
+            </div>
+            <div class="dossier-presence-filter__field" data-for-mode="range" @(mode == "range" ? null : "hidden")>
+                <label for="presenceTo">إلى</label>
+                <input type="date" id="presenceTo" name="to" value="@toValue" />
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary dossier-presence-filter__apply">تطبيق</button>
+        </div>
+    </form>
+
+    <div class="dossier-summary dossier-summary--activity">
+        <div class="dossier-stat">
+            <div class="dossier-stat__label">أيام التطبيق</div>
+            <div class="dossier-stat__value">@activity.AppActiveDays</div>
+        </div>
+        <div class="dossier-stat">
+            <div class="dossier-stat__label">ساعات التطبيق</div>
+            <div class="dossier-stat__value">@activity.AppHoursLabel</div>
+        </div>
+        <div class="dossier-stat">
+            <div class="dossier-stat__label">أيام الإنترنت</div>
+            <div class="dossier-stat__value">@activity.InternetActiveDays</div>
+        </div>
+        <div class="dossier-stat">
+            <div class="dossier-stat__label">ساعات الإنترنت</div>
+            <div class="dossier-stat__value">@activity.InternetHoursLabel</div>
+        </div>
+    </div>
+
+    <div class="dossier-presence-strip" aria-label="شريط وصل وفصل الإنترنت">
+        <div class="dossier-presence-strip__head">
+            <span class="dossier-presence-strip__title">
+                <i class="fas fa-wifi" aria-hidden="true"></i>
+                شريط الإنترنت — وصل / فصل
+            </span>
+            <span class="dossier-presence-strip__legend" aria-hidden="true">
+                <span class="dossier-presence-strip__swatch is-online"></span> متصل
+                <span class="dossier-presence-strip__swatch is-offline"></span> منفصل
+                <span class="dossier-presence-strip__swatch is-future"></span> متبقّي
+            </span>
+        </div>
+        <div class="dossier-presence-strip__track" role="img"
+             aria-label="من @axisStartLabel إلى @axisEndLabel بتوقيت دمشق">
+            @foreach (var seg in activity.InternetPresenceStrip)
+            {
+                var stateLabel = seg.IsFuture
+                    ? "متبقّي"
+                    : (seg.IsOnline ? "متصل" : "منفصل");
+                var startLocal = AppClock.ToDamascus(seg.StartUtc);
+                var endLocal = AppClock.ToDamascus(seg.EndUtc);
+                var title = isDayMode
+                    ? $"{stateLabel} · {startLocal:HH:mm} → {endLocal:HH:mm} · {seg.DurationLabel}"
+                    : $"{stateLabel} · {startLocal:yyyy/MM/dd HH:mm} → {endLocal:yyyy/MM/dd HH:mm} · {seg.DurationLabel}";
+                var segClass = seg.IsFuture
+                    ? "is-future"
+                    : (seg.IsOnline ? "is-online" : "is-offline");
+                <span class="dossier-presence-strip__seg @segClass"
+                      style="flex-grow: @seg.PercentOfWindow.ToString(System.Globalization.CultureInfo.InvariantCulture); flex-basis: 0;"
+                      title="@title"></span>
+            }
+        </div>
+        @if (showHourTicks)
+        {
+            <div class="dossier-presence-strip__hours" aria-hidden="true">
+                @for (var hour = 0; hour < 24; hour++)
+                {
+                    <span class="dossier-presence-strip__hour">@hour.ToString("00")</span>
+                }
+            </div>
+        }
+        else if (isMonthMode && monthDayCount > 0)
+        {
+            <div class="dossier-presence-strip__hours dossier-presence-strip__hours--days" aria-hidden="true"
+                 style="grid-template-columns: repeat(@monthDayCount, minmax(0, 1fr));">
+                @for (var day = 1; day <= monthDayCount; day++)
+                {
+                    <span class="dossier-presence-strip__hour">@day</span>
+                }
+            </div>
+        }
+        <div class="dossier-presence-strip__axis">
+            <span>@axisStartLabel</span>
+            <span>@activity.WindowLabel (توقيت دمشق)</span>
+            <span>@axisEndLabel</span>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var form = document.getElementById('dossierPresenceFilter');
+    if (!form) return;
+    function syncFields() {
+        var modeInput = form.querySelector('input[name="presence"]:checked');
+        var mode = modeInput ? modeInput.value : 'month';
+        form.querySelectorAll('[data-for-mode]').forEach(function (el) {
+            if (el.getAttribute('data-for-mode') === mode) {
+                el.removeAttribute('hidden');
+            } else {
+                el.setAttribute('hidden', 'hidden');
+            }
+        });
+    }
+    form.querySelectorAll('input[name="presence"]').forEach(function (radio) {
+        radio.addEventListener('change', syncFields);
+    });
+    syncFields();
+})();
+</script>

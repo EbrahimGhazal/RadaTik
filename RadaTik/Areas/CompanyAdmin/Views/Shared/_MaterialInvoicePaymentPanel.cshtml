@@ -7,15 +7,20 @@
         paymentStatus = isPaid == true ? "paid" : isPaid == false ? "unpaid" : null;
     }
     var isPaidSelected = paymentStatus == "paid";
+    var isPaidWalletSelected = paymentStatus == "paid_wallet";
     var isUnpaidSelected = paymentStatus == "unpaid";
+    var anyPaidSelected = isPaidSelected || isPaidWalletSelected;
     var kind = ViewData["MaterialInvoiceKind"] as string ?? "purchase";
     var isSales = string.Equals(kind, "sales", StringComparison.OrdinalIgnoreCase);
     var paidHint = isSales
-        ? "يُسجَّل في الدفتر الشهري ويُودَع في <strong>الصندوق النقدي</strong> بنفس عملة الفاتورة (ل.س.ج أو $)."
-        : "يُسجَّل في الدفتر الشهري ويُخصم من <strong>الصندوق النقدي</strong> بنفس عملة الفاتورة (ل.س.ج أو $).";
+        ? "يُسجَّل في الدفتر ويُودَع في <strong>الصندوق النقدي</strong> بنفس عملة الفاتورة."
+        : "يُسجَّل في الدفتر ويُخصم من <strong>الصندوق النقدي</strong> بنفس عملة الفاتورة.";
+    var paidWalletHint = isSales
+        ? "يُضاف إلى <strong>محفظة الشبكة</strong> ويُرحَّل حساب المحفظة (بدون صندوق)."
+        : "يُخصم من <strong>محفظة الشبكة</strong> ويُرحَّل حساب المحفظة (بدون صندوق).";
     var unpaidHint = isSales
-        ? "لا حركة على الصندوق — الفاتورة تُسجَّل دون تحصيل نقدي."
-        : "لا خصم من الصندوق — الفاتورة تُسجَّل دون دفع نقدي.";
+        ? "لا حركة على الصندوق أو المحفظة — استحقاق ذمم فقط."
+        : "لا خصم من الصندوق أو المحفظة — استحقاق ذمم فقط.";
 }
 <div class="material-invoice-choice-panel material-invoice-choice-panel--payment" data-material-payment-panel>
     <div class="material-invoice-choice-panel__header">
@@ -25,7 +30,7 @@
         <div>
             <h2 class="material-invoice-choice-panel__title">حالة الدفع</h2>
             <p class="material-invoice-choice-panel__subtitle mb-0">
-                @(requireChoice ? "اختر حالة الدفع — مطلوب قبل الحفظ. الدفع عبر الصندوق النقدي فقط." : "الدفع عبر الصندوق النقدي فقط — المحفظة غير مستخدمة.")
+                @(requireChoice ? "اختر حالة الدفع قبل الحفظ — صندوق أو محفظة أو غير مدفوعة." : "اختر الصندوق أو المحفظة أو غير مدفوعة.")
             </p>
         </div>
         <span class="material-invoice-choice-panel__badge material-invoice-choice-panel__badge--unset"
@@ -33,7 +38,7 @@
         <span class="material-invoice-choice-panel__badge material-invoice-choice-panel__badge--pending"
               data-payment-badge-unpaid @(isUnpaidSelected ? null : "hidden")>غير مدفوعة</span>
         <span class="material-invoice-choice-panel__badge material-invoice-choice-panel__badge--paid"
-              data-payment-badge-paid @(isPaidSelected ? null : "hidden")>مدفوعة</span>
+              data-payment-badge-paid @(anyPaidSelected ? null : "hidden")>@(isPaidWalletSelected ? "محفظة" : "مدفوعة")</span>
     </div>
     <div class="material-invoice-choice-grid" role="radiogroup" aria-label="حالة الدفع" aria-required="@(requireChoice ? "true" : "false")">
         <label class="material-invoice-choice @(isUnpaidSelected ? "is-selected" : "")">
@@ -57,8 +62,20 @@
                    @(isPaidSelected ? "checked" : null)
                    data-payment-choice="paid" />
             <span class="material-invoice-choice__body">
-                <span class="material-invoice-choice__title">مدفوعة</span>
+                <span class="material-invoice-choice__title">مدفوعة — صندوق</span>
                 <span class="material-invoice-choice__desc">@Html.Raw(paidHint)</span>
+            </span>
+        </label>
+        <label class="material-invoice-choice @(isPaidWalletSelected ? "is-selected" : "")">
+            <input type="radio"
+                   class="material-invoice-choice__input"
+                   name="paymentStatus"
+                   value="paid_wallet"
+                   @(isPaidWalletSelected ? "checked" : null)
+                   data-payment-choice="paid_wallet" />
+            <span class="material-invoice-choice__body">
+                <span class="material-invoice-choice__title">مدفوعة — محفظة</span>
+                <span class="material-invoice-choice__desc">@Html.Raw(paidWalletHint)</span>
             </span>
         </label>
     </div>

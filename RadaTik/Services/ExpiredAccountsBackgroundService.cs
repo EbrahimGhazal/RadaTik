@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using RadaTik.Data;
+using RadaTik.Services.Clients;
 using RadaTik.Services.MikroTik;
 
 namespace RadaTik.Services
@@ -11,7 +12,7 @@ namespace RadaTik.Services
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<ExpiredAccountsBackgroundService> _logger;
-        private readonly TimeSpan _checkInterval = TimeSpan.FromHours(24); // التحقق مرة كل 24 ساعة
+        private readonly TimeSpan _checkInterval = TimeSpan.FromMinutes(10);
 
         public ExpiredAccountsBackgroundService(
             IServiceScopeFactory scopeFactory,
@@ -60,6 +61,16 @@ namespace RadaTik.Services
                         else
                         {
                             _logger.LogError($"❌ {result.Message}");
+                        }
+
+                        IClientMikroTikLifecycleService lifecycle =
+                            scope.ServiceProvider.GetRequiredService<IClientMikroTikLifecycleService>();
+                        int healed = await lifecycle.HealInactiveClientsWithValidExpirationAsync(stoppingToken);
+                        if (healed > 0)
+                        {
+                            _logger.LogWarning(
+                                "تم إصلاح {Count} مشتركاً: اشتراك ساري لكن الحالة كانت معطّلة بعد التمديد",
+                                healed);
                         }
                     }
 

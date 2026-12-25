@@ -1,0 +1,52 @@
+@model RadaTik.ViewModels.Account.SelectLoginSubscriptionViewModel
+@{
+    ViewData["Title"] = "اختر الاشتراك";
+    Layout = "_Layout";
+}
+
+<div class="container py-4" style="max-width:640px;">
+    <h3 class="mb-3">وُجد أكثر من اشتراك لنفس الرقم</h3>
+    <p class="text-muted">اختر الاشتراك الذي تريد تسجيل الدخول إليه، ثم أكّد كلمة المرور.</p>
+
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <form asp-action="SelectLoginSubscription" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="UserName" />
+        <input type="hidden" asp-for="RememberMe" />
+        <input type="hidden" asp-for="ReturnUrl" />
+        <input type="hidden" asp-for="AppRole" />
+
+        <div class="list-group mb-3">
+            @foreach (var c in Model.Candidates)
+            {
+                <label class="list-group-item list-group-item-action">
+                    <input class="form-check-input me-2" type="radio" name="SelectedClientId" value="@c.ClientId"
+                           @(Model.SelectedClientId == c.ClientId ? "checked" : null) required />
+                    <strong>@(c.DisplayName ?? c.PppoeUserName)</strong>
+                    <div class="small text-muted">
+                        مستخدم: @(c.PppoeUserName ?? "—")
+                        · شركة/شبكة: @(c.CompanyName ?? c.NetworkName ?? "—")
+                        · باقة: @(c.ProfileName ?? "—")
+                        @if (c.AccountExpirationDate.HasValue)
+                        {
+                            <text> · صلاحية: @c.AccountExpirationDate.Value.ToString("yyyy/MM/dd")</text>
+                        }
+                    </div>
+                </label>
+            }
+        </div>
+        <span asp-validation-for="SelectedClientId" class="text-danger"></span>
+
+        <div class="mb-3">
+            <label asp-for="Password" class="form-label">كلمة المرور</label>
+            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+            <span asp-validation-for="Password" class="text-danger"></span>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">متابعة الدخول</button>
+            <a class="btn btn-outline-secondary" asp-action="Login" asp-route-app="@Model.AppRole">رجوع</a>
+        </div>
+    </form>
+</div>

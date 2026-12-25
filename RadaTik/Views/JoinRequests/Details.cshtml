@@ -7,8 +7,6 @@
     ViewBag.PageHeroBackText = "العودة للقائمة";
 }
 
-<link rel="stylesheet" href="~/css/radatik-theme.css" asp-append-version="true" />
-
 <style>
     .page-header {
         display: flex;
@@ -428,7 +426,7 @@
 
                 <hr style="border: none; border-top: 1px solid var(--border-light); margin: 15px 0;">
 
-                <form asp-action="UpdateStatus" method="post" class="status-form">
+                <form asp-route="company-join-requests" asp-route-action="UpdateStatus" method="post" class="status-form">
                     <input type="hidden" name="id" value="@Model.Id" />
                     
                     <div class="form-group">
@@ -454,7 +452,7 @@
 
                 @if (User.IsInRole("SystemAdministrator"))
                 {
-                    <form asp-action="Delete" method="post" class="delete-form" 
+                    <form asp-route="company-join-requests" asp-route-action="Delete" method="post" class="delete-form" 
                           onsubmit="return confirm('هل أنت متأكد من حذف هذا الطلب؟');">
                         <input type="hidden" name="id" value="@Model.Id" />
                         <button type="submit" class="btn btn-danger" style="width: 100%;">

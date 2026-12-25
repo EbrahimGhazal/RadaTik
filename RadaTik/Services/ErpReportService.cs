@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
+using RadaTik.Domain.Erp;
+using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Models.Business;
 
@@ -10,8 +12,35 @@ public sealed class ErpSalesByCustomerRow
     public int? ErpCustomerId { get; init; }
     public string CustomerName { get; init; } = string.Empty;
     public int InvoiceCount { get; init; }
+    public decimal TotalSyp { get; init; }
+    public decimal TotalUsd { get; init; }
+    public decimal UnpaidSyp { get; init; }
+    public decimal UnpaidUsd { get; init; }
+
+    /// <summary>توافق مؤقت مع واجهات العرض القديمة ذات العمود الواحد.</summary>
+    public decimal TotalAmount => TotalSyp + TotalUsd;
+    public decimal UnpaidAmount => UnpaidSyp + UnpaidUsd;
+}
+
+public sealed class ErpPurchasesBySupplierRow
+{
+    public int? ErpSupplierId { get; init; }
+    public string SupplierName { get; init; } = string.Empty;
+    public int InvoiceCount { get; init; }
+    public decimal TotalSyp { get; init; }
+    public decimal TotalUsd { get; init; }
+    public decimal UnpaidSyp { get; init; }
+    public decimal UnpaidUsd { get; init; }
+}
+
+public sealed class ErpUnpaidPurchaseRow
+{
+    public int InvoiceId { get; init; }
+    public DateTime InvoiceDate { get; init; }
+    public string SupplierName { get; init; } = string.Empty;
     public decimal TotalAmount { get; init; }
-    public decimal UnpaidAmount { get; init; }
+    public PricingCurrency Currency { get; init; }
+    public int DaysOutstanding { get; init; }
 }
 
 public sealed class ErpUnpaidSalesRow
@@ -40,8 +69,16 @@ public sealed class ErpReportsData
 {
     public IReadOnlyList<ErpSalesByCustomerRow> SalesByCustomer { get; init; } = Array.Empty<ErpSalesByCustomerRow>();
     public IReadOnlyList<ErpUnpaidSalesRow> UnpaidSales { get; init; } = Array.Empty<ErpUnpaidSalesRow>();
+    public IReadOnlyList<ErpPurchasesBySupplierRow> PurchasesBySupplier { get; init; } = Array.Empty<ErpPurchasesBySupplierRow>();
+    public IReadOnlyList<ErpUnpaidPurchaseRow> UnpaidPurchases { get; init; } = Array.Empty<ErpUnpaidPurchaseRow>();
     public IReadOnlyList<ErpEmployeeTaskPerformanceRow> EmployeePerformance { get; init; } = Array.Empty<ErpEmployeeTaskPerformanceRow>();
-    public decimal UnpaidSalesGrandTotal { get; init; }
+    public decimal UnpaidSalesGrandTotalSyp { get; init; }
+    public decimal UnpaidSalesGrandTotalUsd { get; init; }
+    public decimal UnpaidPurchasesGrandTotalSyp { get; init; }
+    public decimal UnpaidPurchasesGrandTotalUsd { get; init; }
+
+    /// <summary>توافق مؤقت مع واجهات العرض القديمة ذات الإجمالي الواحد.</summary>
+    public decimal UnpaidSalesGrandTotal => UnpaidSalesGrandTotalSyp + UnpaidSalesGrandTotalUsd;
 }
 
 public interface IErpReportService
@@ -69,6 +106,7 @@ public sealed class ErpReportService : IErpReportService
         CancellationToken ct = default)
     {
         DateTime now = DateTime.UtcNow;
+        DateTime todayDamascus = AppClock.Today;
         DateTime from = fromDate?.Date ?? now.AddMonths(-3).Date;
         DateTime to = toDate?.Date.AddDays(1).AddTicks(-1) ?? now;
 
@@ -84,15 +122,24 @@ public sealed class ErpReportService : IErpReportService
 
         List<ErpSalesByCustomerRow> salesByCustomer = salesInvoices
             .GroupBy(i => new { i.ErpCustomerId, Name = i.ErpCustomer?.Name ?? i.CustomerName ?? "—" })
-            .Select(g => new ErpSalesByCustomerRow
+            .Select(g =>
             {
-                ErpCustomerId = g.Key.ErpCustomerId,
-                CustomerName = g.Key.Name,
-                InvoiceCount = g.Count(),
-                TotalAmount = g.Sum(x => x.TotalAmount),
-                UnpaidAmount = g.Where(x => !x.IsPaid).Sum(x => x.TotalAmount),
+                ErpAmountSplit.Totals total = ErpAmountSplit.Of(g.Select(x => (x.TotalAmount, x.Currency)));
+                ErpAmountSplit.Totals unpaid = ErpAmountSplit.Of(
+                    g.Where(x => !x.IsPaid).Select(x => (x.TotalAmount, x.Currency)));
+                return new ErpSalesByCustomerRow
+                {
+                    ErpCustomerId = g.Key.ErpCustomerId,
+                    CustomerName = g.Key.Name,
+                    InvoiceCount = g.Count(),
+                    TotalSyp = total.Syp,
+                    TotalUsd = total.Usd,
+                    UnpaidSyp = unpaid.Syp,
+                    UnpaidUsd = unpaid.Usd,
+                };
             })
-            .OrderByDescending(r => r.TotalAmount)
+            .OrderByDescending(r => r.TotalSyp)
+            .ThenByDescending(r => r.TotalUsd)
             .ToList();
 
         List<ErpUnpaidSalesRow> unpaidSales = await _context.MaterialSalesInvoices.AsNoTracking()
@@ -111,6 +158,60 @@ public sealed class ErpReportService : IErpReportService
                 DaysOutstanding = (int)(now - i.InvoiceDate).TotalDays,
             })
             .ToListAsync(ct);
+
+        ErpAmountSplit.Totals unpaidSalesTotals = ErpAmountSplit.Of(
+            unpaidSales.Select(r => (r.TotalAmount, r.Currency)));
+
+        IQueryable<MaterialPurchaseInvoice> purchaseQuery = _context.MaterialPurchaseInvoices.AsNoTracking()
+            .Include(i => i.ErpSupplier)
+            .Where(i =>
+                i.CompanyNetworkId == companyNetworkId
+                && !i.IsCancelled
+                && i.InvoiceDate >= from
+                && i.InvoiceDate <= to);
+
+        List<MaterialPurchaseInvoice> purchaseInvoices = await purchaseQuery.ToListAsync(ct);
+        List<ErpPurchasesBySupplierRow> purchasesBySupplier = purchaseInvoices
+            .GroupBy(i => new { i.ErpSupplierId, Name = i.ErpSupplier?.Name ?? i.SupplierName ?? "—" })
+            .Select(g =>
+            {
+                ErpAmountSplit.Totals total = ErpAmountSplit.Of(g.Select(x => (x.TotalAmount, x.Currency)));
+                ErpAmountSplit.Totals unpaid = ErpAmountSplit.Of(
+                    g.Where(x => !x.IsPaid).Select(x => (x.TotalAmount, x.Currency)));
+                return new ErpPurchasesBySupplierRow
+                {
+                    ErpSupplierId = g.Key.ErpSupplierId,
+                    SupplierName = g.Key.Name,
+                    InvoiceCount = g.Count(),
+                    TotalSyp = total.Syp,
+                    TotalUsd = total.Usd,
+                    UnpaidSyp = unpaid.Syp,
+                    UnpaidUsd = unpaid.Usd,
+                };
+            })
+            .OrderByDescending(r => r.TotalSyp)
+            .ThenByDescending(r => r.TotalUsd)
+            .ToList();
+
+        List<ErpUnpaidPurchaseRow> unpaidPurchases = await _context.MaterialPurchaseInvoices.AsNoTracking()
+            .Where(i =>
+                i.CompanyNetworkId == companyNetworkId
+                && !i.IsPaid
+                && !i.IsCancelled)
+            .OrderBy(i => i.InvoiceDate)
+            .Select(i => new ErpUnpaidPurchaseRow
+            {
+                InvoiceId = i.Id,
+                InvoiceDate = i.InvoiceDate,
+                SupplierName = i.SupplierName ?? "—",
+                TotalAmount = i.TotalAmount,
+                Currency = i.Currency,
+                DaysOutstanding = (int)(now - i.InvoiceDate).TotalDays,
+            })
+            .ToListAsync(ct);
+
+        ErpAmountSplit.Totals unpaidPurchaseTotals = ErpAmountSplit.Of(
+            unpaidPurchases.Select(r => (r.TotalAmount, r.Currency)));
 
         List<CompanyEmployeeTask> tasks = await _context.CompanyEmployeeTasks.AsNoTracking()
             .Include(t => t.AssignedToUser)
@@ -147,7 +248,7 @@ public sealed class ErpReportService : IErpReportService
                         || t.Status == CompanyEmployeeTaskStatus.InProgress),
                     OverdueTasks = g.Count(t =>
                         t.DueDate != null
-                        && t.DueDate < now
+                        && t.DueDate.Value.Date < todayDamascus
                         && t.Status != CompanyEmployeeTaskStatus.Completed
                         && t.Status != CompanyEmployeeTaskStatus.Cancelled),
                     RewardsCount = rp.Rewards,
@@ -162,8 +263,13 @@ public sealed class ErpReportService : IErpReportService
         {
             SalesByCustomer = salesByCustomer,
             UnpaidSales = unpaidSales,
+            PurchasesBySupplier = purchasesBySupplier,
+            UnpaidPurchases = unpaidPurchases,
             EmployeePerformance = employeePerformance,
-            UnpaidSalesGrandTotal = unpaidSales.Sum(r => r.TotalAmount),
+            UnpaidSalesGrandTotalSyp = unpaidSalesTotals.Syp,
+            UnpaidSalesGrandTotalUsd = unpaidSalesTotals.Usd,
+            UnpaidPurchasesGrandTotalSyp = unpaidPurchaseTotals.Syp,
+            UnpaidPurchasesGrandTotalUsd = unpaidPurchaseTotals.Usd,
         };
     }
 }

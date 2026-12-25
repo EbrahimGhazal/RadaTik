@@ -1,182 +1,408 @@
 @using RadaTik.Helpers
 @{
-    ViewData["Title"] = "خدماتنا";
+    ViewData["Title"] = PublicSeo.TitleFor("Services");
     ViewData["MetaDescription"] = PublicSeo.DescriptionFor("Services");
+    var loginUrl = "/Account/login?returnUrl=%2FRadaTik";
+    var coverageUrl = Url.Action("Coverage", "Public", new { area = "RadaTik" });
+    var appsUrl = Url.Action("Apps", "Public", new { area = "RadaTik" });
 }
 
 @section Styles {
 <style>
     .rt-page-hero {
         background: var(--rt-gradient);
-        padding: 140px 0 80px;
+        padding: 140px 0 72px;
         text-align: center;
         color: #fff;
     }
 
-    .rt-page-hero h1 { font-size: 2.8rem; margin-bottom: 12px; }
-    .rt-page-hero p { color: rgba(255,255,255,0.82); font-size: 1.1rem; max-width: 760px; margin: 0 auto; }
+    .rt-page-hero h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); margin-bottom: 12px; }
+    .rt-page-hero p { color: rgba(255,255,255,0.82); font-size: 1.08rem; max-width: 860px; margin: 0 auto; }
 
-    .rt-services {
-        padding: 80px 0;
+    .rt-services { padding: 56px 0 40px; }
+    .rt-services-inner { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+    .rt-svc-toc {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 28px;
+        justify-content: center;
     }
 
-    .rt-services-inner {
-        max-width: 1280px;
-        margin: 0 auto;
-        padding: 0 24px;
-    }
-
-    .rt-services-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 22px;
-    }
-
-    .rt-service {
+    .rt-svc-toc a {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 999px;
         background: #fff;
         border: 1px solid var(--rt-border);
-        border-radius: var(--rt-radius);
+        color: var(--rt-primary-deep);
+        font-size: 0.84rem;
+        font-weight: 800;
+        text-decoration: none;
+    }
+
+    .rt-svc-toc a:hover { border-color: rgba(15, 118, 110, 0.4); background: #f3faf8; }
+
+    .rt-svc-list { display: grid; gap: 18px; }
+
+    .rt-svc {
+        scroll-margin-top: 96px;
+        background: #fff;
+        border: 1px solid var(--rt-border);
+        border-radius: 20px;
         padding: 28px;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+    }
+
+    .rt-svc-head {
         display: flex;
-        gap: 20px;
-        transition: box-shadow 0.25s ease, transform 0.25s ease;
+        gap: 16px;
+        align-items: flex-start;
+        margin-bottom: 16px;
     }
 
-    .rt-service:hover {
-        box-shadow: var(--rt-shadow);
-        transform: translateY(-3px);
-    }
-
-    .rt-service-icon {
-        width: 58px;
-        height: 58px;
+    .rt-svc-icon {
+        width: 54px;
+        height: 54px;
         border-radius: 16px;
         background: var(--rt-gradient-accent);
         color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 22px;
+        font-size: 20px;
         flex-shrink: 0;
     }
 
-    .rt-service h3 {
-        font-size: 1.15rem;
-        margin-bottom: 8px;
+    .rt-svc h2 { font-size: 1.22rem; margin: 0 0 6px; color: var(--rt-text); }
+    .rt-svc-lead { margin: 0; color: var(--rt-muted); font-size: 0.98rem; }
+
+    .rt-svc-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-top: 8px;
     }
 
-    .rt-service p {
-        color: var(--rt-muted);
-        font-size: 0.95rem;
-        margin-bottom: 10px;
+    .rt-svc-box {
+        background: #f8fffc;
+        border: 1px solid rgba(15, 118, 110, 0.12);
+        border-radius: 14px;
+        padding: 14px 16px;
     }
 
-    .rt-service-tags {
+    .rt-svc-box strong {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--rt-primary-deep);
+        font-size: 0.88rem;
+    }
+
+    .rt-svc-box p { margin: 0; color: var(--rt-muted); font-size: 0.9rem; }
+
+    .rt-svc-chips {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
+        margin-top: 14px;
     }
 
-    .rt-service-tags span {
-        font-size: 12px;
-        padding: 4px 10px;
+    .rt-svc-chips span {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #334155;
+        background: #f1f5f9;
         border-radius: 999px;
-        background: var(--rt-bg);
-        color: var(--rt-muted);
+        padding: 5px 10px;
     }
+
+    .rt-svc-cta-bar {
+        margin: 36px 0 64px;
+        background: var(--rt-gradient);
+        border-radius: 24px;
+        padding: 36px;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+
+    .rt-svc-cta-bar h3 { font-size: 1.4rem; margin-bottom: 8px; }
+    .rt-svc-cta-bar p { color: rgba(255,255,255,0.82); margin: 0; }
+    .rt-svc-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .rt-svc-actions a {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-weight: 800;
+        text-decoration: none;
+    }
+    .rt-svc-actions .primary { background: var(--rt-gradient-accent); color: #fff; }
+    .rt-svc-actions .ghost { border: 1px solid rgba(255,255,255,0.35); color: #fff; background: rgba(255,255,255,0.08); }
 
     @@media (max-width: 900px) {
-        .rt-services-grid { grid-template-columns: 1fr; }
+        .rt-svc-grid { grid-template-columns: 1fr; }
+        .rt-page-hero { padding: 120px 16px 48px; }
+        .rt-services-inner { padding: 0 16px; }
+        .rt-svc { padding: 20px 16px; }
     }
 </style>
 }
 
 <section class="rt-page-hero">
-    <h1>خدماتنا</h1>
-    <p>وحدات RadaTik التي تغطي دورة حياة مزود الإنترنت — من الاشتراك إلى التحصيل والتقارير.</p>
+    <h1>كل مميزات نظام RadaTik</h1>
+    <p>
+        كتالوج كامل ومتاح للجميع: الشبكة، المشتركون، المالية، الدعم، الذكاء الاصطناعي، ERP،
+        التقارير، التطبيقات، والتغطية المناطقية — مع شرح الاستخدام والفائدة لكل وحدة.
+    </p>
 </section>
 
 <section class="rt-services">
     <div class="rt-services-inner">
-        <div class="rt-services-grid">
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-network-wired"></i></div>
-                <div>
-                    <h3>إدارة الشبكات والبنية</h3>
-                    <p>شبكة رئيسية وشبكات فرعية، قطاعات، مستقبلات، وربط MikroTik.</p>
-                    <div class="rt-service-tags"><span>Networks</span><span>Sectors</span><span>Receivers</span><span>MikroTik</span></div>
+        <nav class="rt-svc-toc" aria-label="أقسام المميزات">
+            <a href="#ops">التشغيل</a>
+            <a href="#network">الشبكة</a>
+            <a href="#subscribers">المشتركون</a>
+            <a href="#support">الطلبات والدعم</a>
+            <a href="#ai">الذكاء الاصطناعي</a>
+            <a href="#finance">المالية</a>
+            <a href="#erp">ERP</a>
+            <a href="#reports">التقارير</a>
+            <a href="#team">الفريق</a>
+            <a href="#apps">التطبيقات</a>
+            <a href="#coverage">التغطية</a>
+        </nav>
+
+        <div class="rt-svc-list">
+            <article class="rt-svc" id="ops">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-gauge-high"></i></div>
+                    <div>
+                        <h2>لوحة الشركة ومركز العمليات</h2>
+                        <p class="rt-svc-lead">نظرة تشغيل يومية وملخص الشبكة والمهام من مكان واحد.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>افتح لوحة المدير لمتابعة المشتركين النشطين، التحصيل، والتنبيهات التشغيلية.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>قرار أسرع بدون التنقل بين أدوات متفرقة.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة ومشرفو التشغيل.</p></div>
+                </div>
+                <div class="rt-svc-chips"><span>لوحة التحكم</span><span>مركز العمليات</span><span>قائمة التهيئة</span></div>
+            </article>
+
+            <article class="rt-svc" id="network">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-network-wired"></i></div>
+                    <div>
+                        <h2>الشبكة وMikroTik والقطاعات والمستقبلات</h2>
+                        <p class="rt-svc-lead">إدارة البنية الهوائية بالكامل مع المراقبة والمعايرة.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>أضف الشبكات والخوادم، عرّف المرسلات والمستقبلات، وراقب الترافك وعاير الهوائي عند الحاجة.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>تشغيل تقني منظم مع مزامنة PPPoE وحالة الشبكة لحظياً.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة ومهندسو الشبكة والموظف الميداني.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>الشبكات</span><span>MikroTik</span><span>باقات السرعة</span><span>المرسلات</span>
+                    <span>المستقبلات</span><span>مراقبة الترافك</span><span>معايرة الهوائي</span>
                 </div>
             </article>
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-user-group"></i></div>
-                <div>
-                    <h3>المشتركون والبروفايلات</h3>
-                    <p>إضافة عملاء، بروفايلات سرعة، تجديد، تعليق، واستيراد جماعي.</p>
-                    <div class="rt-service-tags"><span>Clients</span><span>Profiles</span><span>Renewals</span></div>
+
+            <article class="rt-svc" id="subscribers">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-user-group"></i></div>
+                    <div>
+                        <h2>المشتركون والبروفايلات ودورة الاشتراك</h2>
+                        <p class="rt-svc-lead">من التسجيل حتى التجديد والتجهيز والعقود والحضور الرقمي.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>أضف/استورد المشتركين، أدِر التجميد والتجديد وVIP والسرعة، وفعّل عقود الانضمام وفواتير التجهيز.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>دورة مشترك كاملة داخل النظام بدل جداول وإجراءات يدوية.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة، الموظف، والمشترك عبر بوابته.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>المشتركون</span><span>استيراد من السيرفر</span><span>استيراد ملف</span><span>تجميد/تفعيل</span>
+                    <span>تجديد</span><span>تمديد مجاملاتي</span><span>VIP</span><span>تعديل السرعة</span>
+                    <span>شحن رصيد</span><span>نقل/نسخ لبرج</span><span>عقد الانضمام</span>
+                    <span>فواتير التجهيز</span><span>تسعير التجهيز</span><span>صفحات التواصل</span>
+                    <span>معالج مشترك جديد</span>
                 </div>
             </article>
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-coins"></i></div>
-                <div>
-                    <h3>المالية والتحصيل</h3>
-                    <p>محفظة الشركة، نقاط التحصيل، عمولات، صندوق، وتسويات.</p>
-                    <div class="rt-service-tags"><span>Wallet</span><span>CashBox</span><span>Collection</span></div>
+
+            <article class="rt-svc" id="support">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-headset"></i></div>
+                    <div>
+                        <h2>الطلبات والدعم والصيانة</h2>
+                        <p class="rt-svc-lead">مسار واضح من الشكوى إلى الفاتورة والموافقة.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>استقبل الطلبات، نفّذ الصيانة، أصدر الفواتير، وفعّل موافقات الموظفين واستعادة كلمات المرور.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>دعم منظم مع أثر مالي وتشغيلي قابل للتتبع.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>الدعم الفني، الموظف الميداني، ومدير الشركة.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>الطلبات</span><span>فواتير الصيانة</span><span>تسعير الصيانة</span>
+                    <span>استعادة كلمة المرور</span><span>موافقات الموظفين</span>
                 </div>
             </article>
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-screwdriver-wrench"></i></div>
-                <div>
-                    <h3>الصيانة والتركيب</h3>
-                    <p>طلبات صيانة، فواتير، تسعير تركيب مشترك، وأجور نقل.</p>
-                    <div class="rt-service-tags"><span>Maintenance</span><span>Installation</span></div>
+
+            <article class="rt-svc" id="ai">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-robot"></i></div>
+                    <div>
+                        <h2>خدمة العملاء بالذكاء الاصطناعي</h2>
+                        <p class="rt-svc-lead">فريق AI للمحادثات، السوشال، التقارير، وسكربتات MikroTik.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>فعّل موظفي AI، درّب الفريق، راقب المحادثات والتقارير، واستخدم مكتب المدير لتنظيم العمل.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>تسريع الردود والدعم مع بقاء الرقابة بيد الإدارة.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة وفريق خدمة العملاء.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>صندوق محادثات AI</span><span>منشورات السوشال</span><span>موظفو AI</span>
+                    <span>تدريب الفريق</span><span>مكتب المدير</span><span>تقرير فريق AI</span>
+                    <span>التقارير التقنية</span><span>تقارير الدراسات</span><span>سكربتات MikroTik</span>
+                    <span>تنظيم عمل AI</span><span>إعدادات فريق AI</span>
                 </div>
             </article>
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-boxes-stacked"></i></div>
-                <div>
-                    <h3>المخازن والمشتريات</h3>
-                    <p>أصناف، حركات، جرد، فواتير شراء وبيع مواد.</p>
-                    <div class="rt-service-tags"><span>Warehouse</span><span>Stocktake</span></div>
+
+            <article class="rt-svc" id="finance">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-coins"></i></div>
+                    <div>
+                        <h2>المالية والمحافظ والمستودع والرواتب</h2>
+                        <p class="rt-svc-lead">من القبض اليومي حتى الجرد المالي ودفتر الإيراد.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>أدِر محفظة الشركة والصندوق ونقاط التحصيل، وفعّل المستودع والجرد والرواتب ودفتر الإيراد/المصروف.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>شفافية مالية كاملة مرتبطة بالتشغيل لا بمعزل عنه.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة، المالية، ونقاط التحصيل.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>محفظة الشركة</span><span>تغذية رصيد المشتركين</span><span>الصندوق النقدي</span>
+                    <span>سجل القبض</span><span>نظرة أعمال الشركة</span><span>المستودع</span>
+                    <span>جرد المستودع</span><span>فواتير شراء مواد</span><span>فواتير بيع مواد</span>
+                    <span>دفتر الإيراد والمصروف</span><span>الجرد المالي</span><span>رواتب الموظفين</span>
+                    <span>تجديد نقاط التحصيل</span><span>تذكير التجديد</span>
                 </div>
             </article>
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-id-badge"></i></div>
-                <div>
-                    <h3>الموظفون والرواتب</h3>
-                    <p>إدارة مستخدمين، صلاحيات، موافقات خدمات، ورواتب.</p>
-                    <div class="rt-service-tags"><span>Users</span><span>Payroll</span><span>Approvals</span></div>
+
+            <article class="rt-svc" id="erp">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-sitemap"></i></div>
+                    <div>
+                        <h2>نظام ERP المتكامل</h2>
+                        <p class="rt-svc-lead">مهام، مكافآت، عملاء/موردون، محاسبة، وأضابير إلكترونية.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>فعّل وحدة ERP لإدارة المهام والموردين والعملاء والتقارير المحاسبية داخل نفس المنصة.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>توسيع الشركة من تشغيل الشبكة إلى إدارة أعمال أوسع دون نظام منفصل.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة والإدارة التنفيذية.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>لوحة ERP</span><span>الأضابير الإلكترونية</span><span>عملاء ERP</span>
+                    <span>الموردون</span><span>مهام الموظفين</span><span>مكافآت وعقوبات</span>
+                    <span>المحاسبة</span><span>تقارير ERP</span>
                 </div>
             </article>
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-chart-pie"></i></div>
-                <div>
-                    <h3>التقارير ودفتر اليومية</h3>
-                    <p>تقارير تشغيلية، تصدير، ودفتر إيراد ومصروف.</p>
-                    <div class="rt-service-tags"><span>Reports</span><span>MoneyDiary</span></div>
+
+            <article class="rt-svc" id="reports">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-chart-pie"></i></div>
+                    <div>
+                        <h2>التقارير والاشتراكات والخدمات</h2>
+                        <p class="rt-svc-lead">تقارير الشبكة وتفعيل الوحدات المدفوعة حسب حاجة الشركة.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>ولّد تقارير التشغيل والمالية، وفعّل فقط الخدمات التي تحتاجها شركتك من كتالوج الاشتراك.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>مرونة في التكلفة مع قرارات مبنية على بيانات.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة والإدارة.</p></div>
+                </div>
+                <div class="rt-svc-chips"><span>تقارير الشبكة</span><span>تصدير التقارير</span><span>الخدمات والاشتراك</span><span>الخدمات المخصصة</span></div>
+            </article>
+
+            <article class="rt-svc" id="team">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-id-badge"></i></div>
+                    <div>
+                        <h2>الفريق والحسابات والصلاحيات</h2>
+                        <p class="rt-svc-lead">موظفون، نقاط تحصيل، حسابات البوابة، وإعدادات الشركة.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>أنشئ الحسابات، امنح الصلاحيات بدقة، وأدر إعدادات الشركة والشركاء والسياسات.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>عزل آمن للأدوار وتقليل مشاركة الحسابات العامة.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>مدير الشركة.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>الموظفون</span><span>نقاط التحصيل</span><span>حسابات البوابة</span>
+                    <span>إعدادات الشركة</span><span>مصفوفة صلاحيات الموظف</span>
                 </div>
             </article>
-            <article class="rt-service">
-                <div class="rt-service-icon"><i class="fas fa-mobile-screen"></i></div>
-                <div>
-                    <h3>بوابات الأدوار</h3>
-                    <p>مدير شركة، موظف، نقطة تحصيل، عميل — كل دور بواجهته.</p>
-                    <div class="rt-service-tags"><span>CompanyAdmin</span><span>ClientPortal</span><span>CollectionPoint</span></div>
+
+            <article class="rt-svc" id="apps">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-mobile-screen"></i></div>
+                    <div>
+                        <h2>بوابات الويب وتطبيقات أندرويد</h2>
+                        <p class="rt-svc-lead">مدخل موحد للأدوار الأربعة مع تطبيقات ميدانية جاهزة.</p>
+                    </div>
                 </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>ادخل من صفحة واحدة حسب دورك، أو حمّل تطبيق المدير/الموظف/التحصيل/المشترك.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>تشغيل ميداني ومكتبي بنفس البيانات والصلاحيات.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>جميع الأدوار.</p></div>
+                </div>
+                <div class="rt-svc-chips">
+                    <span>تطبيق المدير</span><span>تطبيق الموظف</span><span>تطبيق التحصيل</span>
+                    <span>تطبيق المشترك</span><span>بوابة الويب</span>
+                </div>
+                <p style="margin-top:14px;"><a href="@appsUrl" style="color:var(--rt-primary);font-weight:800;text-decoration:none;">صفحة التطبيقات ←</a></p>
+            </article>
+
+            <article class="rt-svc" id="coverage">
+                <div class="rt-svc-head">
+                    <div class="rt-svc-icon"><i class="fas fa-map-location-dot"></i></div>
+                    <div>
+                        <h2>خريطة التغطية المناطقية</h2>
+                        <p class="rt-svc-lead">عرض عام لمناطق تغطية كل شركة حسب المحافظات — بدون مواقع الأبراج.</p>
+                    </div>
+                </div>
+                <div class="rt-svc-grid">
+                    <div class="rt-svc-box"><strong>كيف تستخدمها؟</strong><p>من صفحة التغطية اختر الشركة لترى المناطق المغطاة على الخريطة كدوائر مناطقية.</p></div>
+                    <div class="rt-svc-box"><strong>الفائدة</strong><p>شفافية للمناطق المخدومة مع حماية مواقع البنية التحتية.</p></div>
+                    <div class="rt-svc-box"><strong>لمن؟</strong><p>الزوار والشركات والمشتركون — الصفحة عامة.</p></div>
+                </div>
+                <p style="margin-top:14px;"><a href="@coverageUrl" style="color:var(--rt-primary);font-weight:800;text-decoration:none;">فتح خريطة التغطية ←</a></p>
             </article>
         </div>
-    </div>
-</section>
 
-<section class="rt-section" style="padding-top: 0; padding-bottom: 80px;">
-    <div class="rt-section-inner" style="max-width: 1280px; margin: 0 auto; padding: 0 24px;">
-        <div class="rt-cta" style="background: var(--rt-gradient); border-radius: 24px; padding: 40px; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;">
+        <div class="rt-svc-cta-bar">
             <div>
-                <h3 style="font-size: 1.5rem; margin-bottom: 8px;">فعّل الخدمات التي تحتاجها</h3>
-                <p style="color: rgba(255,255,255,0.8);">اشترك كمدير شركة واختر الوحدات المناسبة لشبكتك.</p>
+                <h3>كل المميزات معروضة للجميع</h3>
+                <p>استكشف بحرية، ثم سجّل شركتك أو ادخل بدورك الحالي.</p>
             </div>
-            <a href="/Account/RegisterNetworkAdmin" class="rt-btn rt-btn-primary" style="display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:12px;background:var(--rt-gradient-accent);color:#fff;text-decoration:none;font-weight:700;">
-                <i class="fas fa-rocket"></i> سجّل شركتك
-            </a>
+            <div class="rt-svc-actions">
+                <a class="primary" href="/Account/RegisterNetworkAdmin"><i class="fas fa-building"></i> سجّل شركتك</a>
+                <a class="ghost" href="@loginUrl"><i class="fas fa-right-to-bracket"></i> تسجيل الدخول</a>
+                <a class="ghost" href="@coverageUrl"><i class="fas fa-map"></i> التغطية</a>
+                <a class="ghost" href="@appsUrl"><i class="fas fa-mobile-screen"></i> التطبيقات</a>
+            </div>
         </div>
     </div>
 </section>

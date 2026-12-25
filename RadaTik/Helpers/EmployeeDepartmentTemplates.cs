@@ -47,11 +47,16 @@ public static class EmployeeDepartmentTemplates
         new(
             EmployeeDepartment.CustomerService,
             "خدمة عملاء",
-            "متابعة العملاء والطلبات — عرض وتعديل بيانات العملاء ومعالجة الطلبات.",
+            "متابعة العملاء والطلبات — مساعد AI الداخلي، عرض/تعديل العملاء، ومعالجة الطلبات.",
             "fa-headset",
             "موظف خدمة عملاء",
             EmployeeDashboardFocus.CustomerCare,
-            ["Clients.View", "Clients.Edit", "Requests.View"]),
+            [
+                "Clients.View", "Clients.Edit", "Clients.Freeze", "Clients.Renew", "Clients.RevealPasswords",
+                "Requests.View", "MaintenanceRequests.Manage",
+                "CustomerService.Inbox", "CustomerService.Social",
+                "CustomerService.TechnicalReports", "CustomerService.StudyReports"
+            ]),
         new(
             EmployeeDepartment.NetworkOperations,
             "عمليات شبكة",
@@ -61,7 +66,11 @@ public static class EmployeeDepartmentTemplates
             EmployeeDashboardFocus.NetworkOps,
             [
                 "Sectors.View", "Sectors.Create", "Sectors.Edit",
-                "Receivers.View", "Receivers.Create", "Receivers.Edit"
+                "Sectors.RadioEngineering", "Sectors.RadioMonitoring",
+                "Receivers.View", "Receivers.Create", "Receivers.Edit",
+                "AntennaCalibration.View",
+                "MikroTikServers.View", "Network.View", "Profiles.View",
+                "Clients.View", "Clients.SyncMikroTik"
             ]),
         new(
             EmployeeDepartment.Finance,
@@ -70,7 +79,7 @@ public static class EmployeeDepartmentTemplates
             "fa-coins",
             "محاسب",
             EmployeeDashboardFocus.Finance,
-            ["MoneyDiary.View", "MoneyDiary.Manage", "FinancialReconciliation.View", "Payroll.View"]),
+            ["MoneyDiary.View", "MoneyDiary.Manage", "FinancialReconciliation.View", "Payroll.View", "Wallet.View", "CashBox.View", "Receipts.View", "CompanyBusiness.View"]),
         new(
             EmployeeDepartment.Sales,
             "مبيعات",
@@ -78,7 +87,10 @@ public static class EmployeeDepartmentTemplates
             "fa-chart-line",
             "موظف مبيعات",
             EmployeeDashboardFocus.Sales,
-            ["Clients.View", "Clients.Create", "Clients.Edit", "MaterialSales.View", "MaterialSales.Manage", "Requests.View"]),
+            [
+                "Clients.View", "Clients.Create", "Clients.Edit", "Clients.Freeze", "Clients.Renew", "Clients.RevealPasswords",
+                "MaterialSales.View", "MaterialSales.Manage", "Requests.View"
+            ]),
         new(
             EmployeeDepartment.Purchases,
             "مشتريات",
@@ -102,7 +114,19 @@ public static class EmployeeDepartmentTemplates
             "fa-user-check",
             "موظف",
             EmployeeDashboardFocus.Balanced,
-            ["Sectors.View", "Receivers.View", "Clients.View", "Requests.View"]),
+            [
+                "Sectors.View", "Sectors.RadioEngineering", "Sectors.RadioMonitoring",
+                "Receivers.View", "Clients.View", "Requests.View",
+                "Warehouse.View", "MaterialPurchase.View", "MaterialSales.View",
+                "MoneyDiary.View", "FinancialReconciliation.View", "Payroll.View", "Erp.View",
+                "CompanyDashboard.View", "Operations.View", "CustomerService.Inbox", "CustomerService.Social",
+                "SubscriberContract.View", "InstallationInvoices.View", "ClientPresence.View",
+                "MaintenanceInvoices.View", "PasswordResets.View", "MikroTikServers.View", "MikroTikTraffic.View",
+                "Network.View", "Profiles.View", "Wallet.View", "CashBox.View", "Receipts.View",
+                "CompanyBusiness.View", "Reports.View",
+                "Erp.Dossier.View", "Erp.Customers.View", "Erp.Suppliers.View", "Erp.Tasks.View",
+                "Erp.Rewards.View", "Erp.Accounting.View", "Erp.Reports.View"
+            ]),
         new(
             EmployeeDepartment.Custom,
             "تخصيص يدوي",

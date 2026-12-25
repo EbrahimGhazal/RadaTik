@@ -77,6 +77,12 @@ namespace RadaTik.Models
         [StringLength(20)]
         public string? NationalId { get; set; }
 
+        [Display(Name = "معرف الشبكة")]
+        public int? NetworkId { get; set; }
+
+        [ForeignKey(nameof(NetworkId))]
+        public virtual Network? Network { get; set; }
+
         [Display(Name = "الباقة المطلوبة")]
         public int? RequestedProfileId { get; set; }
 
@@ -111,6 +117,15 @@ namespace RadaTik.Models
         [Display(Name = "ملاحظات الإدارة")]
         [StringLength(500)]
         public string? AdminNotes { get; set; }
+
+        /// <summary>
+        /// ضريبة سعر البروفايل المقترحة للشركة عند قبول طلب مدير شبكة.
+        /// null = تُستخدم القيمة الافتراضية من كتالوج الخدمات عند إنشاء الشبكة.
+        /// </summary>
+        [Display(Name = "ضريبة سعر البروفايل (%)")]
+        [Column(TypeName = "decimal(5,2)")]
+        [Range(0, 100, ErrorMessage = "نسبة الضريبة يجب أن تكون بين 0 و 100")]
+        public decimal? ProfilePriceTaxPercentage { get; set; }
 
         [Display(Name = "تاريخ التقديم")]
         public DateTime CreatedDate { get; set; } = DateTime.Now;
@@ -151,8 +166,14 @@ namespace RadaTik.Models
         [Display(Name = "طريقة الاستعادة")]
         public PasswordResetMethod ResetMethod { get; set; }
 
+        /// <summary>
+        /// جهة المراجعة المحفوظة عند الإنشاء (1=مدير شركة، 2=مدير نظام).
+        /// </summary>
+        [Display(Name = "جهة المراجعة")]
+        public int TargetAudience { get; set; }
+
         [Display(Name = "رمز التحقق")]
-        [StringLength(6)]
+        [StringLength(64)]
         public string? VerificationCode { get; set; }
 
         [Display(Name = "تاريخ انتهاء الرمز")]
@@ -183,7 +204,10 @@ namespace RadaTik.Models
         [Display(Name = "عبر البريد الإلكتروني")]
         Email = 1,
 
-        [Display(Name = "طلب لمدير النظام")]
+        /// <summary>
+        /// طلب بشري: يوجَّه لمدير الشركة أو مدير النظام حسب دور الحساب.
+        /// </summary>
+        [Display(Name = "طلب لمدير الشركة")]
         AdminRequest = 2
     }
 

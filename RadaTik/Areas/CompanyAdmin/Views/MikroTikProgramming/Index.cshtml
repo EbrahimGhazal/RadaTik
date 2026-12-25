@@ -1,0 +1,94 @@
+@using RadaTik.Domain.MikroTikProgramming
+@using RadaTik.Models
+@{
+    ViewData["Title"] = "برمجة MikroTik";
+    var scenarios = ViewBag.Scenarios as IReadOnlyList<MikroTikScenarioDefinition> ?? [];
+    var projects = ViewBag.Projects as IReadOnlyList<MikroTikProgramProject> ?? [];
+    string routeName = ViewBag.ProgramRoute as string ?? "networkManager-mikrotik-programming";
+    bool canGenerate = ViewBag.CanGenerate as bool? == true;
+}
+<link rel="stylesheet" href="~/css/mikrotik-programming.css" asp-append-version="true" />
+<div class="mt-prog-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-terminal"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">برمجة MikroTik</h1>
+                <p class="sys-hero-subtitle mb-0">اختر سيناريو، راجع السكربت، ثم نفّذه داخل الراوتر. المنصة تولّد النص والتعليمات فقط.</p>
+            </div>
+        </div>
+        <div class="sys-hero-actions d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-primary" asp-route="@routeName" asp-route-action="Projects">المشاريع المحفوظة</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="alert alert-warning">
+        <strong>تنفيذ يدوي:</strong> لا يوجد تطبيق على الجهاز من هنا. خذ نسخة احتياطية داخل MikroTik قبل أي استيراد.
+    </div>
+
+    <div class="row g-3">
+        @foreach (MikroTikScenarioDefinition scenario in scenarios)
+        {
+            <div class="col-12 col-md-6 col-xl-4">
+                <article class="card mt-prog-card h-100 @(scenario.Featured ? "mt-prog-card--featured" : null)">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="mt-prog-card__icon"><i class="@scenario.IconClass"></i></span>
+                            <h2 class="h5 mb-0">@scenario.Title</h2>
+                        </div>
+                        <p class="text-muted">@scenario.Summary</p>
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            @foreach (string chip in scenario.Highlights)
+                            {
+                                <span class="badge text-bg-light">@chip</span>
+                            }
+                        </div>
+                        @if (canGenerate)
+                        {
+                            <a class="btn btn-primary mt-auto" asp-route="@routeName" asp-route-action="Wizard" asp-route-scenario="@scenario.Key">بدء المعالج</a>
+                        }
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+
+    @if (projects.Count > 0)
+    {
+        <div class="card mt-3">
+            <div class="card-header">أحدث المشاريع</div>
+            <div class="table-responsive">
+                <table class="table mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>العنوان</th>
+                            <th>السيناريو</th>
+                            <th>ROS</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var project in projects.Take(8))
+                    {
+                        <tr>
+                            <td>@project.Title</td>
+                            <td>@MikroTikScenarioCatalog.Get(project.ScenarioKey).Title</td>
+                            <td>@project.RouterOsMajor</td>
+                            <td><a asp-route="@routeName" asp-route-action="Review" asp-route-id="@project.Id">مراجعة</a></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

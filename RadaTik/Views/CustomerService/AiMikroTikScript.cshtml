@@ -1,0 +1,228 @@
+@model RadaTik.Models.CustomerServiceMikroTikScriptDraft
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using System.Text.Json
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = Model.RequestTitle;
+    ViewData["BodyClass"] = "cs-mt-script-page";
+    bool hasCritical = ViewData["HasCriticalRisk"] as bool? == true
+                       || MikroTikScriptSafetyScanner.TryParseHasCritical(Model.RiskFlagsJson);
+    bool canCopy = ViewData["CanCopy"] as bool? == true;
+    bool canAcknowledge = ViewData["CanAcknowledge"] as bool? == true;
+    bool canGenerateScript = ViewData["CanGenerateScript"] as bool? == true;
+    bool awaitingScript = ViewData["AwaitingScript"] as bool? == true;
+
+    string EnumLabel(Enum value)
+    {
+        var mem = value.GetType().GetMember(value.ToString()).FirstOrDefault();
+        var display = mem?.GetCustomAttribute<DisplayAttribute>();
+        return display?.GetName() ?? value.ToString();
+    }
+
+    List<MikroTikScriptRiskFlag> flags = new();
+    try
+    {
+        flags = JsonSerializer.Deserialize<List<MikroTikScriptRiskFlag>>(Model.RiskFlagsJson ?? "[]")
+                ?? new List<MikroTikScriptRiskFlag>();
+    }
+    catch
+    {
+        flags = new List<MikroTikScriptRiskFlag>();
+    }
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="cs-flash cs-flash--ok" role="status">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="cs-flash cs-flash--warn" role="alert">@TempData["Error"]</div>
+}
+
+<div class="alert alert-info">هذه مسودة أرشيف. التوليد الجديد يتم من مكتبة برمجة MikroTik.</div>
+<div class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert" style="position:sticky;top:0;z-index:5;">
+    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+    <div>
+        <strong>لا يُنفَّذ على الجهاز تلقائياً</strong> — راجع الموديل والإصدار ثم الصق يدوياً في Winbox Terminal.
+        @(hasCritical ? " تحذير Critical ظاهر أدناه." : "")
+    </div>
+</div>
+
+<section class="cs-social" data-cs-mt-script>
+    <header class="cs-social__hero">
+        <div class="cs-social__hero-copy">
+            <a asp-action="AiMikroTikScripts" class="cs-assist__back"><i class="fas fa-arrow-right" aria-hidden="true"></i> سكربتات MikroTik</a>
+            <h1 class="cs-assist__title"><i class="fas fa-terminal" aria-hidden="true"></i> @Model.RequestTitle</h1>
+            <p class="cs-assist__subtitle">
+                #@Model.Id · @Model.BoardModel · RouterOS @Model.RouterOsMajor · @EnumLabel(Model.Status)
+            </p>
+        </div>
+        <div class="cs-social__hero-actions">
+            <a class="cs-btn cs-btn--ghost" asp-action="AiDesk">مكتب المدير</a>
+            <a class="cs-btn cs-btn--soft" asp-action="AiMikroTikScripts">القائمة</a>
+        </div>
+    </header>
+
+    <article class="cs-panel">
+        <header class="cs-panel__head">
+            <div>
+                <h2><i class="fas fa-clipboard-list" aria-hidden="true"></i> الطلب</h2>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            <pre style="white-space:pre-wrap;font-family:inherit;margin:0;">@Model.RequestDetail</pre>
+            @if (!string.IsNullOrWhiteSpace(Model.Assumptions))
+            {
+                <hr />
+                <p class="mb-1"><strong>افتراضات</strong></p>
+                <pre style="white-space:pre-wrap;font-family:inherit;margin:0;">@Model.Assumptions</pre>
+            }
+        </div>
+    </article>
+
+    @if (flags.Count > 0 || !string.IsNullOrWhiteSpace(Model.Warnings))
+    {
+        <article class="cs-panel" style="@(hasCritical ? "border:2px solid #c62828;" : null)">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-shield-alt" aria-hidden="true"></i> تحذيرات الفحص الثابت</h2>
+                </div>
+            </header>
+            <div class="cs-panel__body">
+                @if (flags.Count > 0)
+                {
+                    <ul class="mb-2">
+                        @foreach (var f in flags)
+                        {
+                            <li>
+                                <span class="badge @(f.Level == "critical" ? "text-bg-danger" : f.Level == "high" ? "text-bg-warning" : "text-bg-secondary")">
+                                    @f.Level
+                                </span>
+                                @f.Message
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Warnings))
+                {
+                    <pre style="white-space:pre-wrap;font-family:inherit;margin:0;">@Model.Warnings</pre>
+                }
+            </div>
+        </article>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ReviewNotes))
+    {
+        <article class="cs-panel">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-user-check" aria-hidden="true"></i> ملاحظات المراجع</h2>
+                    <p>
+                        @(Model.ReviewedByAiAgent?.DisplayName ?? "وسام AI")
+                        @if (Model.ReviewedAtUtc.HasValue)
+                        {
+                            <text>· @Model.ReviewedAtUtc.Value.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</text>
+                        }
+                    </p>
+                </div>
+            </header>
+            <div class="cs-panel__body">
+                <pre style="white-space:pre-wrap;font-family:inherit;margin:0;">@Model.ReviewNotes</pre>
+            </div>
+        </article>
+    }
+
+    <article class="cs-panel">
+        <header class="cs-panel__head">
+            <div>
+                <h2><i class="fas fa-code" aria-hidden="true"></i> نص السكربت (RouterOS)</h2>
+                <p>للصق في Terminal فقط بعد Ready وإقرار المدير.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            @if (awaitingScript)
+            {
+                <div class="alert alert-warning" role="status">
+                    لم يُولَّد سكربت RouterOS بعد — هذا نص انتظار فقط. اضغط «توليد بواسطة ريان» أدناه.
+                </div>
+            }
+            <textarea id="mtScriptBody" class="form-control font-monospace" rows="18" readonly
+                      style="direction:ltr;text-align:left;">@Model.ScriptBody</textarea>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @if (canGenerateScript)
+                {
+                    <form asp-action="GenerateAiMikroTikScript" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button type="submit" class="cs-btn cs-btn--primary">
+                            <i class="fas fa-magic" aria-hidden="true"></i> توليد بواسطة ريان
+                        </button>
+                    </form>
+                }
+
+                @if (canAcknowledge)
+                {
+                    <form asp-action="AcknowledgeAiMikroTikScript" method="post" class="border rounded p-3 flex-grow-1">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <label class="form-check d-block mb-2">
+                            <input class="form-check-input" type="checkbox" name="confirmHighRisk" value="true" required />
+                            <span class="form-check-label">
+                                راجعت الموديل والإصدار وأفهم أن اللصق على جهاز حي مسؤوليتي
+                                @(hasCritical ? " (يوجد Critical في الفحص الثابت)" : "")
+                            </span>
+                        </label>
+                        <button type="submit" class="cs-btn cs-btn--primary">إقرار المدير وتفعيل النسخ</button>
+                    </form>
+                }
+
+                <button type="button" class="cs-btn cs-btn--soft" id="btnCopyMtScript" @(canCopy ? null : "disabled")>
+                    نسخ السكربت
+                </button>
+
+                @if (canCopy)
+                {
+                    <form asp-action="MarkAiMikroTikScriptCopied" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button type="submit" class="cs-btn cs-btn--ghost">تسجيل أنني نسخت</button>
+                    </form>
+                }
+            </div>
+            @if (Model.ManagerAcknowledgedAtUtc.HasValue)
+            {
+                <p class="text-muted small mt-2 mb-0">
+                    إقرار المدير: @Model.ManagerAcknowledgedAtUtc.Value.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")
+                    @if (Model.CopiedAtUtc.HasValue)
+                    {
+                        <text>· نُسخ: @Model.CopiedAtUtc.Value.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</text>
+                    }
+                </p>
+            }
+        </div>
+    </article>
+</section>
+
+<script>
+(function () {
+    var btn = document.getElementById('btnCopyMtScript');
+    var ta = document.getElementById('mtScriptBody');
+    if (!btn || !ta) return;
+    btn.addEventListener('click', async function () {
+        if (btn.disabled) return;
+        try {
+            await navigator.clipboard.writeText(ta.value);
+            btn.textContent = 'تم النسخ';
+        } catch (e) {
+            ta.select();
+            document.execCommand('copy');
+            btn.textContent = 'تم النسخ';
+        }
+    });
+})();
+</script>

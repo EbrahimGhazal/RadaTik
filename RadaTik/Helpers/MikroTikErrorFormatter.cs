@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace RadaTik.Helpers;
 
 /// <summary>رسائل أخطاء MikroTik مفهومة للمستخدم.</summary>
@@ -29,6 +31,11 @@ public static class MikroTikErrorFormatter
                 "وصلاحيات API للمستخدم في إعدادات الخادم.";
         }
 
+        if (IsTcpPortFailure(message))
+        {
+            return $"{prefix}: {ConnectionDetail(message)}";
+        }
+
         if (IsConnectionFailure(message))
         {
             return
@@ -40,6 +47,12 @@ public static class MikroTikErrorFormatter
         {
             return
                 $"{prefix}: انتهت مهلة الاتصال بخادم MikroTik — تحقق من الشبكة بين RadaTik والجهاز.";
+        }
+
+        if (IsUnexpectedApiResponse(message))
+        {
+            return
+                $"{prefix}: رد غير متوقع من MikroTik أثناء إضافة الحساب. أعد المحاولة بعد التأكد من اتصال الخادم.";
         }
 
         return $"{prefix}: {message}";
@@ -94,10 +107,46 @@ public static class MikroTikErrorFormatter
             || text.Contains("انتهت مهلة", StringComparison.OrdinalIgnoreCase);
     }
 
+    public static bool IsUnexpectedApiResponse(string? message)
+    {
+        string text = message ?? string.Empty;
+        return text.Contains("Single response sentence expected", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("TikCommandUnexpectedResponse", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsUnreachable(Exception? ex) => IsUnreachable(Flatten(ex));
 
     public static bool IsUnreachable(string? message) =>
-        IsConnectionFailure(message) || IsTimeout(message);
+        IsConnectionFailure(message) || IsTimeout(message) || IsTcpPortFailure(message);
+
+    public static bool IsTcpPortFailure(string? message)
+    {
+        string text = message ?? string.Empty;
+        return text.Contains("تعذر فتح منفذ TCP", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("فشل الاتصال بالخادم", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ConnectionDetail(string message)
+    {
+        List<string> parts = [];
+        Match fail = Regex.Match(
+            message,
+            @"فشل الاتصال بالخادم \S+ بعد \d+ محاولات \(تحقق من API/الجدار الناري\)\.");
+        Match tcp = Regex.Match(
+            message,
+            @"تعذر فتح منفذ TCP إلى \S+ خلال \d+ms\.");
+        if (fail.Success)
+        {
+            parts.Add(fail.Value);
+        }
+
+        if (tcp.Success)
+        {
+            parts.Add(tcp.Value);
+        }
+
+        return parts.Count > 0 ? string.Join(' ', parts) : message;
+    }
 
     private static string Flatten(Exception? ex)
     {

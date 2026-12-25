@@ -14,14 +14,14 @@ namespace RadaTik.Areas.CollectionPoint.Controllers;
 
 [Area("CollectionPoint")]
 [Authorize(Roles = $"{RoleNames.CollectionPoint},{RoleNames.NetworkAdministrator},{RoleNames.SystemAdministrator}")]
-public class WalletController : Controller
+public partial class WalletController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<WalletController> _logger;
     private readonly IWebHostEnvironment _environment;
     private readonly IRequestNotificationService _requestNotificationService;
-    private readonly ClientWalletTopUpApprovalService _clientTopUpApprovalService;
+    private readonly IClientWalletTopUpApprovalService _clientTopUpApprovalService;
 
     public WalletController(
         ApplicationDbContext context,
@@ -29,7 +29,7 @@ public class WalletController : Controller
         ILogger<WalletController> logger,
         IWebHostEnvironment environment,
         IRequestNotificationService requestNotificationService,
-        ClientWalletTopUpApprovalService clientTopUpApprovalService)
+        IClientWalletTopUpApprovalService clientTopUpApprovalService)
     {
         _context = context;
         _userManager = userManager;
@@ -97,6 +97,8 @@ public class WalletController : Controller
             .OrderBy(m => m.DisplayOrder)
             .ThenBy(m => m.Name)
             .ToListAsync();
+        ViewBag.SystemAdminShamCashQrCodePath =
+            await ShamCashFundingHints.ResolveSystemAdminQrPathAsync(_userManager, HttpContext.RequestAborted);
 
         return View();
     }
@@ -124,6 +126,8 @@ public class WalletController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
         ViewBag.CollectionPointShamCashQrCodePath = user.ShamCashQrCodePath;
+        ViewBag.SystemAdminShamCashQrCodePath =
+            await ShamCashFundingHints.ResolveSystemAdminQrPathAsync(_userManager, HttpContext.RequestAborted);
 
         List<PaymentMethod> paymentMethods = await _context.PaymentMethods
             .AsNoTracking()
@@ -381,117 +385,5 @@ public class WalletController : Controller
         {
             System.IO.File.Delete(fullPath);
         }
-    }
-
-    /// <summary>طلبات تغذية المشتركين الموجّهة لنقطة التحصيل.</summary>
-    [HttpGet]
-    public async Task<IActionResult> ClientTopUpRequests(ClientWalletTopUpRequestStatus? status = null)
-    {
-        ViewData["Title"] = "طلبات تغذية رصيد للمشتركين";
-
-        ApplicationUser? user = await _userManager.GetUserAsync(User);
-        if (user == null)
-        {
-            return RedirectToAction("Login", "Account", new { area = "" });
-        }
-
-        CollectionPointAccount? account = await _context.CollectionPointAccounts
-            .FirstOrDefaultAsync(a => a.UserId == user.Id);
-        if (account == null)
-        {
-            TempData["Error"] = "حساب نقطة التحصيل غير موجود.";
-            return RedirectToAction(nameof(TopUp));
-        }
-
-        IQueryable<ClientWalletTopUpRequest> query = _context.ClientWalletTopUpRequests
-            .AsNoTracking()
-            .Include(r => r.Client)
-            .Include(r => r.PaymentMethod)
-            .Where(r =>
-                r.RecipientTarget == ClientWalletTopUpRecipientTarget.CollectionPoint &&
-                r.TargetCollectionPointAccountId == account.Id);
-
-        if (status.HasValue)
-        {
-            query = query.Where(r => r.Status == status.Value);
-        }
-
-        List<ClientWalletTopUpRequest> items = await query
-            .OrderByDescending(r => r.RequestedAt)
-            .Take(200)
-            .ToListAsync();
-
-        ViewBag.SelectedStatus = status;
-        ViewBag.PendingCount = await _context.ClientWalletTopUpRequests.CountAsync(r =>
-            r.TargetCollectionPointAccountId == account.Id &&
-            r.RecipientTarget == ClientWalletTopUpRecipientTarget.CollectionPoint &&
-            r.Status == ClientWalletTopUpRequestStatus.Pending);
-        ViewBag.AccountBalance = account.Balance;
-
-        return View("ClientTopUpRequests", items);
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ApproveClientTopUp(int id, string? adminNotes = null)
-    {
-        ApplicationUser? user = await _userManager.GetUserAsync(User);
-        if (user == null)
-        {
-            return RedirectToAction("Login", "Account", new { area = "" });
-        }
-
-        CollectionPointAccount? account = await _context.CollectionPointAccounts
-            .FirstOrDefaultAsync(a => a.UserId == user.Id);
-        if (account == null)
-        {
-            TempData["Error"] = "حساب نقطة التحصيل غير موجود.";
-            return RedirectToAction(nameof(ClientTopUpRequests));
-        }
-
-        ClientWalletTopUpApprovalResult result = await _clientTopUpApprovalService.ApproveAsync(
-            id,
-            user.Id,
-            ClientWalletTopUpRecipientTarget.CollectionPoint,
-            account.Id,
-            adminNotes);
-
-        TempData[result.Success ? "Success" : "Error"] = result.Success
-            ? "تمت الموافقة وإضافة الرصيد لمحفظة المشترك."
-            : result.ErrorMessage ?? "تعذر الموافقة.";
-
-        return RedirectToAction(nameof(ClientTopUpRequests));
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RejectClientTopUp(int id, string? adminNotes = null)
-    {
-        ApplicationUser? user = await _userManager.GetUserAsync(User);
-        if (user == null)
-        {
-            return RedirectToAction("Login", "Account", new { area = "" });
-        }
-
-        CollectionPointAccount? account = await _context.CollectionPointAccounts
-            .FirstOrDefaultAsync(a => a.UserId == user.Id);
-        if (account == null)
-        {
-            TempData["Error"] = "حساب نقطة التحصيل غير موجود.";
-            return RedirectToAction(nameof(ClientTopUpRequests));
-        }
-
-        ClientWalletTopUpApprovalResult result = await _clientTopUpApprovalService.RejectAsync(
-            id,
-            user.Id,
-            ClientWalletTopUpRecipientTarget.CollectionPoint,
-            account.Id,
-            adminNotes);
-
-        TempData[result.Success ? "Success" : "Error"] = result.Success
-            ? "تم رفض الطلب."
-            : result.ErrorMessage ?? "تعذر رفض الطلب.";
-
-        return RedirectToAction(nameof(ClientTopUpRequests));
     }
 }

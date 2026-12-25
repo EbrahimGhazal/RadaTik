@@ -1,0 +1,57 @@
+@using System.Text.Json
+@model RadaTik.Navigation.RoleNavSearchViewModel
+@{
+    var payload = Model.Items.Select(i => new
+    {
+        id = i.Id,
+        title = i.Title,
+        href = i.Href,
+        icon = i.IconClass,
+        section = i.Section,
+        hint = i.Hint,
+        keywords = i.Keywords,
+        kind = i.Kind
+    });
+    var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    });
+}
+
+<script type="application/json" id="roleNavSearchData">@Html.Raw(json)</script>
+
+<div class="role-nav-search" id="roleNavSearchRoot" hidden data-role="@Model.Role">
+    <div class="role-nav-search__backdrop" data-role-nav-close tabindex="-1" aria-hidden="true"></div>
+    <div class="role-nav-search__dialog"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="roleNavSearchTitle"
+         aria-describedby="roleNavSearchHint">
+        <div class="role-nav-search__header">
+            <i class="fas fa-search role-nav-search__lead-icon" aria-hidden="true"></i>
+            <label class="visually-hidden" for="roleNavSearchInput" id="roleNavSearchTitle">بحث داخل الدور</label>
+            <input type="search"
+                   id="roleNavSearchInput"
+                   class="role-nav-search__input"
+                   placeholder="ابحث في القائمة أو داخل هذه الصفحة..."
+                   autocomplete="off"
+                   spellcheck="false"
+                   enterkeyhint="search" />
+            <kbd class="role-nav-search__kbd" aria-hidden="true">Esc</kbd>
+            <button type="button"
+                    class="role-nav-search__close"
+                    data-role-nav-close
+                    aria-label="إغلاق البحث"
+                    title="إغلاق">
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+        </div>
+        <ul class="role-nav-search__results" id="roleNavSearchResults" role="listbox" aria-label="نتائج البحث"></ul>
+        <div class="role-nav-search__footer" id="roleNavSearchHint">
+            <span><kbd>↑</kbd><kbd>↓</kbd> تنقّل</span>
+            <span><kbd>Enter</kbd> فتح</span>
+            <span class="role-nav-search__footer-hint">قائمة دورك + محتوى الصفحة الحالية</span>
+        </div>
+    </div>
+</div>

@@ -2,21 +2,92 @@
 @{
     ViewData["Title"] = "إدارة البروفايلات";
     ViewBag.PageHeroIcon = "fas fa-tags";
-    ViewBag.PageHeroExtraActions = new[]
-    {
-        new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "إضافة بروفايل جديد", Url = Url.Action("Create")!, CssClass = "btn btn-success btn-sm", IconClass = "fas fa-plus-circle" }
-    };
     var totalProfiles = Model.Count();
     var activeProfiles = Model.Count(p => p.IsActive);
     var syncedProfiles = Model.Count(p => p.IsSyncedWithMikroTik);
     var inactiveProfiles = totalProfiles - activeProfiles;
     var profileImportUnitPrice = (decimal?)(ViewBag.ProfileImportUnitPrice) ?? 0m;
+    var selectedServerId = ViewBag.SelectedServerId as int?;
+    ViewBag.PageHeroExtraActions = new[]
+    {
+        new RadaTik.ViewModels.UI.PageHeroActionViewModel
+        {
+            Text = "تصدير إلى Excel",
+            Url = Url.Action("ExportToExcel", new { serverId = selectedServerId })!,
+            CssClass = "btn btn-outline-success btn-sm",
+            IconClass = "fas fa-file-export"
+        },
+        new RadaTik.ViewModels.UI.PageHeroActionViewModel
+        {
+            Text = "استيراد من Excel",
+            Url = "#profileExcelImport",
+            CssClass = "btn btn-outline-success btn-sm js-open-profile-excel-import",
+            IconClass = "fas fa-file-excel"
+        },
+        new RadaTik.ViewModels.UI.PageHeroActionViewModel
+        {
+            Text = "إضافة بروفايل جديد",
+            Url = Url.Action("Create")!,
+            CssClass = "btn btn-success btn-sm",
+            IconClass = "fas fa-plus-circle"
+        }
+    };
 }
 <div class="radtk-page-profile-index">
 
-<link rel="stylesheet" href="~/css/radatik-theme.css" asp-append-version="true" />
-
 <partial name="_CrudPageHero" />
+
+<div class="modal fade" id="profileExcelImportModal" tabindex="-1" aria-labelledby="profileExcelImportModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <form asp-action="ImportFromExcel" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                @if (selectedServerId.HasValue)
+                {
+                    <input type="hidden" name="serverId" value="@selectedServerId" />
+                }
+                <div class="modal-header">
+                    <h5 class="modal-title" id="profileExcelImportModalLabel">
+                        <i class="fas fa-file-excel text-success"></i>
+                        استيراد البروفايلات من ملف Excel
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">
+                        يُضاف بروفايل جديد لكل صف صالح. التكرار حسب <strong>الاسم + الخادم</strong> يُتخطى تلقائياً.
+                        الاستيراد محلي في النظام — يمكنك المزامنة لاحقاً مع MikroTik.
+                    </p>
+                    <div class="alert alert-info small py-2 mb-3">
+                        الأعمدة المطلوبة:
+                        <strong>اسم البروفايل، اسم الخادم، السعر، سرعة التنزيل</strong>.
+                        اختياري: الوصف، النوع، دورة الفاتورة، وحدات السرعة، الأجهزة، الحالة، إعدادات MikroTik.
+                    </div>
+                    @if (selectedServerId.HasValue)
+                    {
+                        <div class="alert alert-secondary small py-2 mb-3">
+                            إن تُرك عمود «اسم الخادم» فارغاً سيُستخدم الخادم المصفّى حالياً.
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="profileExcelImportFile">ملف Excel أو CSV</label>
+                        <input type="file" class="form-control" id="profileExcelImportFile" name="file"
+                               accept=".xlsx,.xlsm,.csv,.txt" required />
+                    </div>
+                    <a asp-action="DownloadProfileExcelImportTemplate" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-download"></i> تنزيل قالب Excel
+                    </a>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-upload"></i> استيراد
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <!-- Alert Messages -->
 @if (TempData["SuccessMessage"] != null)
@@ -24,7 +95,7 @@
     <div class="alert alert-success">
         <i class="fas fa-check-circle"></i>
         <span>@TempData["SuccessMessage"]</span>
-        <button type="button" class="alert-close" onclick="this.parentElement.remove()">
+        <button type="button" class="alert-close js-alert-close">
             <i class="fas fa-times"></i>
         </button>
     </div>
@@ -34,7 +105,7 @@
     <div class="alert alert-danger">
         <i class="fas fa-exclamation-circle"></i>
         <span>@TempData["ErrorMessage"]</span>
-        <button type="button" class="alert-close" onclick="this.parentElement.remove()">
+        <button type="button" class="alert-close js-alert-close">
             <i class="fas fa-times"></i>
         </button>
     </div>
@@ -44,7 +115,7 @@
     <div class="alert alert-warning">
         <i class="fas fa-exclamation-triangle"></i>
         <span>@TempData["WarningMessage"]</span>
-        <button type="button" class="alert-close" onclick="this.parentElement.remove()">
+        <button type="button" class="alert-close js-alert-close">
             <i class="fas fa-times"></i>
         </button>
     </div>
@@ -54,7 +125,7 @@
     <div class="alert alert-info">
         <i class="fas fa-info-circle"></i>
         <span>@TempData["InfoMessage"]</span>
-        <button type="button" class="alert-close" onclick="this.parentElement.remove()">
+        <button type="button" class="alert-close js-alert-close">
             <i class="fas fa-times"></i>
         </button>
     </div>
@@ -209,19 +280,19 @@
             <span class="fw-semibold text-success">القيمة الحالية: @SyrianCurrencyHelper.FormatNew(profileImportUnitPrice) ل.س.ج</span>
         </div>
         <div class="sync-buttons">
-            <button type="button" class="sync-btn view" onclick="viewMikroTikProfiles()">
-                <i class="fas fa-eye"></i>
+            <button type="button" class="sync-btn view" id="btnViewMikroTikProfiles">
+                <i class="fas fa-magnifying-glass"></i>
                 عرض من MikroTik
             </button>
-            <button type="button" class="sync-btn import" onclick="syncFromMikroTik()">
+            <button type="button" class="sync-btn import" id="btnImportMikroTikProfiles">
                 <i class="fas fa-download"></i>
                 استيراد
             </button>
-            <button type="button" class="sync-btn export" onclick="syncToMikroTik()">
+            <button type="button" class="sync-btn export" id="btnExportMikroTikProfiles">
                 <i class="fas fa-upload"></i>
                 تصدير
             </button>
-            <button type="button" class="sync-btn bidirectional" onclick="twoWaySync()">
+            <button type="button" class="sync-btn bidirectional" id="btnTwoWaySyncProfiles">
                 <i class="fas fa-exchange-alt"></i>
                 مزامنة ثنائية
             </button>
@@ -259,9 +330,17 @@
             <div class="small text-muted">
                 <span id="profileSelectedCountHint">(0 محدد)</span>
             </div>
-            <button type="button" class="btn btn-sm btn-outline-primary" id="btnOpenBulkProfilePrice" title="تعيين سعر موحّد للمحددين">
-                <i class="fas fa-tags"></i> تعيين سعر موحّد
-            </button>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-success" id="btnShowSelectedProfiles" title="إظهار السرعات المحددة للمشتركين">
+                    <i class="fas fa-user-check"></i> إظهار للمشترك
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnHideSelectedProfiles" title="إخفاء السرعات المحددة عن المشتركين">
+                    <i class="fas fa-user-slash"></i> إخفاء عن المشترك
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnOpenBulkProfilePrice" title="تعيين سعر موحّد للمحددين">
+                    <i class="fas fa-tags"></i> تعيين سعر موحّد
+                </button>
+            </div>
         </div>
         <table class="table table-sm table-hover data-table radtk-data-table radtk-data-table--cards" id="profilesTable">
             <thead>
@@ -354,6 +433,20 @@
                                     معطل
                                 </span>
                             }
+                            @if (item.IsVisibleToSubscriber)
+                            {
+                                <span class="subscriber-visibility is-visible" title="يظهر في بوابة المشترك وطلبات تغيير السرعة">
+                                    <i class="fas fa-user-check"></i>
+                                    ظاهر للمشترك
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="subscriber-visibility is-hidden" title="مخفي عن بوابة المشترك وطلبات تغيير السرعة">
+                                    <i class="fas fa-user-slash"></i>
+                                    مخفي عن المشترك
+                                </span>
+                            }
                         </td>
                         <td data-label="المزامنة">
                             <div class="sync-badge">
@@ -379,29 +472,51 @@
                         </td>
                         <td data-label="الإجراءات" class="radtk-col-actions">
                             <div class="action-buttons">
-                                <a asp-action="Details" asp-route-id="@item.Id" class="action-btn view" title="تفاصيل">
-                                    <i class="fas fa-eye"></i>
+                                <a asp-action="Details" asp-route-id="@item.Id" class="action-btn details" title="تفاصيل">
+                                    <i class="fas fa-circle-info"></i>
                                     <span class="action-btn__text">تفاصيل</span>
                                 </a>
                                 @if (item.CompanyProfileCatalogId.HasValue)
                                 {
-                                    <a asp-action="Deploy" asp-route-id="@item.CompanyProfileCatalogId" class="action-btn view" title="نشر على سيرفرات">
-                                        <i class="fas fa-share-alt"></i>
+                                    <a asp-action="Deploy" asp-route-id="@item.CompanyProfileCatalogId" class="action-btn deploy" title="نشر على سيرفرات">
+                                        <i class="fas fa-server"></i>
                                         <span class="action-btn__text">نشر</span>
                                     </a>
                                 }
                                 <a asp-action="Edit" asp-route-id="@item.Id" asp-route-serverId="@ViewBag.SelectedServerId" class="action-btn edit" title="تعديل">
-                                    <i class="fas fa-edit"></i>
+                                    <i class="fas fa-pen-to-square"></i>
                                     <span class="action-btn__text">تعديل</span>
                                 </a>
+                                <form asp-action="ToggleSubscriberVisibility" method="post" class="js-profile-visibility-form" data-visible="@(item.IsVisibleToSubscriber ? "true" : "false")" data-profile-name="@item.Name">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    @if (selectedServerId.HasValue)
+                                    {
+                                        <input type="hidden" name="serverId" value="@selectedServerId" />
+                                    }
+                                    @if (item.IsVisibleToSubscriber)
+                                    {
+                                        <button type="submit" class="action-btn visibility-on" title="إخفاء السرعة عن المشترك">
+                                            <i class="fas fa-user-slash"></i>
+                                            <span class="action-btn__text">إخفاء</span>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="submit" class="action-btn visibility-off" title="إظهار السرعة للمشترك">
+                                            <i class="fas fa-user-check"></i>
+                                            <span class="action-btn__text">إظهار</span>
+                                        </button>
+                                    }
+                                </form>
                                 <a asp-action="Delete" asp-route-id="@item.Id" class="action-btn delete" title="حذف">
-                                    <i class="fas fa-trash"></i>
+                                    <i class="fas fa-trash-can"></i>
                                     <span class="action-btn__text">حذف</span>
                                 </a>
                                 @if (item.MikroTikServerId > 0)
                                 {
-                                    <button type="button" class="action-btn sync" onclick="testSync(@item.MikroTikServerId, @item.Id)" title="فحص المزامنة">
-                                        <i class="fas fa-sync"></i>
+                                    <button type="button" class="action-btn sync js-profile-test-sync" data-server-id="@item.MikroTikServerId" data-profile-id="@item.Id" title="فحص المزامنة">
+                                        <i class="fas fa-clipboard-check"></i>
                                         <span class="action-btn__text">فحص</span>
                                     </button>
                                 }
@@ -568,6 +683,69 @@
                     if (modalEl && typeof bootstrap !== 'undefined') {
                         bootstrap.Modal.getOrCreateInstance(modalEl).show();
                     }
+                });
+            }
+
+            async function setSelectedProfilesVisibility(visible) {
+                const ids = getSelectedProfileIds();
+                if (!ids.length) {
+                    alert('يرجى تحديد بروفايل واحد على الأقل.');
+                    return;
+                }
+
+                const actionLabel = visible ? 'إظهار' : 'إخفاء';
+                const confirmText = visible
+                    ? 'سيتم إظهار ' + ids.length + ' بروفايل للمشتركين. متابعة؟'
+                    : 'سيتم إخفاء ' + ids.length + ' سرعة عن المشتركين. لن تظهر في بوابة المشترك وطلبات تغيير السرعة. متابعة؟';
+                if (!confirm(confirmText)) {
+                    return;
+                }
+
+                try {
+                    const token = getAntiForgeryToken();
+                    const body = new URLSearchParams();
+                    body.set('visible', visible ? 'true' : 'false');
+                    body.set('__RequestVerificationToken', token);
+                    ids.forEach(function (id) {
+                        body.append('profileIds', id);
+                    });
+
+                    const response = await fetch('@Url.Action("BulkSetSubscriberVisibilityJson", "Profile")', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                            'X-CSRF-TOKEN': token,
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        },
+                        body: body.toString()
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status);
+                    }
+
+                    const result = await response.json();
+                    alert(result.message || (result.success ? 'تم التحديث' : 'فشل التحديث'));
+                    if (result.success) {
+                        window.location.reload();
+                    }
+                } catch (err) {
+                    alert('تعذر ' + actionLabel + ' البروفايلات المحددة. حاول مرة أخرى.');
+                }
+            }
+
+            const showSelectedBtn = document.getElementById('btnShowSelectedProfiles');
+            if (showSelectedBtn) {
+                showSelectedBtn.addEventListener('click', function () {
+                    setSelectedProfilesVisibility(true);
+                });
+            }
+            const hideSelectedBtn = document.getElementById('btnHideSelectedProfiles');
+            if (hideSelectedBtn) {
+                hideSelectedBtn.addEventListener('click', function () {
+                    setSelectedProfilesVisibility(false);
                 });
             }
 
@@ -986,6 +1164,80 @@
                     alert('❌ حدث خطأ أثناء فحص المزامنة');
                 }
             });
+        }
+
+        function bindProfileIndexActions() {
+            document.addEventListener('click', function (e) {
+                const closeBtn = e.target.closest('.js-alert-close');
+                if (closeBtn) {
+                    closeBtn.parentElement?.remove();
+                    return;
+                }
+
+                const testBtn = e.target.closest('.js-profile-test-sync');
+                if (testBtn) {
+                    testSync(testBtn.getAttribute('data-server-id'), testBtn.getAttribute('data-profile-id'));
+                }
+            });
+
+            document.addEventListener('submit', function (e) {
+                const form = e.target.closest('.js-profile-visibility-form');
+                if (!form) {
+                    return;
+                }
+
+                const currentlyVisible = form.getAttribute('data-visible') === 'true';
+                if (!currentlyVisible) {
+                    return;
+                }
+
+                const name = form.getAttribute('data-profile-name') || 'هذا البروفايل';
+                if (!confirm('سيتم إخفاء السرعة «' + name + '» عن المشتركين. لن تظهر في بوابة المشترك وطلبات تغيير السرعة. متابعة؟')) {
+                    e.preventDefault();
+                }
+            });
+
+            const viewBtn = document.getElementById('btnViewMikroTikProfiles');
+            if (viewBtn) {
+                viewBtn.addEventListener('click', viewMikroTikProfiles);
+            }
+            const importBtn = document.getElementById('btnImportMikroTikProfiles');
+            if (importBtn) {
+                importBtn.addEventListener('click', function () {
+                    syncFromMikroTik();
+                });
+            }
+            const exportBtn = document.getElementById('btnExportMikroTikProfiles');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', syncToMikroTik);
+            }
+            const twoWayBtn = document.getElementById('btnTwoWaySyncProfiles');
+            if (twoWayBtn) {
+                twoWayBtn.addEventListener('click', twoWaySync);
+            }
+
+            const excelImportModalEl = document.getElementById('profileExcelImportModal');
+            document.querySelectorAll('.js-open-profile-excel-import, a[href="#profileExcelImport"]').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    if (!excelImportModalEl) {
+                        return;
+                    }
+                    if (typeof bootstrap !== 'undefined') {
+                        bootstrap.Modal.getOrCreateInstance(excelImportModalEl).show();
+                        return;
+                    }
+                    excelImportModalEl.classList.add('show');
+                    excelImportModalEl.style.display = 'block';
+                    excelImportModalEl.removeAttribute('aria-hidden');
+                });
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bindProfileIndexActions);
+        } else {
+            bindProfileIndexActions();
         }
 
         // Server Filter + استئناف الاستيراد بعد إعادة التوجيه من SyncFromMikroTikMany

@@ -1,0 +1,43 @@
+@model IReadOnlyList<RadaTik.ViewModels.Approvals.ApprovalFactRow>
+@{
+    int changedCount = Model.Count(fact => fact.IsChanged);
+}
+@if (changedCount > 0)
+{
+    <p class="emp-approval-change-legend">
+        <span class="emp-approval-change-mark">★ معدّل</span>
+        الحقول المعلّمة تغيّرت: تظهر القيمة السابقة ثم القيمة الجديدة.
+        <strong>@changedCount</strong>
+    </p>
+}
+<dl class="emp-approval-facts">
+    @foreach (var fact in Model)
+    {
+        <div class="@(fact.IsChanged ? "is-changed" : null)">
+            <dt>
+                @fact.Label
+                @if (fact.IsChanged)
+                {
+                    <span class="emp-approval-change-mark" title="هذا الحقل معدّل">★ معدّل</span>
+                }
+            </dt>
+            <dd>
+                @if (fact.IsChanged)
+                {
+                    <span class="emp-approval-was">
+                        <span class="emp-approval-change-kicker">كان</span>
+                        <span class="emp-approval-change-value">@fact.PreviousValue</span>
+                    </span>
+                    <span class="emp-approval-became">
+                        <span class="emp-approval-change-kicker">أصبح</span>
+                        <span class="emp-approval-change-value">@fact.Value</span>
+                    </span>
+                }
+                else
+                {
+                    @fact.Value
+                }
+            </dd>
+        </div>
+    }
+</dl>

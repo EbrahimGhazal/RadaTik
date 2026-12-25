@@ -1,0 +1,94 @@
+@model RadaTik.Models.MikroTikServer
+
+@{
+    ViewData["Title"] = "نسخة احتياطية للسيرفر";
+    var suggestedFileName = ViewBag.SuggestedFileName as string ?? string.Empty;
+}
+
+<div class="radtk-page-mikrotik-server-backup">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h4 mb-1">نسخة احتياطية كاملة</h1>
+            <div class="text-muted">@Model.Name <span dir="ltr">(@Model.Host)</span></div>
+        </div>
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-right"></i> تفاصيل السيرفر
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <h2 class="h5">إنشاء النسخة وحفظها على الحاسب</h2>
+            <p class="mb-2">
+                تُنشأ نسخة MikroTik كاملة لإعدادات هذا السيرفر، ثم تُحمَّل مباشرة إلى حاسبك. لا تُخزَّن النسخة على خادم راداتك.
+            </p>
+            <p class="mb-3">
+                الاسم الافتراضي:
+                <code dir="ltr">@suggestedFileName</code>
+            </p>
+            <p class="small text-muted">
+                الجزء الأول هو نوع الجهاز كما يقرأه السيرفر (اسم اللوحة). النسخة غير مشفّرة وتحتوي كلمات مرور الحسابات، فاحفظها في مكان خاص.
+                يلزم تفعيل خدمة FTP على منفذ 21 وصلاحية ftp لحساب السيرفر أثناء النقل فقط.
+            </p>
+            <form asp-action="DownloadBackup" asp-route-id="@Model.Id" method="post" id="downloadBackupForm">
+                <button type="submit" class="btn btn-primary" id="downloadBackupButton">
+                    <i class="fas fa-download"></i> إنشاء النسخة وحفظها على الحاسب
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-danger shadow-sm">
+        <div class="card-body">
+            <h2 class="h5 text-danger">استعادة نسخة</h2>
+            <p>
+                رفع ملف <span dir="ltr">.backup</span> يستبدل إعدادات السيرفر الحالية ويعيد تشغيله. المشتركين المتصلين سينقطعون حتى يكتمل الإقلاع.
+            </p>
+            <form asp-action="RestoreBackup" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="form-label" for="backupFile">ملف النسخة</label>
+                    <input class="form-control" type="file" id="backupFile" name="backupFile" accept=".backup,application/octet-stream" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="backupPassword">كلمة مرور النسخة إن كانت مشفّرة</label>
+                    <input class="form-control" type="password" id="backupPassword" name="backupPassword" autocomplete="off" maxlength="128" />
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="confirmRestore" name="confirmRestore" value="true" required />
+                    <label class="form-check-label" for="confirmRestore">
+                        أفهم أن الاستعادة ستستبدل إعدادات السيرفر وتعيد تشغيله
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-upload"></i> استعادة النسخة
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("downloadBackupForm")?.addEventListener("submit", function () {
+            var button = document.getElementById("downloadBackupButton");
+            if (!button) return;
+            button.disabled = true;
+            button.textContent = "جاري إنشاء النسخة… قد يستغرق ذلك دقيقة";
+        });
+    </script>
+}

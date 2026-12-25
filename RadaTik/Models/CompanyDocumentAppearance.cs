@@ -73,6 +73,14 @@ public class CompanyDocumentAppearance
 
     public bool ShowGeneratedAt { get; set; } = true;
 
+    /// <summary>مسار صورة ختم الشركة للطباعة الاختيارية.</summary>
+    [StringLength(500)]
+    public string? StampImagePath { get; set; }
+
+    /// <summary>مسار صورة توقيع الشركة للطباعة الاختيارية.</summary>
+    [StringLength(500)]
+    public string? SignatureImagePath { get; set; }
+
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     [StringLength(450)]

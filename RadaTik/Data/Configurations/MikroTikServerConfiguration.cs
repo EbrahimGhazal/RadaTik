@@ -13,12 +13,14 @@ public sealed class MikroTikServerConfiguration : IEntityTypeConfiguration<Mikro
         entity.Property(e => e.Name).HasMaxLength(100);
         entity.Property(e => e.Host).IsRequired().HasMaxLength(100);
         entity.Property(e => e.Port).HasDefaultValue(8728);
+        entity.Property(e => e.UseApiSsl).HasDefaultValue(false);
         entity.Property(e => e.User).IsRequired().HasMaxLength(50);
         entity.Property(e => e.Pass)
             .IsRequired()
             .HasMaxLength(512)
             .HasConversion(SensitiveDataConverters.String);
         entity.Property(e => e.IsActive).HasDefaultValue(true);
+        entity.Property(e => e.TrafficAlertEnabled).HasDefaultValue(true);
         entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETDATE()");
         entity.Property(e => e.UpdatedAt).HasDefaultValueSql("GETDATE()");
 

@@ -12,7 +12,7 @@ using tik4net;
 
 namespace RadaTik.Services
 {
-    public partial class MikroTikService : IMikroTikProfilesService, Services.MikroTik.IMikroTikSectorService
+    public partial class MikroTikService : IMikroTikProfilesService
     {
         private readonly ApplicationDbContext _context;
         private readonly ILogger<MikroTikService> _logger;
@@ -47,12 +47,7 @@ namespace RadaTik.Services
 
             try
             {
-                using (ITikConnection connection = ConnectionFactory.OpenConnection(
-                    TikConnectionType.Api,
-                    server.Host,
-                    server.Port,
-                    server.User,
-                    server.Pass))
+                using (ITikConnection connection = CreateConnectionWithRetry(server))
                 {
                     // جلب جميع البروفايلات من قسم PPP
                     ITikCommand profileCmd = connection.CreateCommand("/ppp/profile/print");

@@ -9,7 +9,7 @@
     var monthLabel = monthNames[d.Month];
     var statusClass = d.MonthPayment?.IsPaid == true ? "paid" : d.MonthPayment == null ? "pending-setup" : "pending-pay";
     var statusText = d.MonthPayment?.IsPaid == true
-        ? $"مُصروف — {d.MonthPayment.PaidAt?.ToLocalTime():yyyy-MM-dd}"
+        ? $"مُصروف — {d.MonthPayment.PaidAt?.ToDamascusTime():yyyy-MM-dd}"
         : d.MonthPayment == null ? "لم يُجهَّز بعد" : "قيد الصرف";
 }
 
@@ -150,7 +150,7 @@
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <div>
                                             <div class="fw-bold">@w.Amount.ToString("N0") ل.س</div>
-                                            <div class="small text-muted">@monthNames[w.Month] @w.Year · @w.CreatedAt.ToLocalTime():yyyy-MM-dd</div>
+                                            <div class="small text-muted">@monthNames[w.Month] @w.Year · @w.CreatedAt.ToDamascusTime():yyyy-MM-dd</div>
                                             @if (!string.IsNullOrWhiteSpace(w.Notes))
                                             {
                                                 <div class="small">@w.Notes</div>
@@ -241,7 +241,7 @@
                         @foreach (var wt in Model.WalletTransactions)
                         {
                             <tr>
-                                <td>@wt.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@wt.CreatedAt.ToDamascusTime().ToString("yyyy-MM-dd HH:mm")</td>
                                 <td class="text-success fw-semibold">+@wt.Amount.ToString("N0")</td>
                                 <td>@wt.NewBalance.ToString("N0")</td>
                                 <td>@wt.SourceLabel</td>
@@ -267,7 +267,7 @@
                                     <td>@wr.Id</td>
                                     <td>@wr.Amount.ToString("N0")</td>
                                     <td>@wr.StatusLabel</td>
-                                    <td>@wr.RequestedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                                    <td>@wr.RequestedAt.ToDamascusTime().ToString("yyyy-MM-dd")</td>
                                     <td>
                                         @if (wr.CanCancel)
                                         {
@@ -303,7 +303,7 @@
                             var rowClass = t.Type == PayrollTransactionType.Bonus ? "text-success"
                                 : t.Type == PayrollTransactionType.Deduction ? "text-danger" : "";
                             <tr class="@rowClass">
-                                <td>@t.TransactionDate.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                                <td>@t.TransactionDate.ToDamascusTime().ToString("yyyy-MM-dd")</td>
                                 <td>@t.TypeLabel</td>
                                 <td class="fw-semibold">@t.Amount.ToString("N0")</td>
                                 <td class="small text-muted">@(t.Notes ?? "—")</td>
@@ -362,7 +362,7 @@
                                 @foreach (var r in d.SalaryRevisions)
                                 {
                                     <tr>
-                                        <td>@r.EffectiveDate.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                                        <td>@r.EffectiveDate.ToDamascusTime().ToString("yyyy-MM-dd")</td>
                                         <td>@r.AdjustmentDescription</td>
                                         <td class="fw-bold">@r.NewSalary.ToString("N0")</td>
                                     </tr>

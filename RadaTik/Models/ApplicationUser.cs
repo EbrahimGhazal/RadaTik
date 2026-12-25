@@ -18,6 +18,12 @@ namespace RadaTik.Models
         [StringLength(500)]
         public string? Address { get; set; }
 
+        [Display(Name = "خط العرض")]
+        public double? AddressLatitude { get; set; }
+
+        [Display(Name = "خط الطول")]
+        public double? AddressLongitude { get; set; }
+
         [Display(Name = "QR شام كاش")]
         [StringLength(500)]
         public string? ShamCashQrCodePath { get; set; }

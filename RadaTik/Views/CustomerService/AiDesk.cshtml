@@ -1,0 +1,330 @@
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = "مكتب المدير";
+    ViewData["BodyClass"] = "cs-settings-page";
+    var agents = (ViewBag.Agents as IReadOnlyList<NetworkCustomerServiceAiAgent>) ?? Array.Empty<NetworkCustomerServiceAiAgent>();
+    var threads = (ViewBag.Threads as IReadOnlyList<CustomerServiceAiDeskThreadListItem>) ?? Array.Empty<CustomerServiceAiDeskThreadListItem>();
+    int? preselect = ViewBag.PreselectAgentId as int?;
+    var departments = CustomerServiceAiOrg.GroupAgents(agents);
+    const int maxParticipants = 5;
+
+    string ModeLabel(CustomerServiceDeskProcessMode m) => m switch
+    {
+        CustomerServiceDeskProcessMode.Sequential => "تسلسلي",
+        CustomerServiceDeskProcessMode.Coordinated => "منسّق",
+        _ => "متوازٍ"
+    };
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+<style>
+    .cs-desk { max-width: 1100px; margin: 0 auto; }
+    .cs-desk__hero {
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+        align-items: flex-end; margin-bottom: 1.25rem;
+        padding: 1.15rem 1.25rem; border-radius: 16px;
+        background: linear-gradient(135deg, #ecfeff 0%, #f0f9ff 50%, #f8fafc 100%);
+        border: 1px solid #dbe3ef;
+    }
+    .cs-desk__hero h1 { margin: 0; font-size: 1.4rem; }
+    .cs-desk__hero p { margin: .35rem 0 0; color: #64748b; max-width: 42rem; }
+    .cs-desk__panel {
+        border: 1px solid #dbe3ef; border-radius: 14px; padding: 1.1rem 1.2rem;
+        background: #fff; margin-bottom: 1.25rem;
+    }
+    .cs-desk__nav {
+        display: flex; flex-wrap: wrap; gap: .4rem; margin: .65rem 0 1rem;
+    }
+    .cs-desk__nav a {
+        font-size: .78rem; text-decoration: none; color: #0f2744;
+        border: 1px solid #dbe3ef; border-radius: 999px; padding: .28rem .7rem;
+        background: #f8fafc;
+    }
+    .cs-desk__nav a:hover { border-color: #2DD4BF; background: #ecfeff; color: inherit; }
+    .cs-desk__selected {
+        font-size: .86rem; color: #0f766e; margin: 0 0 .85rem;
+        padding: .55rem .75rem; border-radius: 10px; background: #f0fdfa; border: 1px solid #99f6e4;
+    }
+    .cs-desk__dept {
+        border: 1px solid #e2e8f0; border-radius: 14px; margin-bottom: .75rem;
+        background: #fff; overflow: hidden;
+    }
+    .cs-desk__dept[open] { border-color: #99f6e4; box-shadow: 0 0 0 1px rgba(13,148,136,.08); }
+    .cs-desk__dept-summary {
+        list-style: none; cursor: pointer; display: flex; flex-wrap: wrap;
+        justify-content: space-between; gap: .65rem; align-items: center;
+        padding: .85rem 1rem; background: #f8fafc; user-select: none;
+    }
+    .cs-desk__dept-summary::-webkit-details-marker { display: none; }
+    .cs-desk__dept-summary::after {
+        content: "▾"; color: #64748b; font-size: .9rem; margin-inline-start: auto;
+    }
+    .cs-desk__dept[open] > .cs-desk__dept-summary::after { content: "▴"; }
+    .cs-desk__dept-title { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+    .cs-desk__dept-title strong { color: #0f2744; font-size: 1rem; }
+    .cs-desk__dept-title span { color: #64748b; font-size: .8rem; }
+    .cs-desk__dept-meta {
+        display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
+    }
+    .cs-desk__pill {
+        font-size: .72rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px;
+        border: 1px solid #e2e8f0; background: #fff; color: #475569;
+    }
+    .cs-desk__pill.is-lead { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    .cs-desk__dept-body { padding: .85rem 1rem 1rem; border-top: 1px solid #eef2f7; }
+    .cs-desk__dept-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .7rem; }
+    .cs-desk__dept-actions button {
+        font-size: .78rem; border-radius: 999px; border: 1px solid #cbd5e1;
+        background: #fff; padding: .28rem .7rem; cursor: pointer;
+    }
+    .cs-desk__dept-actions button:hover { border-color: #0D9488; background: #ecfeff; }
+    .cs-desk__agents {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .55rem;
+    }
+    .cs-desk__agent {
+        display: flex; gap: .5rem; align-items: flex-start;
+        border: 1px solid #e2e8f0; border-radius: 10px; padding: .55rem .65rem;
+        background: #fff; cursor: pointer; min-height: 100%;
+    }
+    .cs-desk__agent:has(input:checked) { border-color: #2DD4BF; background: #f0f9ff; }
+    .cs-desk__agent.is-lead { border-color: #f59e0b; background: #fffbeb; grid-column: 1 / -1; max-width: 420px; }
+    .cs-desk__agent.is-lead:has(input:checked) { border-color: #0D9488; background: #CCFBF1; }
+    .cs-desk__agent.is-off { opacity: .55; }
+    .cs-desk__badge {
+        display: inline-block; font-size: .68rem; font-weight: 700;
+        padding: .08rem .4rem; border-radius: 999px; background: #fef3c7; color: #92400e;
+    }
+    .cs-desk__modes { display: flex; flex-wrap: wrap; gap: .65rem; margin: 1rem 0; }
+    .cs-desk__mode {
+        flex: 1 1 180px; border: 1px solid #e2e8f0; border-radius: 12px; padding: .75rem .85rem;
+        background: #f8fafc; cursor: pointer;
+    }
+    .cs-desk__mode:has(input:checked) { border-color: #0D9488; background: #CCFBF1; }
+    .cs-desk__mode strong { display: block; margin-bottom: .2rem; }
+    .cs-desk__mode span { color: #64748b; font-size: .85rem; }
+    .cs-desk__threads { display: grid; gap: .65rem; }
+    .cs-desk__thread {
+        display: block; text-decoration: none; color: inherit;
+        border: 1px solid #dbe3ef; border-radius: 12px; padding: .85rem 1rem; background: #fff;
+    }
+    .cs-desk__thread:hover { border-color: #5EEAD4; color: inherit; }
+    .cs-desk__meta { color: #64748b; font-size: .86rem; }
+</style>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<section class="cs-assist cs-desk" data-cs-desk data-max-agents="@maxParticipants">
+    <header class="cs-desk__hero">
+        <div>
+            <h1>مكتب المدير</h1>
+            <p>
+                الموظفون منظمون حسب الأقسام (رئيس قسم + تابعون).
+                اختر قسماً كاملاً أو أفراداً — بحد أقصى @maxParticipants مشاركين لكل طلب.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiAgents">دليل الموظفين</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiWorkforce">تنظيم العمل</a>
+        </div>
+    </header>
+
+    <div class="cs-desk__panel">
+        <h2 class="h6 mb-1">محادثة جديدة</h2>
+        <p class="cs-desk__meta mb-2">انتقل لقسم، أو اختر القسم دفعة واحدة، أو حدّد أفراداً.</p>
+
+        <nav class="cs-desk__nav" aria-label="أقسام الفريق">
+            @foreach (var deptGroup in departments)
+            {
+                <a href="#desk-dept-@((int)deptGroup.Key)">@CustomerServiceAiOrg.DepartmentLabelArabic(deptGroup.Key)</a>
+            }
+        </nav>
+
+        <div class="cs-desk__selected" id="deskSelectedCount" aria-live="polite">المحدد: 0 / @maxParticipants</div>
+
+        <form method="post" asp-action="AiDeskStart" id="deskStartForm">
+            @Html.AntiForgeryToken()
+
+            @foreach (var deptGroup in departments)
+            {
+                var ordered = CustomerServiceAiOrg.OrderWithinDepartment(deptGroup).ToList();
+                var lead = ordered.FirstOrDefault(a => CustomerServiceAiOrg.IsDepartmentLead(a.Role));
+                int enabledCount = ordered.Count(a => a.IsEnabled);
+                bool openDept = preselect != null && ordered.Any(a => a.Id == preselect);
+                <details class="cs-desk__dept" id="desk-dept-@((int)deptGroup.Key)" @(openDept || departments.Count <= 3 ? "open" : null)>
+                    <summary class="cs-desk__dept-summary">
+                        <div class="cs-desk__dept-title">
+                            <strong>@CustomerServiceAiOrg.DepartmentLabelArabic(deptGroup.Key)</strong>
+                            <span>@CustomerServiceAiOrg.DepartmentMissionArabic(deptGroup.Key)</span>
+                        </div>
+                        <div class="cs-desk__dept-meta">
+                            @if (lead != null)
+                            {
+                                <span class="cs-desk__pill is-lead">رئيس: @lead.DisplayName</span>
+                            }
+                            <span class="cs-desk__pill">@enabledCount مفعّل / @ordered.Count</span>
+                        </div>
+                    </summary>
+                    <div class="cs-desk__dept-body">
+                        <div class="cs-desk__dept-actions">
+                            <button type="button" class="js-desk-select-dept" data-dept="@((int)deptGroup.Key)">اختيار القسم</button>
+                            <button type="button" class="js-desk-clear-dept" data-dept="@((int)deptGroup.Key)">إلغاء اختيار القسم</button>
+                        </div>
+                        <div class="cs-desk__agents" data-dept-agents="@((int)deptGroup.Key)">
+                            @foreach (NetworkCustomerServiceAiAgent agent in ordered)
+                            {
+                                bool isLead = CustomerServiceAiOrg.IsDepartmentLead(agent.Role);
+                                bool selected = preselect == agent.Id;
+                                <label class="cs-desk__agent @(isLead ? "is-lead" : null) @(agent.IsEnabled ? null : "is-off")">
+                                    <input type="checkbox" name="agentIds" value="@agent.Id"
+                                           data-dept="@((int)deptGroup.Key)"
+                                           @(agent.IsEnabled ? null : "disabled")
+                                           @(selected ? "checked" : null) />
+                                    <span>
+                                        <strong>@agent.DisplayName</strong>
+                                        @if (isLead)
+                                        {
+                                            <span class="cs-desk__badge">رئيس قسم</span>
+                                        }
+                                        <br />
+                                        <span class="cs-desk__meta">@CustomerServiceIntentRouter.RoleLabelArabic(agent.Role)
+                                            @(agent.IsEnabled ? "" : " · معطّل")</span>
+                                    </span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                </details>
+            }
+
+            <label class="form-label mt-2">وضع المعالجة</label>
+            <div class="cs-desk__modes">
+                <label class="cs-desk__mode">
+                    <input type="radio" name="mode" value="@((int)CustomerServiceDeskProcessMode.Parallel)" checked />
+                    <strong>متوازٍ</strong>
+                    <span>كل موظف يرد على نفس الطلب بشكل مستقل.</span>
+                </label>
+                <label class="cs-desk__mode">
+                    <input type="radio" name="mode" value="@((int)CustomerServiceDeskProcessMode.Sequential)" />
+                    <strong>تسلسلي</strong>
+                    <span>بالترتيب المختار؛ كل دور يستلم ملخص السابق.</span>
+                </label>
+                <label class="cs-desk__mode">
+                    <input type="radio" name="mode" value="@((int)CustomerServiceDeskProcessMode.Coordinated)" />
+                    <strong>منسّق</strong>
+                    <span>مساهمات ثم ملخص نهائي من المساعد الداخلي.</span>
+                </label>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label" for="subject">موضوع (اختياري)</label>
+                <input class="form-control" id="subject" name="subject" maxlength="200" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="body">الطلب</label>
+                <textarea class="form-control" id="body" name="body" rows="4" required
+                          placeholder="مثال: جهّز تقرير ترافك يومي للأبراج… أو راجع سكربت MikroTik…"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">إرسال ومعالجة</button>
+        </form>
+    </div>
+
+    <div class="cs-desk__panel">
+        <h2 class="h6 mb-3">المحادثات السابقة</h2>
+        @if (threads.Count == 0)
+        {
+            <p class="text-muted mb-0">لا محادثات بعد.</p>
+        }
+        else
+        {
+            <div class="cs-desk__threads">
+                @foreach (CustomerServiceAiDeskThreadListItem t in threads)
+                {
+                    <a class="cs-desk__thread" asp-action="AiDeskThread" asp-route-id="@t.Id">
+                        <div class="d-flex flex-wrap justify-content-between gap-2">
+                            <strong>@(string.IsNullOrWhiteSpace(t.Subject) ? $"محادثة #{t.Id}" : t.Subject)</strong>
+                            <span class="cs-desk__meta">@ModeLabel(t.Mode) · @t.UpdatedAtUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</span>
+                        </div>
+                        <div class="cs-desk__meta mt-1">@string.Join(" · ", t.ParticipantNames)</div>
+                        @if (!string.IsNullOrWhiteSpace(t.LastPreview))
+                        {
+                            <div class="mt-1">@t.LastPreview</div>
+                        }
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<script>
+(function () {
+    var root = document.querySelector('[data-cs-desk]');
+    if (!root) return;
+    var max = parseInt(root.getAttribute('data-max-agents') || '5', 10);
+    var form = document.getElementById('deskStartForm');
+    var countEl = document.getElementById('deskSelectedCount');
+
+    function boxes() {
+        return Array.prototype.slice.call(form.querySelectorAll('input[name="agentIds"]:not(:disabled)'));
+    }
+
+    function refresh() {
+        var n = boxes().filter(function (b) { return b.checked; }).length;
+        if (countEl) countEl.textContent = 'المحدد: ' + n + ' / ' + max;
+    }
+
+    function enforceMax(changed) {
+        var checked = boxes().filter(function (b) { return b.checked; });
+        if (checked.length <= max) return;
+        if (changed && changed.checked) {
+            changed.checked = false;
+        } else {
+            checked.slice(max).forEach(function (b) { b.checked = false; });
+        }
+        refresh();
+        alert('الحد الأقصى ' + max + ' موظفين لكل طلب.');
+    }
+
+    form.addEventListener('change', function (e) {
+        var t = e.target;
+        if (!t || t.name !== 'agentIds') return;
+        enforceMax(t);
+        refresh();
+    });
+
+    root.querySelectorAll('.js-desk-select-dept').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dept = btn.getAttribute('data-dept');
+            var targets = boxes().filter(function (b) { return b.getAttribute('data-dept') === dept; });
+            var already = boxes().filter(function (b) { return b.checked && b.getAttribute('data-dept') !== dept; });
+            var room = Math.max(0, max - already.length);
+            targets.forEach(function (b) { b.checked = false; });
+            targets.slice(0, room).forEach(function (b) { b.checked = true; });
+            if (targets.length > room) {
+                alert('تم اختيار أول ' + room + ' من القسم (الحد ' + max + ').');
+            }
+            refresh();
+        });
+    });
+
+    root.querySelectorAll('.js-desk-clear-dept').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dept = btn.getAttribute('data-dept');
+            boxes().filter(function (b) { return b.getAttribute('data-dept') === dept; })
+                .forEach(function (b) { b.checked = false; });
+            refresh();
+        });
+    });
+
+    refresh();
+})();
+</script>

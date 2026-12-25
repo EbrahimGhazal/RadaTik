@@ -9,7 +9,7 @@ namespace RadaTik.Tests.Helpers;
 public sealed class EmployeeServicePermissionMatrixTests
 {
     [Fact]
-    public void ClientsSection_ExposesImportFromServerAsSeparateSpecial()
+    public void ClientsSection_ExposesImportAndToolbarAsFeatureToggles()
     {
         List<Permission> permissions =
         [
@@ -17,24 +17,43 @@ public sealed class EmployeeServicePermissionMatrixTests
             new() { Id = 2, Key = "Clients.Create", DisplayName = "إضافة" },
             new() { Id = 3, Key = "Clients.Edit", DisplayName = "تعديل" },
             new() { Id = 4, Key = "Clients.ImportFromServer", DisplayName = "استيراد" },
-            new() { Id = 5, Key = "Clients.Delete", DisplayName = "حذف" }
+            new() { Id = 5, Key = "Clients.Delete", DisplayName = "حذف" },
+            new() { Id = 6, Key = "Clients.ImportInfo", DisplayName = "استيراد ملف" },
+            new() { Id = 7, Key = "Clients.Freeze", DisplayName = "تجميد" },
+            new() { Id = 8, Key = "Clients.RevealPasswords", DisplayName = "كلمات" }
         ];
 
         List<EmployeeServicePermissionUiRow> rows = EmployeeServicePermissionMatrix.BuildRows(
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { FeatureKeys.Clients },
             permissions);
 
-        EmployeeServicePermissionUiRow clients = Assert.Single(rows);
-        Assert.Equal("العملاء", clients.Title);
-        Assert.Equal(4, clients.CrudCells.Count);
-
+        EmployeeServicePermissionUiRow clients = Assert.Single(rows, r => r.Title == "المشتركون" && !r.IsFeatureToggle);
+        Assert.Empty(clients.SpecialSlots);
         Assert.Contains(clients.CrudCells, c =>
             c.Action == EmployeePermissionCrudAction.Create && c.PermissionIds.SequenceEqual([2]));
         Assert.Contains(clients.CrudCells, c =>
             c.Action == EmployeePermissionCrudAction.Delete && c.PermissionIds.SequenceEqual([5]));
-        Assert.Contains(clients.SpecialSlots, s =>
-            s.Label == "استيراد من السيرفر" && s.PermissionIds.SequenceEqual([4]));
-        Assert.DoesNotContain(clients.CrudCells, c => c.PermissionIds.Contains(4));
+
+        Assert.Contains(rows, r =>
+            r.IsFeatureToggle
+            && r.Group == EmployeeServicePermissionMatrix.ClientsPageFeaturesGroup
+            && r.Title == "استيراد من السيرفر"
+            && r.CrudCells[(int)EmployeePermissionCrudAction.View].PermissionIds.SequenceEqual([4]));
+        Assert.Contains(rows, r =>
+            r.IsFeatureToggle
+            && r.Group == EmployeeServicePermissionMatrix.ClientsPageFeaturesGroup
+            && r.Title == "استيراد معلومات من ملف"
+            && r.CrudCells[(int)EmployeePermissionCrudAction.View].PermissionIds.SequenceEqual([6]));
+        Assert.Contains(rows, r =>
+            r.IsFeatureToggle
+            && r.Group == EmployeeServicePermissionMatrix.ClientsToolbarGroup
+            && r.Title == "تجميد / تفعيل"
+            && r.CrudCells[(int)EmployeePermissionCrudAction.View].PermissionIds.SequenceEqual([7]));
+        Assert.Contains(rows, r =>
+            r.IsFeatureToggle
+            && r.Group == "لوحة التفاصيل"
+            && r.Title == "كشف كلمات السر"
+            && r.CrudCells[(int)EmployeePermissionCrudAction.View].PermissionIds.SequenceEqual([8]));
     }
 
     [Fact]

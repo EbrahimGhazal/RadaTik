@@ -220,6 +220,10 @@ namespace RadaTik.Models
         [Description("هل هذا البروفايل متاح للعملاء الجدد؟")]
         public bool IsForNewClients { get; set; } = true;
 
+        [Display(Name = "ظاهر للمشترك")]
+        [Description("إظهار هذا البروفايل للمشتركين في بوابة المشترك وطلبات تغيير السرعة")]
+        public bool IsVisibleToSubscriber { get; set; } = true;
+
         [Display(Name = "ترتيب العرض")]
         [Description("ترتيب ظهور البروفايل في القوائم - الأقل يعني الأعلى")]
         public int DisplayOrder { get; set; }

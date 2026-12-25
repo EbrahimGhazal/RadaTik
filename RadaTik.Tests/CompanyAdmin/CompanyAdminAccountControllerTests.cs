@@ -53,7 +53,11 @@ public sealed class CompanyAdminAccountControllerTests
         ProfileViewModel model = new()
         {
             Email = "new@example.com",
-            PhoneNumber = user.PhoneNumber
+            FullName = "Manager",
+            PhoneNumber = user.PhoneNumber,
+            Address = "حلب - العزيزية",
+            AddressLatitude = 36.2021,
+            AddressLongitude = 37.1343
         };
 
         IActionResult result = await controller.UpdateProfile(model);
@@ -63,6 +67,9 @@ public sealed class CompanyAdminAccountControllerTests
         Assert.True(controller.ViewData["ShowSaveSuccess"] as bool?);
         ProfileViewModel returnedModel = Assert.IsType<ProfileViewModel>(view.Model);
         Assert.Equal("new@example.com", returnedModel.Email);
+        Assert.Equal("حلب - العزيزية", returnedModel.Address);
+        Assert.Equal(36.2021, returnedModel.AddressLatitude);
+        Assert.Equal(37.1343, returnedModel.AddressLongitude);
         signInManager.Verify(m => m.RefreshSignInAsync(It.IsAny<ApplicationUser>()), Times.Never);
     }
 

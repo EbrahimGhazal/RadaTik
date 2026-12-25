@@ -8,6 +8,15 @@
     var importPreviewByServer = ViewBag.ImportPreviewByServer as Dictionary<int, RadaTik.Services.ImportUsersPreviewResult>;
     var importChargeByServer = ViewBag.ImportChargeByServer as Dictionary<int, RadaTik.Services.UsageImportChargeEstimate>;
     var clientImportUnitPrice = (decimal?)(ViewBag.ClientImportUnitPrice) ?? 0m;
+    const string updatableSyncTitle = "تعديلات ستُزامن";
+    const string updatableSyncHelpHtml =
+        "<div class='text-start small'>" +
+        "<p class='mb-1'><strong>الاتجاه:</strong> من سيرفر MikroTik إلى قاعدة بيانات RadaTik (سحب فقط — لا يُرسل التطبيق إلى السيرفر هنا).</p>" +
+        "<p class='mb-1'><strong>المعنى:</strong> مشتركون موجودون مسبقاً، لكن بياناتهم على السيرفر اختلفت عن المخزّن في التطبيق.</p>" +
+        "<p class='mb-1'><strong>الحقول التي تُحدَّث:</strong> البروفايل، كلمة المرور، الخدمة، العنوان/IP على السيرفر، حالة الاتصال والتفعيل، المستقبل، تاريخ انتهاء الصلاحية.</p>" +
+        "<p class='mb-0 text-muted'><strong>لا تُمس:</strong> الاسم الكامل، الجوال، العنوان السكني، وبيانات المشترك اليدوية.</p>" +
+        "</div>";
+    var updatableSyncHelpAttr = System.Text.Json.JsonSerializer.Serialize(updatableSyncHelpHtml);
 
     int totalImportable = 0;
     int totalUsers = 0;
@@ -78,7 +87,7 @@
 {
     <div class="alert alert-info">
         <i class="fas fa-info-circle"></i>
-        لا يوجد خوادم MikroTik في الشبكة الحالية. أضف خادماً من قسم <a asp-route="networkManager-mikrotikservers" asp-route-action="Index" asp-route-id="">خوادم MikroTik</a> أولاً.
+        لا يوجد خوادم MikroTik في الشبكة الحالية. أضف خادماً من قسم <a asp-controller="MikroTikServers" asp-action="Index">خوادم MikroTik</a> أولاً.
     </div>
 }
 else
@@ -103,7 +112,15 @@ else
                 الخوادم: <strong>@Model.Count</strong> |
                 العملاء على السيرفرات: <strong>@totalUsers</strong> |
                 القابلون للاستيراد: <strong>@totalImportable</strong> |
-                التعديلات القابلة للمزامنة: <strong>@Model.Sum(s => importPreviewByServer != null && importPreviewByServer.TryGetValue(s.Id, out var p) ? p.UpdatableUsersCount : 0)</strong> |
+                <span class="text-primary import-metric-help"
+                      tabindex="0"
+                      role="button"
+                      data-import-help="updatable"
+                      title="@updatableSyncTitle">
+                    التعديلات القابلة للمزامنة: <strong>@Model.Sum(s => importPreviewByServer != null && importPreviewByServer.TryGetValue(s.Id, out var p) ? p.UpdatableUsersCount : 0)</strong>
+                    <i class="fas fa-info-circle" aria-hidden="true"></i>
+                </span>
+                |
                 التكلفة الكلية المتوقعة: <strong>@SyrianCurrencyHelper.FormatNew(totalCharge)</strong> ل.س.ج
             </div>
             <div class="list-group list-group-flush">
@@ -128,7 +145,9 @@ else
                     {
                         charge = new RadaTik.Services.UsageImportChargeEstimate();
                     }
+                    var profilesBlocked = preview.MissingProfileCount > 0;
                     var canImport = !preview.HasConnectionError
+                        && !profilesBlocked
                         && (preview.ImportableUsersCount > 0 ||
                             preview.RelinkableUsersCount > 0 ||
                             preview.UpdatableUsersCount > 0);
@@ -138,20 +157,29 @@ else
                          data-server-name="@server.Name"
                          data-total-users="@preview.TotalUsersOnServer"
                          data-importable-users="@preview.ImportableUsersCount"
+                         data-missing-profiles="@preview.MissingProfileCount"
                          data-unit-price="@charge.UnitPriceSyp.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
                          data-total-charge="@charge.RequiredAmountSyp.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
                          data-wallet-balance="@charge.WalletBalance.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
-                         data-can-import="@(canImport ? "1" : "0")">
-                        <div>
+                         data-can-import="@(canImport ? "1" : "0")"
+                         data-has-connection-error="@(preview.HasConnectionError ? "1" : "0")">
+                        <div class="flex-grow-1 me-2">
                             <strong>@server.Name</strong>
                             <span class="text-muted small">(@server.Host:@server.Port)</span>
-                            <div class="small text-muted mt-1">
+                            <div class="small text-muted mt-1" data-server-stats>
                                 على السيرفر: <strong>@preview.TotalUsersOnServer</strong> |
                                 قابل للاستيراد: <strong>@preview.ImportableUsersCount</strong> |
                                 موجود مسبقاً: <strong>@preview.ExistingUsersCount</strong>
                                 @if (preview.UpdatableUsersCount > 0)
                                 {
-                                    <span class="text-primary">| تعديلات ستُزامن: <strong>@preview.UpdatableUsersCount</strong></span>
+                                    <span class="text-primary import-metric-help"
+                                          tabindex="0"
+                                          role="button"
+                                          data-import-help="updatable"
+                                          title="@updatableSyncTitle">
+                                        | تعديلات ستُزامن: <strong>@preview.UpdatableUsersCount</strong>
+                                        <i class="fas fa-info-circle" aria-hidden="true"></i>
+                                    </span>
                                 }
                                 @if (preview.RelinkableUsersCount > 0)
                                 {
@@ -163,20 +191,42 @@ else
                                 }
                                 @if (preview.MissingProfileCount > 0)
                                 {
-                                    <span class="text-secondary">| بروفايل سيُنشأ تلقائياً: <strong>@preview.MissingProfileCount</strong></span>
+                                    <span class="text-danger">| بروفايلات ناقصة: <strong>@preview.MissingProfileCount</strong></span>
                                 }
                                 |
                                 سعر كل عميل: <strong>@SyrianCurrencyHelper.FormatNew(charge.UnitPriceSyp)</strong> ل.س.ج |
                                 الإجمالي المتوقع: <strong>@SyrianCurrencyHelper.FormatNew(charge.RequiredAmountSyp)</strong> ل.س.ج |
                                 الرصيد الحالي: <strong>@SyrianCurrencyHelper.FormatNew(charge.WalletBalance)</strong> ل.س.ج
                             </div>
+                            <div data-server-status>
                             @if (preview.HasConnectionError && !string.IsNullOrWhiteSpace(preview.PreviewNote))
                             {
                                 <div class="alert alert-danger py-2 px-3 mt-2 mb-0 small">
                                     <i class="fas fa-exclamation-triangle"></i> @preview.PreviewNote
                                     <div class="mt-1">
-                                        <a asp-route="networkManager-mikrotikservers" asp-route-action="Edit" asp-route-id="@server.Id" class="alert-link">
+                                        <a asp-controller="MikroTikServers" asp-action="Edit" asp-route-id="@server.Id" class="alert-link">
                                             تعديل بيانات الاتصال للسيرفر
+                                        </a>
+                                    </div>
+                                </div>
+                            }
+                            else if (profilesBlocked)
+                            {
+                                <div class="alert alert-danger py-2 px-3 mt-2 mb-0 small">
+                                    <i class="fas fa-ban"></i>
+                                    @(string.IsNullOrWhiteSpace(preview.PreviewNote)
+                                        ? "لا يمكن المزامنة قبل استيراد البروفايلات المطلوبة من صفحة البروفايلات. لن يُنشأ أي بروفايل تلقائياً."
+                                        : preview.PreviewNote)
+                                    @if (preview.MissingProfileNames.Count > 0)
+                                    {
+                                        <div class="mt-1">
+                                            الناقص:
+                                            <strong>@string.Join("، ", preview.MissingProfileNames.Take(12))@(preview.MissingProfileNames.Count > 12 ? "…" : "")</strong>
+                                        </div>
+                                    }
+                                    <div class="mt-1">
+                                        <a asp-route="networkManager-profile" asp-route-action="Index" asp-route-serverId="@server.Id" class="alert-link">
+                                            فتح صفحة البروفايلات لهذا السيرفر واستيراد السرعات أولاً
                                         </a>
                                     </div>
                                 </div>
@@ -187,12 +237,24 @@ else
                                     <i class="fas fa-info-circle"></i> @preview.PreviewNote
                                 </div>
                             }
+                            </div>
                         </div>
-                        <button type="button"
-                                class="btn btn-warning btn-sm btn-import-one-server"
-                                @(canImport ? null : "disabled")>
-                            <i class="fas fa-sync-alt"></i> مزامنة هذا السيرفر
-                        </button>
+                        <div class="d-flex flex-column gap-2 align-items-stretch">
+                            @if (preview.HasConnectionError)
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-primary btn-sm btn-reconnect-server"
+                                        title="إعادة محاولة الاتصال بهذا السيرفر">
+                                    <i class="fas fa-plug"></i> اعادة الاتصال
+                                </button>
+                            }
+                            <button type="button"
+                                    class="btn btn-warning btn-sm btn-import-one-server"
+                                    @(canImport ? null : "disabled")
+                                    title="@(profilesBlocked ? "استورد البروفايلات الناقصة أولاً" : null)">
+                                <i class="fas fa-sync-alt"></i> مزامنة هذا السيرفر
+                            </button>
+                        </div>
                     </div>
                 }
             </div>
@@ -230,15 +292,161 @@ else
 @section Scripts {
     <script>
         const clientsImportJsonUrl = '@Url.Action("ImportFromServerJson", "Clients")';
+        const clientsReconnectJsonUrl = '@Url.Action("ImportFromServerReconnectJson", "Clients")';
         const clientsIndexUrl = '@Url.Action("Index", "Clients")';
+        const updatableSyncTitle = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(updatableSyncTitle));
+        const updatableSyncHelpHtml = @Html.Raw(updatableSyncHelpAttr);
 
         function getAntiForgeryToken() {
             const el = document.querySelector('input[name="__RequestVerificationToken"]');
             return el ? el.value : '';
         }
 
+        function refreshImportMetricPopovers(root) {
+            if (typeof bootstrap === 'undefined' || !bootstrap.Popover) return;
+            const scope = root && root.querySelectorAll ? root : document;
+            scope.querySelectorAll('.import-metric-help[data-import-help="updatable"]').forEach(function (el) {
+                const existing = bootstrap.Popover.getInstance(el);
+                if (existing) existing.dispose();
+                new bootstrap.Popover(el, {
+                    title: updatableSyncTitle,
+                    content: updatableSyncHelpHtml,
+                    html: true,
+                    sanitize: true,
+                    container: 'body',
+                    placement: 'top',
+                    trigger: 'hover focus click'
+                });
+            });
+        }
+
+        function buildUpdatableMetricHtml(count) {
+            const n = Number(count || 0);
+            if (!(n > 0)) return '';
+            return ' <span class="text-primary import-metric-help" tabindex="0" role="button" data-import-help="updatable" title="' +
+                String(updatableSyncTitle).replace(/"/g, '&quot;') + '">' +
+                '| تعديلات ستُزامن: <strong>' + n + '</strong> <i class="fas fa-info-circle" aria-hidden="true"></i></span>';
+        }
+
         function money(n) {
             return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function applyReconnectResult(row, result) {
+            const preview = result.preview || {};
+            const charge = result.charge || {};
+            const connected = !!result.connected;
+            const canImport = !!result.canImport;
+            row.setAttribute('data-has-connection-error', connected ? '0' : '1');
+            row.setAttribute('data-can-import', canImport ? '1' : '0');
+            row.setAttribute('data-total-users', String(preview.totalUsersOnServer || 0));
+            row.setAttribute('data-importable-users', String(preview.importableUsersCount || 0));
+            row.setAttribute('data-missing-profiles', String(preview.missingProfileCount || 0));
+            if (charge.unitPriceSyp != null) {
+                row.setAttribute('data-unit-price', String(charge.unitPriceSyp));
+            }
+            if (charge.requiredAmountSyp != null) {
+                row.setAttribute('data-total-charge', String(charge.requiredAmountSyp));
+            }
+
+            const stats = row.querySelector('[data-server-stats]');
+            if (stats && connected) {
+                stats.innerHTML =
+                    'على السيرفر: <strong>' + (preview.totalUsersOnServer || 0) + '</strong> | ' +
+                    'قابل للاستيراد: <strong>' + (preview.importableUsersCount || 0) + '</strong> | ' +
+                    'موجود مسبقاً: <strong>' + (preview.existingUsersCount || 0) + '</strong>' +
+                    buildUpdatableMetricHtml(preview.updatableUsersCount);
+                refreshImportMetricPopovers(stats);
+            }
+
+            const statusHost = row.querySelector('[data-server-status]');
+            if (statusHost) {
+                statusHost.innerHTML =
+                    '<div class="alert alert-success py-2 px-3 mt-2 mb-0 small">' +
+                    '<i class="fas fa-check-circle"></i> ' + (result.message || 'تم الاتصال بنجاح.') +
+                    '</div>';
+            }
+
+            const reconnect = row.querySelector('.btn-reconnect-server');
+            if (reconnect && connected) {
+                reconnect.classList.add('d-none');
+            }
+            const sync = row.querySelector('.btn-import-one-server');
+            if (sync) {
+                sync.disabled = !canImport;
+            }
+        }
+
+        async function reconnectServer(row, button) {
+            const serverId = row.getAttribute('data-server-id');
+            const serverName = row.getAttribute('data-server-name') || 'غير معروف';
+            const token = getAntiForgeryToken();
+            const body = new URLSearchParams();
+            body.set('serverId', serverId);
+            body.set('__RequestVerificationToken', token);
+
+            const originalHtml = button.innerHTML;
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الاتصال...';
+
+            const statusHost = row.querySelector('[data-server-status]');
+            if (statusHost) {
+                statusHost.innerHTML =
+                    '<div class="alert alert-info py-2 px-3 mt-2 mb-0 small">' +
+                    '<i class="fas fa-spinner fa-spin"></i> جاري إعادة محاولة الاتصال بـ «' + serverName + '»...' +
+                    '</div>';
+            }
+
+            try {
+                const response = await fetch(clientsReconnectJsonUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    signal: AbortSignal.timeout(55000),
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                        'X-CSRF-TOKEN': token,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    },
+                    body: body.toString()
+                });
+
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+
+                const result = await response.json();
+                if (result.connected) {
+                    applyReconnectResult(row, result);
+                    button.disabled = false;
+                    button.innerHTML = originalHtml;
+                    return;
+                }
+
+                const message = result.message || ('تعذر الاتصال بالسيرفر «' + serverName + '».');
+                if (statusHost) {
+                    statusHost.innerHTML =
+                        '<div class="alert alert-danger py-2 px-3 mt-2 mb-0 small">' +
+                        '<i class="fas fa-exclamation-triangle"></i> ' + message +
+                        '</div>';
+                } else {
+                    alert(message);
+                }
+                button.disabled = false;
+                button.innerHTML = originalHtml;
+            } catch (err) {
+                const message = 'تعذر إعادة الاتصال بالسيرفر «' + serverName + '». حاول مرة أخرى.';
+                if (statusHost) {
+                    statusHost.innerHTML =
+                        '<div class="alert alert-danger py-2 px-3 mt-2 mb-0 small">' +
+                        '<i class="fas fa-exclamation-triangle"></i> ' + message +
+                        '</div>';
+                } else {
+                    alert(message);
+                }
+                button.disabled = false;
+                button.innerHTML = originalHtml;
+            }
         }
 
         function getImportableServers() {
@@ -278,10 +486,33 @@ else
             );
         }
 
+        function askImportConfirm(servers) {
+            const importableUsers = servers.reduce(function (s, x) { return s + x.importableUsers; }, 0);
+            const totalCharge = servers.reduce(function (s, x) { return s + x.totalCharge; }, 0);
+            const walletBalance = servers[0] ? servers[0].walletBalance : 0;
+            const names = servers.map(function (x) { return x.name; }).join('، ');
+            if (!window.radatikConfirm) {
+                return Promise.resolve(window.confirm(confirmImportMessage(servers)));
+            }
+            return window.radatikConfirm({
+                title: 'استيراد من MikroTik',
+                message: 'سيتم التحقق من الرصيد قبل التنفيذ. إذا لم يكفِ الرصيد تُلغى العملية.',
+                facts: [
+                    { label: 'المشتركون', value: String(importableUsers) },
+                    { label: 'المبلغ', value: money(totalCharge) + ' ل.س.ج' },
+                    { label: 'رصيد المحفظة', value: money(walletBalance) + ' ل.س.ج' },
+                    { label: 'MikroTik', value: names }
+                ],
+                confirmLabel: 'بدء الاستيراد',
+                danger: true
+            });
+        }
+
         function estimateImportSeconds(servers) {
             const importable = servers.reduce(function (s, x) { return s + Number(x.importableUsers || 0); }, 0);
-            const seconds = (servers.length * 12) + (importable * 0.25);
-            return Math.max(10, Math.round(seconds));
+            // اتصال واحد لكل خادم + معالجة الحسابات — أطول من السابق لتجنب قطع المهلة مبكراً
+            const seconds = (servers.length * 40) + (importable * 0.2);
+            return Math.max(45, Math.round(seconds));
         }
 
         function formatCountdown(totalSeconds) {
@@ -329,12 +560,13 @@ else
             const token = getAntiForgeryToken();
             const body = new URLSearchParams();
             body.set('serverId', server.id);
+            body.set('expectedBillableCount', String(Math.max(0, Number(server.importableUsers || 0))));
             body.set('__RequestVerificationToken', token);
 
             const response = await fetch(clientsImportJsonUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
-                signal: AbortSignal.timeout(25000),
+                signal: AbortSignal.timeout(180000),
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
                     'X-CSRF-TOKEN': token,
@@ -418,7 +650,10 @@ else
                             }
                         }
                     } catch (err) {
-                        const line = `${server.name}: تعذر الاتصال أثناء الاستيراد — تم تخطيه والمتابعة`;
+                        const timedOut = !!(err && (err.name === 'TimeoutError' || err.name === 'AbortError'));
+                        const line = timedOut
+                            ? `${server.name}: انتهت مهلة الاستيراد (بطء الاتصال أو السيرفر لا يستجيب) — تم تخطيه والمتابعة`
+                            : `${server.name}: تعذر إكمال طلب الاستيراد — تم تخطيه والمتابعة`;
                         errorLines.push(line);
                         appendImportLog(line, 'err');
                         const leftServers = total - (i + 1);
@@ -445,7 +680,16 @@ else
             }
         }
 
-        document.addEventListener('click', function (e) {
+        document.addEventListener('click', async function (e) {
+            const reconnectBtn = e.target.closest('.btn-reconnect-server');
+            if (reconnectBtn) {
+                e.preventDefault();
+                const row = reconnectBtn.closest('[data-server-row]');
+                if (!row) return;
+                reconnectServer(row, reconnectBtn);
+                return;
+            }
+
             const oneBtn = e.target.closest('.btn-import-one-server');
             if (oneBtn) {
                 e.preventDefault();
@@ -461,7 +705,7 @@ else
                     walletBalance: Number(row.getAttribute('data-wallet-balance') || 0),
                     canImport: true
                 }];
-                if (!window.confirm(confirmImportMessage(servers))) return;
+                if (!(await askImportConfirm(servers))) return;
                 runClientsImportWithProgress(servers);
                 return;
             }
@@ -469,19 +713,30 @@ else
 
         const importAllBtn = document.getElementById('btnImportAllClients');
         if (importAllBtn) {
-            importAllBtn.addEventListener('click', function () {
+            importAllBtn.addEventListener('click', async function () {
                 const servers = getImportableServers();
                 if (!servers.length) {
                     alert('لا توجد سيرفرات للمزامنة.');
                     return;
                 }
                 const runnable = servers.filter(function (s) { return s.canImport; });
-                if (!runnable.length && !window.confirm('كل السيرفرات خارج الخدمة أو بلا بيانات للمزامنة. هل تريد المحاولة مع تخطي غير المتاح؟')) {
-                    return;
+                if (!runnable.length) {
+                    const proceed = window.radatikConfirm
+                        ? await window.radatikConfirm({
+                            title: 'لا توجد سيرفرات جاهزة',
+                            message: 'كل السيرفرات خارج الخدمة أو بلا بيانات للمزامنة. هل تريد المحاولة مع تخطي غير المتاح؟',
+                            confirmLabel: 'المتابعة'
+                        })
+                        : window.confirm('كل السيرفرات خارج الخدمة أو بلا بيانات للمزامنة. هل تريد المحاولة مع تخطي غير المتاح؟');
+                    if (!proceed) {
+                        return;
+                    }
                 }
-                if (!window.confirm(confirmImportMessage(servers))) return;
+                if (!(await askImportConfirm(servers))) return;
                 runClientsImportWithProgress(servers);
             });
         }
+
+        refreshImportMetricPopovers(document);
     </script>
 }

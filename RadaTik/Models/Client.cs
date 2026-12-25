@@ -186,9 +186,28 @@ namespace RadaTik.Models
         [DataType(DataType.Date)]
         public DateTime? LastRenewalDate { get; set; }
 
-        [Display(Name = "مصدر الكهرباء")]
+        /// <summary>
+        /// آخر تمديد مجاملاتي قصير (تفعيل + أيام). مرة واحدة كحد أقصى في كل شهر تقويمي.
+        /// </summary>
+        [Display(Name = "آخر تمديد مجاملاتي")]
+        [DataType(DataType.DateTime)]
+        public DateTime? LastCourtesyExtensionAt { get; set; }
+
+        /// <summary>
+        /// آخر مرة رُصد فيها المشترك ضمن جلسات PPPoE النشطة (UTC).
+        /// يُحدَّث من فحص الاتصال الحي؛ يُستخدم لحساب مدة الانقطاع.
+        /// </summary>
+        [Display(Name = "آخر ظهور متصل")]
+        [DataType(DataType.DateTime)]
+        public DateTime? LastSeenOnlineUtc { get; set; }
+
+        [Display(Name = "مصدر الكهرباء الرئيسي")]
         [StringLength(100, ErrorMessage = "مصدر الكهرباء يجب أن لا يتجاوز 100 حرف")]
         public string? PowerSource { get; set; }
+
+        [Display(Name = "مصدر الكهرباء الفرعي")]
+        [StringLength(100, ErrorMessage = "مصدر الكهرباء الفرعي يجب أن لا يتجاوز 100 حرف")]
+        public string? SecondaryPowerSource { get; set; }
 
         [Display(Name = "البناء")]
         [StringLength(150, ErrorMessage = "البناء يجب أن لا يتجاوز 150 حرف")]
@@ -197,6 +216,10 @@ namespace RadaTik.Models
         [Display(Name = "الطابق")]
         [StringLength(50, ErrorMessage = "الطابق يجب أن لا يتجاوز 50 حرف")]
         public string? Floor { get; set; }
+
+        [Display(Name = "الشقة")]
+        [StringLength(50, ErrorMessage = "الشقة يجب أن لا تتجاوز 50 حرفاً")]
+        public string? Apartment { get; set; }
 
         // Navigation Properties
         [ForeignKey("ReceiverId")]

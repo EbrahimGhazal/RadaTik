@@ -1,0 +1,843 @@
+@model RadaTik.Services.Clients.ClientsIndexViewState
+@using RadaTik.Helpers
+@using RadaTik.Models
+@using RadaTik.Services.Clients
+@{
+    var subscriptionCutoffLabel = Model.SubscriptionCutoffLabel;
+    var connectedClients = Model.ConnectedClients;
+    var connectionsReady = Model.ConnectionsReady;
+    var totalClients = Model.TotalClients;
+    var activeClients = Model.ActiveClients;
+    var inactiveClients = Model.InactiveClients;
+    var duplicateClients = Model.DuplicateClients;
+    var vipClients = Model.VipClients;
+    var newThisMonthClients = Model.NewThisMonthClients;
+    var disconnectedActiveClients = Model.DisconnectedActiveClients;
+    var connectedActiveClients = Model.ConnectedActiveClients;
+    var offlineOver1Clients = Model.OfflineOver1Clients;
+    var offlineOver2Clients = Model.OfflineOver2Clients;
+    var offlineOver3Clients = Model.OfflineOver3Clients;
+    var offlineUnknownClients = Model.OfflineUnknownClients;
+    var initialStatusFilter = Model.InitialStatusFilter;
+    var initialOfflineDays = Model.InitialOfflineDays;
+    var initialServerId = Model.InitialServerId;
+    var initialReceiverId = Model.InitialReceiverId;
+    var initialReceiverName = Model.InitialReceiverName;
+    var canCopyPassword = Model.CanCopyPassword;
+    var copyCredMode = Model.CopyCredMode;
+    var copyCredTitle = Model.CopyCredTitle;
+    var isEmployeeAudience = Model.IsEmployeeAudience;
+    var canCreateClients = Model.CanCreateClients;
+    var canEditClients = Model.CanEditClients;
+    var canDeleteClients = Model.CanDeleteClients;
+    var canImportFromServer = Model.CanImportFromServer;
+    var canImportInfo = Model.CanImportInfo;
+    var canFreezeClients = Model.CanFreezeClients;
+    var canRenewClients = Model.CanRenewClients;
+    var canCourtesyExtend = Model.CanCourtesyExtend;
+    var canChangeSpeed = Model.CanChangeSpeed;
+    var canSetExpiration = Model.CanSetExpiration;
+    var canCopyToTower = Model.CanCopyToTower;
+    var canWalletTopUp = Model.CanWalletTopUp;
+    var canExportClients = Model.CanExportClients;
+    var canViewExpiringLists = Model.CanViewExpiringLists;
+    var isNetworkOrSystemAdmin = Model.IsNetworkOrSystemAdmin;
+    var canManageVip = Model.CanManageVip;
+    var canRevealPasswords = Model.CanRevealPasswords;
+    var canSyncMikroTik = Model.CanSyncMikroTik;
+    var canBulkSyncMikroTik = Model.CanBulkSyncMikroTik;
+    var hasAnyServiceBulk = Model.HasAnyServiceBulk;
+    var canEditVipBenefits = Model.CanEditVipBenefits;
+    var companyVipDefaultPercent = Model.CompanyVipDefaultPercent;
+    var newSubscriberRouteName = Model.NewSubscriberRouteName;
+    var totalDownloadSpeed = Model.TotalDownloadSpeed;
+    var totalUploadSpeed = Model.TotalUploadSpeed;
+    var activeSpeed = Model.ActiveSpeed;
+    var inactiveSpeed = Model.InactiveSpeed;
+    var connectedDownloadSpeed = Model.ConnectedDownloadSpeed;
+    var connectedUploadSpeed = Model.ConnectedUploadSpeed;
+    var disconnectedSpeed = Model.DisconnectedSpeed;
+    var averageDownloadSpeed = Model.AverageDownloadSpeed;
+    var averageUploadSpeed = Model.AverageUploadSpeed;
+    var activePercent = Model.ActivePercent;
+    var connectedPercent = Model.ConnectedPercent;
+    var dbAccountMap = Model.DbAccountMap;
+    var pendingClientIds = Model.PendingClientIds;
+    var copyTargetServers = Model.CopyTargetServers;
+    var multiPresenceClientIds = Model.MultiPresenceClientIds;
+    var clientIndexHasMore = Model.ClientIndexHasMore;
+    var clientIndexSkip = Model.ClientIndexSkip;
+    var clientIndexTake = Model.ClientIndexTake;
+    var clientIndexLoadedCount = Model.ClientIndexLoadedCount;
+    var clientIndexMatchedCount = Model.ClientIndexMatchedCount;
+    var clientIndexPage = Model.ClientIndexPage;
+    var clientIndexPageSize = Model.ClientIndexPageSize;
+    var clientIndexPageCount = Model.ClientIndexPageCount;
+    var clientIndexRangeFrom = Model.ClientIndexRangeFrom;
+    var clientIndexRangeTo = Model.ClientIndexRangeTo;
+    var pageClients = Model.Clients;
+}
+
+@Html.AntiForgeryToken()
+
+<aside class="clients-ops-drawer" id="clientsOpsDrawer" aria-hidden="true">
+    <div class="clients-ops-drawer__backdrop" data-drawer-close></div>
+    <div class="clients-ops-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="clientsOpsDrawerTitle">
+        <header class="clients-ops-drawer__head">
+            <div>
+                <p class="clients-ops-drawer__hint">انقر أي قيمة لنسخها</p>
+                <h2 class="clients-ops-drawer__title" id="clientsOpsDrawerTitle">—</h2>
+                <p class="clients-ops-drawer__sub" id="clientsOpsDrawerSub">—</p>
+            </div>
+            <button type="button" class="clients-ops-drawer__close" data-drawer-close aria-label="إغلاق">
+                <i class="fas fa-times"></i>
+            </button>
+        </header>
+        <div class="clients-ops-drawer__body">
+            <section class="clients-ops-drawer__section clients-ops-drawer__section--account">
+                <h3><span aria-hidden="true">📡</span> الاتصال والحساب</h3>
+                <div class="clients-ops-drawer__grid">
+                    <button type="button" class="clients-ops-drawer__field is-tone-phone" data-copy-field>
+                        <span>📱 الجوال</span><strong data-drawer-field="phone">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-account" data-copy-field>
+                        <span>🔑 الحساب</span><strong data-drawer-field="account">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-db" data-copy-field>
+                        <span>🗄️ حساب القاعدة</span><strong data-drawer-field="dbAccount">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-speed" data-copy-field>
+                        <span>⚡ السرعة</span><strong data-drawer-field="speed">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-server" data-copy-field>
+                        <span>🖥️ السيرفر</span><strong data-drawer-field="server">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-connection" data-copy-field>
+                        <span>📶 الاتصال</span><strong data-drawer-field="connection">—</strong>
+                    </button>
+                </div>
+            </section>
+            <section class="clients-ops-drawer__section clients-ops-drawer__section--validity">
+                <h3><span aria-hidden="true">⏳</span> الصلاحية</h3>
+                <div class="clients-ops-drawer__grid">
+                    <button type="button" class="clients-ops-drawer__field is-tone-date" data-copy-field>
+                        <span>📅 البداية</span><strong data-drawer-field="startDate">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-date" data-copy-field>
+                        <span>🏁 الانتهاء</span><strong data-drawer-field="endDate">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-remaining" data-copy-field>
+                        <span>⏱️ المتبقي</span><strong data-drawer-field="remaining">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-date" data-copy-field>
+                        <span>🔄 آخر تجديد</span><strong data-drawer-field="lastRenewal">—</strong>
+                    </button>
+                </div>
+            </section>
+            <div class="clients-ops-temp-speed" id="clientsOpsTempSpeedBanner" hidden>
+                <div class="clients-ops-temp-speed__text">
+                    <strong>⏳ سرعة مؤقتة</strong>
+                    <span id="clientsOpsTempSpeedUntil">—</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-warning" id="clientsOpsTempSpeedRevert">
+                    استعادة الآن
+                </button>
+            </div>
+            <div class="clients-ops-recurring-speed" id="clientsOpsRecurringSpeedBanner" hidden>
+                <div class="clients-ops-recurring-speed__text">
+                    <strong>📅 سرعة دورية</strong>
+                    <span id="clientsOpsRecurringSpeedInfo">—</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-info" id="clientsOpsRecurringSpeedCancel">
+                    إلغاء الجدولة
+                </button>
+            </div>
+            <section class="clients-ops-drawer__section clients-ops-drawer__section--site">
+                <h3><span aria-hidden="true">📍</span> الموقع</h3>
+                <div class="clients-ops-drawer__grid">
+                    <button type="button" class="clients-ops-drawer__field is-tone-site" data-copy-field>
+                        <span>🏠 العنوان</span><strong data-drawer-field="location">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-site" data-copy-field>
+                        <span>🏢 البناء</span><strong data-drawer-field="building">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-site" data-copy-field>
+                        <span>🪜 الطابق</span><strong data-drawer-field="floor">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-site" data-copy-field>
+                        <span>🔌 الكهرباء</span><strong data-drawer-field="power">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-link" data-copy-field>
+                        <span>📥 المستقبل</span><strong data-drawer-field="receiver">—</strong>
+                    </button>
+                    <button type="button" class="clients-ops-drawer__field is-tone-link" data-copy-field>
+                        <span>📤 المرسل</span><strong data-drawer-field="sender">—</strong>
+                    </button>
+                </div>
+            </section>
+        </div>
+        <div class="clients-ops-drawer__actions clients-ops-drawer__actions--compact" id="clientsOpsDrawerActions"></div>
+    </div>
+</aside>
+<div class="clients-ops-copy-toast" id="clientsOpsCopyToast" hidden role="status" aria-live="polite"></div>
+
+<!-- Bulk expiration modal -->
+<div class="modal fade clients-ops-sheet" id="bulkExpirationModal" tabindex="-1" aria-labelledby="bulkExpirationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkExpirationModalLabel">
+                    <i class="fas fa-calendar-alt text-primary"></i>
+                    تعديل تاريخ انتهاء الصلاحية
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="bulkExpirationDate">تاريخ انتهاء الصلاحية الجديد</label>
+                    <input type="date" class="form-control" id="bulkExpirationDate" required />
+                </div>
+                <div class="mb-2 fw-semibold">تطبيق على:</div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="bulkExpirationScope" id="bulkScopeSelected" value="selected" checked>
+                    <label class="form-check-label" for="bulkScopeSelected">
+                        المشتركين المحددين
+                        <span class="text-muted" id="bulkSelectedCountHint">(0 محدد)</span>
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="bulkExpirationScope" id="bulkScopeAll" value="all">
+                    <label class="form-check-label" for="bulkScopeAll">
+                        جميع المشتركين في الشبكة الحالية
+                        <span class="text-muted">(@totalClients)</span>
+                    </label>
+                </div>
+                <div class="alert alert-info small mt-3 mb-0">
+                    <i class="fas fa-bolt"></i>
+                    التحديث سريع على قاعدة البيانات دفعة واحدة. إيقاف الحسابات المنتهية يتم لاحقاً عبر فحص النظام المعتاد.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmBulkExpiration">
+                    <i class="fas fa-check"></i> تنفيذ
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Client info file import modal -->
+<div class="modal fade clients-ops-sheet" id="clientInfoImportModal" tabindex="-1" aria-labelledby="clientInfoImportModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="clientInfoImportForm" asp-action="ImportClientInfoFromFile" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title" id="clientInfoImportModalLabel">
+                        <i class="fas fa-file-excel text-success"></i>
+                        استيراد معلومات المشتركين من ملف
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">
+                        لا يُضاف مشتركون جدد. يُحدَّث فقط من يوجد حسابه مسبقاً في قاعدة البيانات.
+                        يتم البحث عن مطابقة <strong>الحساب</strong> في الشبكة الحالية.
+                        عند التطابق تُنقل الحقول المتوفرة:
+                        <strong>الاسم الكامل، الجوال، آخر تجديد، البناء، تاريخ الإضافة</strong>.
+                        إذا كان الحساب أو الاسم الكامل مكرراً في قاعدة البيانات تُدخل نفس المعلومات في كل التكرارات.
+                        إذا كان <strong>آخر تجديد</strong> خلال 30 يوماً من تاريخ الاستعادة يُجدَّد الاشتراك حتى يوم <strong>10</strong> من الشهر التالي.
+                    </p>
+                    <div class="alert alert-info small py-2 mb-3">
+                        <i class="fas fa-info-circle"></i>
+                        <strong>ملاحظة:</strong> إذا احتوى ملف Excel على أكثر من ورقة (Sheet)،
+                        يُبحث تلقائياً عن الورقة التي يحتوي اسمها على
+                        «<strong>مشتركين كامل</strong>» وتُستخدم هي فقط للاستيراد.
+                        الحقول الفارغة في الصف تُتجاهل ولا تُمسح البيانات الحالية.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="clientInfoImportFile">ملف Excel أو CSV</label>
+                        <input type="file" class="form-control" id="clientInfoImportFile" name="file"
+                               accept=".xlsx,.xlsm,.csv,.txt" required />
+                    </div>
+                    <a asp-action="DownloadClientInfoImportTemplate" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-download"></i> تنزيل قالب Excel
+                    </a>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmitClientInfoImport">
+                        <i class="fas fa-upload"></i> استيراد
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk top-up modal -->
+<div class="modal fade clients-ops-sheet" id="bulkSyncMikroTikModal" tabindex="-1" aria-labelledby="bulkSyncMikroTikModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkSyncMikroTikModalLabel">
+                    <i class="fas fa-cloud-upload-alt text-primary"></i>
+                    مزامنة المحدد مع MikroTik
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">
+                    تطبيق على
+                    <span class="fw-semibold" id="bulkSyncMikroTikSelectedCountHint">0 محدد</span>
+                </p>
+                <div class="alert alert-info small">
+                    <div class="fw-semibold mb-1">من قاعدة البيانات → السيرفر</div>
+                    <ul class="mb-0 pe-3">
+                        <li>إنشاء حساب PPPoE إن لم يكن موجوداً على MikroTik</li>
+                        <li>تحديث اسم المستخدم وكلمة المرور والبروفايل</li>
+                        <li>تطبيق حالة التفعيل/التعطيل كما في النظام</li>
+                        <li>إنشاء البروفايل على السيرفر تلقائياً إن لزم</li>
+                    </ul>
+                </div>
+                <div class="alert alert-warning small mb-0">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    بعد استبدال جهاز MikroTik: حدّث بيانات الاتصال للسيرفر في النظام أولاً، ثم صفِّ حسب السيرفر وحدد المشتركين، ثم نفّذ المزامنة على دفعات.
+                    الجلسة الحية (متصل الآن) تعود تلقائياً بعد اتصال المشترك وليست جزءاً من الدفع.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmBulkSyncMikroTik">
+                    <i class="fas fa-cloud-upload-alt"></i> بدء المزامنة
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade clients-ops-sheet" id="bulkVipModal" tabindex="-1" aria-labelledby="bulkVipModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkVipModalLabel">
+                    <i class="fas fa-crown text-warning"></i>
+                    VIP للمشتركين المحددين
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    تطبيق على
+                    <span class="fw-semibold" id="bulkVipSelectedCountHint">0 محدد</span>
+                </p>
+
+                <div class="mb-3 fw-semibold">الإجراء</div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="bulkVipAction" id="bulkVipActionSet" value="set" checked>
+                    <label class="form-check-label" for="bulkVipActionSet">تعيين VIP</label>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="radio" name="bulkVipAction" id="bulkVipActionUnset" value="unset">
+                    <label class="form-check-label" for="bulkVipActionUnset">إلغاء VIP</label>
+                </div>
+
+                <div id="bulkVipSetFields">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="bulkVipNote">ملاحظة (اختياري)</label>
+                        <input type="text" class="form-control" id="bulkVipNote" maxlength="200" placeholder="شريك، موظف، عائلة..." />
+                    </div>
+                    @if (canEditVipBenefits)
+                    {
+                        <div class="border rounded p-3" id="bulkVipBenefits">
+                            <div class="small text-muted mb-2">ميزة الفوترة (مدير الشركة):</div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="bulkVipBenefitKind" id="bulkVipKindDiscount"
+                                       value="@((int)ClientVipBenefitKind.Discount)" checked>
+                                <label class="form-check-label" for="bulkVipKindDiscount">حسم بنسبة</label>
+                            </div>
+                            <div class="input-group mt-2 mb-2" id="bulkVipPercentWrap">
+                                <input type="number" class="form-control" id="bulkVipDiscountPercent" min="0" max="100" step="0.01"
+                                       value="@(companyVipDefaultPercent > 0m ? companyVipDefaultPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "0")" />
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="bulkVipBenefitKind" id="bulkVipKindFree"
+                                       value="@((int)ClientVipBenefitKind.PermanentlyFree)">
+                                <label class="form-check-label" for="bulkVipKindFree">مجاني دائم</label>
+                            </div>
+                            @if (companyVipDefaultPercent > 0m)
+                            {
+                                <small class="form-text text-muted d-block mt-2">
+                                    النسبة الافتراضية للشركة: @companyVipDefaultPercent.ToString("0.##")٪ — اترك 0 لاستخدامها لاحقاً عند الفوترة إن لزم.
+                                </small>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mb-0">ميزة الحسم أو المجانية يحددها مدير الشركة لاحقاً من ملف المشترك.</p>
+                    }
+                </div>
+
+                <div class="alert alert-secondary small mt-3 mb-0">
+                    <i class="fas fa-info-circle"></i>
+                    يُحفظ في قاعدة البيانات فقط ولا يغيّر إعدادات المايكروتك.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-warning" id="btnConfirmBulkVip">
+                    <i class="fas fa-check"></i> تطبيق
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade clients-ops-sheet" id="bulkTopUpModal" tabindex="-1" aria-labelledby="bulkTopUpModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkTopUpModalLabel">
+                    <i class="fas fa-wallet text-success"></i>
+                    شحن رصيد للمشتركين
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2 fw-semibold">تطبيق على:</div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="bulkTopUpScope" id="bulkTopUpScopeSelected" value="selected" checked>
+                    <label class="form-check-label" for="bulkTopUpScopeSelected">
+                        المشتركين المحددين
+                        <span class="text-muted" id="bulkTopUpSelectedCountHint">(0 محدد)</span>
+                    </label>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="radio" name="bulkTopUpScope" id="bulkTopUpScopeAll" value="all">
+                    <label class="form-check-label" for="bulkTopUpScopeAll">
+                        جميع المشتركين في الشبكة الحالية
+                        <span class="text-muted">(@totalClients)</span>
+                    </label>
+                </div>
+
+                <div class="mb-2 fw-semibold">نوع القيمة:</div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="bulkTopUpMode" id="bulkTopUpModeFixed" value="fixed" checked>
+                    <label class="form-check-label" for="bulkTopUpModeFixed">مبلغ ثابت لكل مشترك</label>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="radio" name="bulkTopUpMode" id="bulkTopUpModePercent" value="percent">
+                    <label class="form-check-label" for="bulkTopUpModePercent">نسبة مئوية من سعر باقة كل مشترك</label>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="bulkTopUpValue" id="bulkTopUpValueLabel">المبلغ (ل.س)</label>
+                    <input type="number" class="form-control" id="bulkTopUpValue" min="0.01" step="0.01" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="bulkTopUpNotes">ملاحظات (اختياري)</label>
+                    <input type="text" class="form-control" id="bulkTopUpNotes" maxlength="250" />
+                </div>
+
+                <div class="alert alert-secondary small mb-0" id="bulkTopUpEstimateHint">
+                    <i class="fas fa-info-circle"></i>
+                    <span id="bulkTopUpEstimateText">حدد النطاق والقيمة لعرض تقدير الإجمالي.</span>
+                </div>
+                <div class="alert alert-warning small mt-2 mb-0">
+                    <i class="fas fa-balance-scale"></i>
+                    يُطبَّق نفس مسار الشحن الفردي: إضافة لرصيد المشترك وخصم من محفظة الشبكة مع تسجيل القيود المالية.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-success" id="btnConfirmBulkTopUp">
+                    <i class="fas fa-check"></i> تنفيذ الشحن
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Copy/move selected accounts to tower modal -->
+<div class="modal fade clients-ops-sheet" id="copyToTowerModal" tabindex="-1" aria-labelledby="copyToTowerModalLabel" aria-hidden="true" data-mode="move">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="copyToTowerModalLabel">
+                    <i class="fas fa-broadcast-tower text-info"></i>
+                    <span id="copyToTowerModalTitleText">نقل الحسابات إلى برج جديد</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3" id="copyToTowerModalHelp">
+                    تُقرأ بيانات الحسابات من قاعدة البيانات وتُضاف إلى البرج الجديد،
+                    ثم يُحدَّث سيرفر المشترك في قاعدة البيانات، ويُحذف الحساب من البرج القديم إن وُجد.
+                    يجب أن يكون البروفايل منشوراً على البرج الجديد مسبقاً.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="copyToTowerServerId">البرج / السيرفر</label>
+                    <select class="form-select" id="copyToTowerServerId">
+                        <option value="">— اختر السيرفر —</option>
+                        @foreach (var server in copyTargetServers)
+                        {
+                            <option value="@server.Id">@server.Name@(string.IsNullOrWhiteSpace(server.Host) ? "" : $" ({server.Host})")</option>
+                        }
+                    </select>
+                    @if (!copyTargetServers.Any())
+                    {
+                        <div class="text-danger small mt-1">لا توجد سيرفرات نشطة في الشبكة الحالية.</div>
+                    }
+                </div>
+                <div class="mb-2 fw-semibold">تطبيق على:</div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="copyToTowerScope" id="copyToTowerScopeSelected" value="selected" checked>
+                    <label class="form-check-label" for="copyToTowerScopeSelected">
+                        المشتركين المحددين
+                        <span class="text-muted" id="copyToTowerSelectedCountHint">(0 محدد)</span>
+                    </label>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="radio" name="copyToTowerScope" id="copyToTowerScopeAll" value="all">
+                    <label class="form-check-label" for="copyToTowerScopeAll">
+                        جميع المشتركين في الشبكة الحالية
+                        <span class="text-muted">(@totalClients)</span>
+                    </label>
+                </div>
+                <div class="alert alert-warning small mb-0" id="copyToTowerModeWarning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    هذا نقل وليس نسخاً: الحساب ينتقل إلى البرج الجديد ويُحذف من القديم.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-info text-white" id="btnConfirmCopyToTower" @(copyTargetServers.Any() ? null : "disabled")>
+                    <i class="fas fa-exchange-alt" id="btnConfirmCopyToTowerIcon"></i>
+                    <span id="btnConfirmCopyToTowerText">نقل إلى البرج</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Temporary speed schedule modal -->
+<div class="modal fade clients-ops-sheet temp-speed-modal" id="temporarySpeedModal" tabindex="-1" aria-labelledby="temporarySpeedModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable temp-speed-modal__dialog">
+        <div class="modal-content temp-speed-modal__content">
+            <div class="modal-header temp-speed-modal__header">
+                <div class="temp-speed-modal__title-wrap">
+                    <span class="temp-speed-modal__icon" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="temporarySpeedModalLabel">سرعة مؤقتة</h5>
+                        <p class="temp-speed-modal__subtitle mb-0">
+                            ترجع تلقائياً بعد المدة · بدون رسوم
+                            <span id="temporarySpeedSelectedCountHint">(0 محدد)</span>
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body temp-speed-modal__body">
+                <div class="temp-speed-modal__field">
+                    <label class="temp-speed-modal__label" for="temporarySpeedProfileSelect">السرعة المؤقتة</label>
+                    <select class="form-select form-select-lg no-select2 temp-speed-modal__select" id="temporarySpeedProfileSelect" autocomplete="off">
+                        <option value="">— اختر البروفايل —</option>
+                    </select>
+                    <div class="temp-speed-modal__help" id="temporarySpeedProfileHelp">اختر البروفايل ثم المدة.</div>
+                </div>
+
+                <div class="temp-speed-modal__field">
+                    <label class="temp-speed-modal__label">المدة</label>
+                    <div class="temp-speed-modal__presets" role="group" aria-label="مدة سريعة">
+                        <button type="button" class="temp-speed-preset is-active" data-hours="24">24 ساعة</button>
+                        <button type="button" class="temp-speed-preset" data-days="3">3 أيام</button>
+                        <button type="button" class="temp-speed-preset" data-days="7">7 أيام</button>
+                    </div>
+                    <div class="temp-speed-modal__custom-days">
+                        <label class="temp-speed-modal__label temp-speed-modal__label--sm" for="temporarySpeedDays">أو عدد أيام مخصص</label>
+                        <input type="number" class="form-control" id="temporarySpeedDays" min="1" max="90" inputmode="numeric" placeholder="مثال: 5" />
+                    </div>
+                    <input type="hidden" id="temporarySpeedHours" value="24" />
+                </div>
+
+                <details class="temp-speed-modal__more">
+                    <summary>خيارات إضافية</summary>
+                    <div class="temp-speed-modal__more-body">
+                        <label class="temp-speed-modal__label temp-speed-modal__label--sm" for="temporarySpeedEndsAt">وقت انتهاء محدد</label>
+                        <input type="datetime-local" class="form-control" id="temporarySpeedEndsAt" />
+                        <label class="temp-speed-modal__label temp-speed-modal__label--sm mt-2" for="temporarySpeedNotes">ملاحظة</label>
+                        <input type="text" class="form-control" id="temporarySpeedNotes" maxlength="500" placeholder="سبب الترقية المؤقتة (اختياري)" />
+                    </div>
+                </details>
+            </div>
+            <div class="modal-footer temp-speed-modal__footer">
+                <button type="button" class="btn btn-light temp-speed-modal__cancel" data-bs-dismiss="modal">إغلاق</button>
+                <button type="button" class="btn btn-warning temp-speed-modal__apply" id="btnConfirmTemporarySpeed" disabled>
+                    <i class="fas fa-check"></i> تطبيق
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recurring speed schedule modal -->
+<div class="modal fade clients-ops-sheet recurring-speed-modal" id="recurringSpeedModal" tabindex="-1" aria-labelledby="recurringSpeedModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable recurring-speed-modal__dialog">
+        <div class="modal-content recurring-speed-modal__content">
+            <div class="modal-header recurring-speed-modal__header">
+                <div class="recurring-speed-modal__title-wrap">
+                    <span class="recurring-speed-modal__icon" aria-hidden="true"><i class="fas fa-calendar-week"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="recurringSpeedModalLabel">جدولة سرعة دورية</h5>
+                        <p class="recurring-speed-modal__subtitle mb-0">
+                            أيام وساعات محددة · رجوع تلقائي خارج النافذة
+                            <span id="recurringSpeedSelectedCountHint">(0 محدد)</span>
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body recurring-speed-modal__body">
+                <div class="recurring-speed-modal__field">
+                    <label class="recurring-speed-modal__label" for="recurringSpeedProfileSelect">البروفايل المجدول</label>
+                    <select class="form-select form-select-lg no-select2" id="recurringSpeedProfileSelect" autocomplete="off">
+                        <option value="">— اختر البروفايل —</option>
+                    </select>
+                    <div class="recurring-speed-modal__help" id="recurringSpeedProfileHelp">اختر السرعة التي تُطبَّق خلال النافذة.</div>
+                </div>
+
+                <div class="recurring-speed-modal__field">
+                    <label class="recurring-speed-modal__label">أيام الأسبوع</label>
+                    <div class="recurring-speed-modal__days" role="group" aria-label="أيام الأسبوع">
+                        <label class="recurring-day"><input type="checkbox" class="recurring-day-check" value="0" /> أحد</label>
+                        <label class="recurring-day"><input type="checkbox" class="recurring-day-check" value="1" /> إثنين</label>
+                        <label class="recurring-day"><input type="checkbox" class="recurring-day-check" value="2" /> ثلاثاء</label>
+                        <label class="recurring-day"><input type="checkbox" class="recurring-day-check" value="3" /> أربعاء</label>
+                        <label class="recurring-day"><input type="checkbox" class="recurring-day-check" value="4" /> خميس</label>
+                        <label class="recurring-day"><input type="checkbox" class="recurring-day-check" value="5" /> جمعة</label>
+                        <label class="recurring-day"><input type="checkbox" class="recurring-day-check" value="6" /> سبت</label>
+                    </div>
+                    <div class="recurring-speed-modal__day-presets">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="recurringDaysWeekdays">أيام العمل</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="recurringDaysWeekend">عطلة</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="recurringDaysAll">كل الأيام</button>
+                    </div>
+                </div>
+
+                <div class="recurring-speed-modal__field">
+                    <label class="recurring-speed-modal__label">نافذة الساعات</label>
+                    <div class="recurring-speed-modal__times">
+                        <div>
+                            <label class="recurring-speed-modal__label recurring-speed-modal__label--sm" for="recurringSpeedWindowStart">من</label>
+                            <input type="time" class="form-control" id="recurringSpeedWindowStart" value="18:00" />
+                        </div>
+                        <div>
+                            <label class="recurring-speed-modal__label recurring-speed-modal__label--sm" for="recurringSpeedWindowEnd">إلى</label>
+                            <input type="time" class="form-control" id="recurringSpeedWindowEnd" value="23:00" />
+                        </div>
+                    </div>
+                    <div class="recurring-speed-modal__help">يدعم النوافذ الليلية مثل 22:00 → 06:00.</div>
+                </div>
+
+                <div class="recurring-speed-modal__field">
+                    <label class="recurring-speed-modal__label">فترة الصلاحية</label>
+                    <div class="recurring-speed-modal__times">
+                        <div>
+                            <label class="recurring-speed-modal__label recurring-speed-modal__label--sm" for="recurringSpeedValidFrom">من تاريخ</label>
+                            <input type="date" class="form-control" id="recurringSpeedValidFrom" />
+                        </div>
+                        <div>
+                            <label class="recurring-speed-modal__label recurring-speed-modal__label--sm" for="recurringSpeedValidTo">إلى تاريخ</label>
+                            <input type="date" class="form-control" id="recurringSpeedValidTo" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="recurring-speed-modal__field mb-0">
+                    <label class="recurring-speed-modal__label recurring-speed-modal__label--sm" for="recurringSpeedNotes">ملاحظة (اختياري)</label>
+                    <input type="text" class="form-control" id="recurringSpeedNotes" maxlength="500" placeholder="عرض مسائي / ذروة / تجربة" />
+                </div>
+            </div>
+            <div class="modal-footer recurring-speed-modal__footer recurring-speed-modal__footer--3">
+                <button type="button" class="btn btn-outline-danger" id="btnCancelRecurringFromModal" title="إزالة الجدولة الحالية للمحددين">
+                    <i class="fas fa-calendar-times"></i> إزالة
+                </button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">إغلاق</button>
+                <button type="button" class="btn btn-info text-white" id="btnConfirmRecurringSpeed" disabled>
+                    <i class="fas fa-check"></i> تطبيق
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk change profile (speed) modal -->
+<div class="modal fade clients-ops-sheet" id="bulkChangeProfileModal" tabindex="-1" aria-labelledby="bulkChangeProfileModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkChangeProfileModalLabel">
+                    <i class="fas fa-tachometer-alt text-secondary"></i>
+                    تعديل بروفايل (سرعة) المحدد
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info small mb-3" id="bulkChangeProfileServerHint">
+                    <i class="fas fa-server"></i>
+                    السيرفر: <strong id="bulkChangeProfileServerName">—</strong>
+                    <span class="text-muted" id="bulkChangeProfileSelectedCountHint">(0 محدد)</span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="bulkChangeProfileSelect">البروفايل / السرعة</label>
+                    @* no-select2: الخيارات تُحمَّل ديناميكياً؛ Select2 يمنع تفعيل زر التطبيق بعد الاختيار *@
+                    <select class="form-select no-select2" id="bulkChangeProfileSelect">
+                        <option value="">— اختر البروفايل —</option>
+                    </select>
+                    <div class="form-text" id="bulkChangeProfileHelp">
+                        تُعرض بروفايلات السيرفر المشترك للمحددين فقط.
+                    </div>
+                </div>
+                <div class="alert alert-warning small mb-0">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    يُحدَّث البروفايل في قاعدة البيانات ثم يُزامَن مع MikroTik لكل مشترك لديه حساب على السيرفر.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmBulkChangeProfile" disabled>
+                    <i class="fas fa-check"></i> تطبيق البروفايل
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- اختيار: كل سيرفر + المشتركين التابعين الذين سيُطبَّق عليهم الإجراء -->
+<div class="modal fade clients-ops-sheet" id="actionServersModal" tabindex="-1" aria-labelledby="actionServersModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content action-servers-modal">
+            <div class="modal-header">
+                <h5 class="modal-title" id="actionServersModalLabel">
+                    <i class="fas fa-server text-primary"></i>
+                    تحديد السيرفر والمشتركين
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small mb-2 text-muted" id="actionServersModalHint">
+                    لكل سيرفر قائمة بالمشتركين التابعين له. فعّل المشتركين الذين تريد تطبيق الإجراء عليهم على ذلك السيرفر.
+                </p>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="actionServersSelectAll">
+                        <i class="fas fa-check-double"></i> تحديد الكل
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="actionServersClearAll">
+                        <i class="fas fa-times"></i> إلغاء الكل
+                    </button>
+                </div>
+                <div class="action-servers-matrix-wrap border rounded" id="actionServersChecklist"></div>
+                <div class="form-text mt-2" id="actionServersModalFootnote">
+                    الخانة المفعّلة = يُطبَّق الإجراء على هذا المشترك على السيرفر المذكور · يمكن إلغاء مشترك من سيرفر دون التأثير على باقي السيرفرات.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmActionServers" disabled>
+                    <i class="fas fa-check"></i> متابعة
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade clients-ops-sheet bulk-delete-modal" id="bulkDeleteSelectedModal" tabindex="-1" aria-labelledby="bulkDeleteSelectedModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content bulk-delete-modal__content">
+            <div class="modal-header bulk-delete-modal__header border-0">
+                <div class="bulk-delete-modal__title-wrap">
+                    <span class="bulk-delete-modal__icon" aria-hidden="true">
+                        <i class="fas fa-trash-alt"></i>
+                    </span>
+                    <div>
+                        <h5 class="modal-title mb-0" id="bulkDeleteSelectedModalLabel">حذف المشتركين المحددين</h5>
+                        <p class="bulk-delete-modal__subtitle mb-0">إجراء نهائي — راجع الاختيار قبل المتابعة</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body bulk-delete-modal__body pt-0">
+                <div class="bulk-delete-modal__warn" id="bulkDeleteSelectedAlert" role="alert">
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+                    <div>
+                        <strong>تحذير</strong>
+                        <p class="mb-0">
+                            يُحذف كل مشترك من <strong>السيرفرات المختارة</strong>.
+                            إن شملت كل سيرفرات حضوره يُزال أيضاً من <strong>قاعدة البيانات</strong>.
+                            <span class="bulk-delete-modal__irreversible">لا يمكن التراجع.</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bulk-delete-modal__section">
+                    <div class="bulk-delete-modal__section-head">
+                        <span class="bulk-delete-modal__section-label">المحددون</span>
+                        <span class="bulk-delete-modal__count" id="bulkDeleteSelectedCountHint">0</span>
+                    </div>
+                    <div class="bulk-delete-modal__chips" id="bulkDeleteSelectedNames" aria-live="polite"></div>
+                    <div class="bulk-delete-modal__stats" id="bulkDeleteSelectionSummary" hidden></div>
+                </div>
+
+                <div class="bulk-delete-modal__confirm" id="bulkDeleteConfirmZone">
+                    <label class="bulk-delete-modal__confirm-label" for="bulkDeleteConfirmInput">
+                        للتأكيد اكتب
+                        <kbd class="bulk-delete-modal__keyword">حذف</kbd>
+                    </label>
+                    <div class="bulk-delete-modal__input-wrap">
+                        <input type="text"
+                               class="form-control bulk-delete-modal__input"
+                               id="bulkDeleteConfirmInput"
+                               autocomplete="off"
+                               placeholder="اكتب حذف هنا"
+                               spellcheck="false" />
+                        <span class="bulk-delete-modal__input-status" id="bulkDeleteConfirmStatus" aria-hidden="true">
+                            <i class="fas fa-lock"></i>
+                        </span>
+                    </div>
+                    <div class="form-text bulk-delete-modal__hint" id="bulkDeleteConfirmHint">
+                        لن يُفعَّل زر الحذف إلا بعد كتابة الكلمة حرفياً.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bulk-delete-modal__footer border-0">
+                <button type="button" class="btn btn-light bulk-delete-modal__cancel" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-danger bulk-delete-modal__submit" id="btnConfirmBulkDeleteSelected" disabled>
+                    <i class="fas fa-trash-alt"></i> تأكيد الحذف
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress overlay (same style as Profile import) -->
+<div id="profileImportProgressOverlay" class="profile-import-overlay" hidden aria-live="polite">
+    <div class="profile-import-dialog" role="dialog" aria-modal="true" aria-labelledby="profileImportProgressTitle">
+        <div class="profile-import-dialog__icon">
+            <i class="fas fa-calendar-check fa-spin"></i>
+        </div>
+        <h5 id="profileImportProgressTitle" class="profile-import-dialog__title">جاري تحديث تواريخ الانتهاء</h5>
+        <p id="profileImportProgressStatus" class="profile-import-dialog__status">تحضير العملية...</p>
+        <div class="profile-import-progress">
+            <div id="profileImportProgressBar" class="profile-import-progress__bar" style="width: 0%"></div>
+        </div>
+        <div class="profile-import-meta">
+            <span id="profileImportProgressPercent">0%</span>
+            <span id="profileImportProgressCountdown">الوقت المتبقي: --</span>
+        </div>
+        <ul id="profileImportProgressLog" class="profile-import-log"></ul>
+    </div>
+</div>

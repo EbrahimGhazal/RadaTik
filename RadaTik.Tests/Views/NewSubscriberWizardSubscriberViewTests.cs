@@ -10,6 +10,23 @@ public sealed class NewSubscriberWizardSubscriberViewTests
         string text = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "NewSubscriberWizard", "Subscriber.cshtml"));
         Assert.Contains("asp-for=\"Occupation\"", text);
         Assert.Contains("asp-for=\"Workplace\"", text);
+        Assert.Contains("asp-for=\"Building\"", text);
+        Assert.Contains("asp-for=\"Floor\"", text);
+        Assert.Contains("asp-for=\"PowerSource\"", text);
+        Assert.Contains("asp-for=\"Latitude\"", text);
+        Assert.Contains("asp-for=\"TelegramChatId\"", text);
+        Assert.Contains("asp-for=\"NationalIdFront\"", text);
+        Assert.Contains("asp-for=\"NationalIdBack\"", text);
+        Assert.Contains("js-national-id-image", text);
+        Assert.Contains("~/js/national-id-image.js", text);
+        Assert.Contains("MaxNationalIdImageBytes", text);
+        Assert.Contains("NationalIdImageHint", text);
+        Assert.Contains("asp-for=\"Service\"", text);
+        Assert.Contains("الهوية والتواصل", text);
+        Assert.Contains("السكن والموقع", text);
+        Assert.Contains("حساب الخدمة", text);
+        Assert.Contains("حساب النظام", text);
+        Assert.Contains("التمييز والتفعيل", text);
         Assert.Contains("asp-for=\"IsVip\"", text);
         Assert.Contains("asp-for=\"VipNote\"", text);
         Assert.Contains("VipDiscountPercent", text);
@@ -19,6 +36,17 @@ public sealed class NewSubscriberWizardSubscriberViewTests
         Assert.Contains("مجاني دائم", text);
         Assert.Contains("asp-route=\"@ViewData[\"WizardRoute\"]\"", text);
         Assert.Contains("asp-route-action=\"Subscriber\"", text);
+
+        string controller = File.ReadAllText(FindFile(
+            "RadaTik", "Areas", "CompanyAdmin", "Controllers", "NewSubscriberWizardController.Subscriber.cs"));
+        Assert.Contains("TelegramChatId = string.IsNullOrWhiteSpace(model.TelegramChatId)", controller);
+        Assert.Contains("Building = string.IsNullOrWhiteSpace(model.Building)", controller);
+        Assert.Contains("PowerSource = string.IsNullOrWhiteSpace(model.PowerSource)", controller);
+        Assert.Contains("model.AcknowledgeOtherCompanyPhone", controller);
+        Assert.Contains("ValidateNationalIdImage", controller);
+        Assert.Contains("SaveWizardNationalIdImagesAsync", controller);
+        Assert.Contains("IsNationalIdTooLarge", controller);
+        Assert.Contains("IdentityDuplicateGuard", text);
     }
 
     [Fact]
@@ -45,11 +73,12 @@ public sealed class NewSubscriberWizardSubscriberViewTests
         Assert.DoesNotContain("$('#sectorSelect').html", view);
 
         string controller = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Controllers", "NewSubscriberWizardController.cs"));
-        Assert.Contains("GetSectorsByServer(int? serverId)", controller);
-        Assert.Contains("SharedReceiverQuery", controller);
-        Assert.Contains("SharedSectorQuery", controller);
-        Assert.Contains("s.MikroTikServer != null && s.MikroTikServer.NetworkId == networkId", controller);
-        Assert.Contains("WizardSectorLookup", controller);
+        string helpers = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Controllers", "NewSubscriberWizardController.Helpers.cs"));
+        Assert.Contains("GetSectorsByServer(int? serverId)", helpers);
+        Assert.Contains("SharedReceiverQuery", helpers);
+        Assert.Contains("SharedSectorQuery", helpers);
+        Assert.Contains("s.MikroTikServer != null && s.MikroTikServer.NetworkId == networkId", helpers);
+        Assert.Contains("WizardSectorLookup", helpers);
         Assert.Contains("اللاقط المحدد غير متاح ضمن السيرفر/المرسل الحالي", controller);
         Assert.DoesNotContain("لا يوجد مشترك آخر عليه", controller);
     }

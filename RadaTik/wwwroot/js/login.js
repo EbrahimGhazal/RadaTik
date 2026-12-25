@@ -62,16 +62,13 @@
                 errorElement.remove();
             }
 
-            // Validation rules
+            // Validation rules — login must accept existing short passwords (< 6).
             if (input.hasAttribute('required') && !value) {
                 isValid = false;
                 errorMessage = 'هذا الحقل مطلوب';
             } else if (type === 'email' && value && !this.isValidEmail(value)) {
                 isValid = false;
                 errorMessage = 'البريد الإلكتروني غير صحيح';
-            } else if (type === 'password' && value && value.length < 6) {
-                isValid = false;
-                errorMessage = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
             }
 
             // Apply validation classes

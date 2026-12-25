@@ -1,5 +1,3 @@
-using RadaTik.Models;
-
 namespace RadaTik.Services.MikroTik;
 
 public interface IMikroTikSectorService

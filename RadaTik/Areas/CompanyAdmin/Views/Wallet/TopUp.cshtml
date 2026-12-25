@@ -5,6 +5,7 @@
     ViewData["Title"] = ViewData["Title"] ?? "طلب تعبئة رصيد";
     var paymentMethods = ViewBag.PaymentMethods as IEnumerable<PaymentMethod> ?? Enumerable.Empty<PaymentMethod>();
     var pmList = paymentMethods.ToList();
+    var systemAdminShamCashQr = ViewBag.SystemAdminShamCashQrCodePath as string;
 }
 
 <div class="financial-page financial-hub-page wallet-topup-page">
@@ -16,7 +17,7 @@
     @{
         ViewBag.FinancialHeroIcon = "fas fa-plus-circle";
         ViewBag.FinancialHeroTheme = "wallet";
-        ViewBag.FinancialHeroSubtitle = Model.EffectiveCompanyNetworkName + " — يُرسل الطلب إلى مدير النظام ولا يتغيّر الرصيد حتى الموافقة";
+        ViewBag.FinancialHeroSubtitle = Model.EffectiveCompanyNetworkName + " — يُرسل الطلب إلى إدارة النظام (مدير/موظف) ولا يتغيّر الرصيد حتى الاعتماد";
         ViewBag.FinancialHeroActions = @"<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.RouteUrl("networkManager-wallet-index") + @"""><i class=""fas fa-wallet""></i> المحفظة</a>
 <a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.RouteUrl("networkManager-wallet-transactions") + @"""><i class=""fas fa-list""></i> سجل الحركات</a>";
     }
@@ -55,6 +56,31 @@
             يجب ألا يقل مبلغ التعبئة عن
             <strong>@SyrianCurrencyHelper.FormatNew(Model.MinimumRequiredSyp) ل.س.ج</strong>
             (قيمة إنشاء شركة جديدة).
+        </div>
+    }
+
+    @if (Model.PendingRequests.Count > 0)
+    {
+        var overdueCount = Model.PendingRequests.Count(p => p.IsOverdue);
+        <div class="alert @(overdueCount > 0 ? "alert-warning" : "alert-info") border mb-4" role="status">
+            <strong><i class="fas fa-hourglass-half"></i> طلبات معلّقة بانتظار اعتماد النظام</strong>
+            <div class="small mb-2">شام كاش أو أي طريقة أخرى: التحويل تم، والرصيد يظهر بعد القبول فقط.</div>
+            <ul class="mb-0 small ps-3">
+                @foreach (var p in Model.PendingRequests)
+                {
+                    <li class="mb-1">
+                        #@p.Id —
+                        <strong>@SyrianCurrencyHelper.FormatNew(p.Amount)</strong> ل.س.ج
+                        @if (!string.IsNullOrWhiteSpace(p.Method)) { <span>· @p.Method</span> }
+                        @if (!string.IsNullOrWhiteSpace(p.ReferenceNumber)) { <span class="font-monospace">· @p.ReferenceNumber</span> }
+                        · منذ @p.WaitingAgeLabel
+                        @if (p.IsOverdue)
+                        {
+                            <span class="badge bg-danger">متأخر عن SLA</span>
+                        }
+                    </li>
+                }
+            </ul>
         </div>
     }
 
@@ -122,21 +148,39 @@
                                     <label asp-for="PaymentMethodId" class="form-label fw-semibold">طريقة الدفع</label>
                                     @if (pmList.Any())
                                     {
-                                        <select asp-for="PaymentMethodId" class="form-select form-select-lg" data-placeholder="اختر طريقة الدفع...">
+                                        <select asp-for="PaymentMethodId" class="form-select form-select-lg" id="PaymentMethodId" data-placeholder="اختر طريقة الدفع...">
                                             <option value=""></option>
                                             @foreach (var m in pmList)
                                             {
-                                                <option value="@m.Id">@m.Name</option>
+                                                <option value="@m.Id" data-sham-cash="@(ShamCashFundingHints.IsShamCashMethod(m) ? "1" : "0")">@m.Name</option>
                                             }
                                         </select>
                                         <span asp-validation-for="PaymentMethodId" class="text-danger small"></span>
                                     }
                                     else
                                     {
-                                        <input asp-for="Method" class="form-control form-control-lg" placeholder="مثال: تحويل بنكي" />
+                                        <input asp-for="Method" class="form-control form-control-lg" id="Method" placeholder="مثال: شام كاش / تحويل بنكي" />
                                         <span asp-validation-for="Method" class="text-danger small"></span>
                                         <div class="text-muted small mt-1">لا توجد طرق دفع معرّفة — يمكن لمدير النظام إضافتها.</div>
                                     }
+                                </div>
+                                <div class="col-12" id="systemAdminShamCashPanel" style="display:none;">
+                                    <div class="alert alert-primary mb-0">
+                                        <strong><i class="fas fa-qrcode"></i> شحن المحفظة عبر شام كاش</strong>
+                                        <ol class="mb-2 mt-2 small">
+                                            <li>امسح QR مدير النظام وحوّل المبلغ.</li>
+                                            <li>ضع رقم العملية في حقل المرجع وارفع صورة الإيصال.</li>
+                                            <li>بعد موافقة مدير النظام أو موظف النظام يُضاف الرصيد لمحفظة الشركة.</li>
+                                        </ol>
+                                        @if (!string.IsNullOrWhiteSpace(systemAdminShamCashQr))
+                                        {
+                                            <img src="@systemAdminShamCashQr" alt="QR شام كاش مدير النظام" class="img-thumbnail" style="max-height:200px;" />
+                                        }
+                                        else
+                                        {
+                                            <div class="text-danger small mb-0">لم يُرفع QR شام كاش لمدير النظام بعد — تواصل معه أو استخدم طريقة دفع أخرى.</div>
+                                        }
+                                    </div>
                                 </div>
                                 <div class="col-md-6">
                                     <label asp-for="ReceiptImage" class="form-label fw-semibold"></label>
@@ -156,7 +200,7 @@
                         </div>
 
                         <div class="wallet-form-actions d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
-                            <span class="small text-muted"><i class="fas fa-lock"></i> الطلب يذهب لمدير النظام فقط</span>
+                            <span class="small text-muted"><i class="fas fa-lock"></i> الطلب يذهب لإدارة النظام (مدير أو موظف)</span>
                             <div class="d-flex gap-2">
                                 <a class="btn btn-outline-secondary micro-btn" asp-route="networkManager-wallet-index">إلغاء</a>
                                 <button type="submit" class="btn btn-success micro-btn px-4">
@@ -176,10 +220,10 @@
                 </div>
                 <div class="card-body">
                     <ul class="wallet-help-steps">
-                        <li><span class="step-dot">1</span><div>أدخل المبلغ <strong>بل.س.ج</strong> ورقم المرجع وطريقة الدفع.</div></li>
-                        <li><span class="step-dot">2</span><div>ارفع صورة الإيصال.</div></li>
-                        <li><span class="step-dot">3</span><div>مدير النظام يراجع ويوافق أو يرفض.</div></li>
-                        <li><span class="step-dot">4</span><div>بعد الموافقة يظهر الرصيد في المحفظة وعمليات التعبئة.</div></li>
+                        <li><span class="step-dot">1</span><div>اختر طريقة الدفع (يمكن <strong>شام كاش</strong>) وأدخل المبلغ بل.س.ج.</div></li>
+                        <li><span class="step-dot">2</span><div>عند شام كاش: امسح QR مدير النظام ثم ضع رقم العملية وارفع الإيصال.</div></li>
+                        <li><span class="step-dot">3</span><div>مدير النظام أو موظف النظام يراجع ويعتمد أو يرفض.</div></li>
+                        <li><span class="step-dot">4</span><div>بعد الموافقة يظهر الرصيد في محفظة الشركة.</div></li>
                     </ul>
                 </div>
             </div>
@@ -229,6 +273,23 @@
                 });
             }
 
+            function syncShamCashPanel() {
+                var panel = document.getElementById('systemAdminShamCashPanel');
+                if (!panel) return;
+                var show = false;
+                var select = document.getElementById('PaymentMethodId');
+                if (select && select.selectedOptions && select.selectedOptions.length) {
+                    show = select.selectedOptions[0].getAttribute('data-sham-cash') === '1';
+                } else {
+                    var manual = document.getElementById('Method');
+                    if (manual && manual.value) {
+                        var v = manual.value;
+                        show = v.indexOf('شام') >= 0 && v.indexOf('كاش') >= 0;
+                    }
+                }
+                panel.style.display = show ? '' : 'none';
+            }
+
             if (window.jQuery && jQuery.fn.select2) {
                 var $pm = jQuery('#PaymentMethodId');
                 if ($pm.length) {
@@ -240,8 +301,13 @@
                         allowClear: true,
                         placeholder: $pm.data('placeholder') || 'اختر طريقة الدفع...'
                     });
+                    $pm.on('change', syncShamCashPanel);
                 }
+            } else {
+                document.getElementById('PaymentMethodId')?.addEventListener('change', syncShamCashPanel);
             }
+            document.getElementById('Method')?.addEventListener('input', syncShamCashPanel);
+            syncShamCashPanel();
         });
     </script>
 }

@@ -1,0 +1,140 @@
+@model IReadOnlyList<RadaTik.Models.NetworkCustomerServiceAiAgent>
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = "موظفو AI";
+    ViewData["BodyClass"] = "cs-settings-page";
+    var departments = CustomerServiceAiOrg.GroupAgents(Model);
+    var currentSlot = ViewBag.CurrentDutySlot as AiDutySlot;
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+<style>
+    .cs-agents-dir { max-width: 1100px; margin: 0 auto; }
+    .cs-agents-dir__hero {
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+        align-items: flex-end; margin-bottom: 1.25rem;
+        padding: 1.15rem 1.25rem; border-radius: 16px;
+        background: linear-gradient(135deg, #f0f6ff 0%, #eef2ff 45%, #f8fafc 100%);
+        border: 1px solid #dbe3ef;
+    }
+    .cs-agents-dir__hero h1 { margin: 0; font-size: 1.45rem; }
+    .cs-agents-dir__hero p { margin: .35rem 0 0; color: #64748b; max-width: 40rem; }
+    .cs-agents-dir__dept { margin-bottom: 1.35rem; }
+    .cs-agents-dir__dept-title {
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
+        align-items: baseline; margin-bottom: .65rem;
+        padding-bottom: .35rem; border-bottom: 1px solid #e2e8f0;
+    }
+    .cs-agents-dir__dept-title h2 { margin: 0; font-size: 1.05rem; color: #0f2744; }
+    .cs-agents-dir__dept-title span { color: #64748b; font-size: .84rem; max-width: 36rem; }
+    .cs-agents-dir__grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem;
+    }
+    .cs-agents-dir__card {
+        display: flex; flex-direction: column; gap: .65rem;
+        padding: 1rem 1.1rem; border-radius: 14px;
+        border: 1px solid #dbe3ef; background: #fff;
+        text-decoration: none; color: inherit;
+        transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+    .cs-agents-dir__card:hover {
+        border-color: #5EEAD4; box-shadow: 0 8px 24px rgba(15, 118, 110, .08);
+        transform: translateY(-1px); color: inherit; text-decoration: none;
+    }
+    .cs-agents-dir__card.is-off { opacity: .72; }
+    .cs-agents-dir__card.is-lead { border-color: #fcd34d; background: linear-gradient(180deg, #fffbeb, #fff); }
+    .cs-agents-dir__role {
+        font-size: .78rem; font-weight: 700; letter-spacing: .02em;
+        color: #0F766E; text-transform: none;
+    }
+    .cs-agents-dir__name { font-size: 1.15rem; font-weight: 700; margin: 0; }
+    .cs-agents-dir__badge {
+        display: inline-flex; align-items: center; gap: .35rem;
+        font-size: .8rem; padding: .2rem .55rem; border-radius: 999px;
+        background: #ecfdf5; color: #047857; width: fit-content;
+    }
+    .cs-agents-dir__badge.is-off { background: #f1f5f9; color: #64748b; }
+    .cs-agents-dir__badge.is-lead { background: #fef3c7; color: #92400e; }
+    .cs-agents-dir__tasks {
+        margin: 0; padding: 0; list-style: none; color: #64748b; font-size: .86rem;
+    }
+    .cs-agents-dir__tasks li {
+        position: relative; padding-inline-start: .85rem; margin-bottom: .25rem;
+    }
+    .cs-agents-dir__tasks li::before {
+        content: "·"; position: absolute; inset-inline-start: 0; color: #94a3b8;
+    }
+    .cs-agents-dir__cta { margin-top: auto; font-size: .9rem; color: #0F766E; font-weight: 600; }
+</style>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<section class="cs-assist cs-agents-dir">
+    <header class="cs-agents-dir__hero">
+        <div>
+            <h1>موظفو AI</h1>
+            <p>
+                دليل الفريق حسب الأقسام — كل قسم برئيس وموظفين تابعين.
+                @if (currentSlot != null)
+                {
+                    <text>الشريحة التنظيمية الآن: <strong>@currentSlot.TitleArabic</strong> (لا توقف الردود).</text>
+                }
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiWorkforce">تنظيم العمل</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiDesk">مكتب المدير</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiTeamReport">تقرير الفريق</a>
+            <a class="btn btn-outline-primary btn-sm" asp-action="Settings">الإعدادات</a>
+        </div>
+    </header>
+
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted">لا يوجد موظفون بعد. افتح الإعدادات لتهيئة الفريق.</p>
+    }
+    else
+    {
+        @foreach (var deptGroup in departments)
+        {
+            <section class="cs-agents-dir__dept">
+                <div class="cs-agents-dir__dept-title">
+                    <h2>@CustomerServiceAiOrg.DepartmentLabelArabic(deptGroup.Key)</h2>
+                    <span>@CustomerServiceAiOrg.DepartmentMissionArabic(deptGroup.Key)</span>
+                </div>
+                <div class="cs-agents-dir__grid">
+                    @foreach (NetworkCustomerServiceAiAgent agent in CustomerServiceAiOrg.OrderWithinDepartment(deptGroup))
+                    {
+                        bool isLead = CustomerServiceAiOrg.IsDepartmentLead(agent.Role);
+                        IReadOnlyList<string> tasks = CustomerServiceIntentRouter.RoleTasksArabic(agent.Role);
+                        <a class="cs-agents-dir__card @(agent.IsEnabled ? null : "is-off") @(isLead ? "is-lead" : null)"
+                           asp-action="AiAgent" asp-route-id="@agent.Id">
+                            <span class="cs-agents-dir__role">@CustomerServiceIntentRouter.RoleLabelArabic(agent.Role)</span>
+                            <h2 class="cs-agents-dir__name">@agent.DisplayName</h2>
+                            <span class="cs-agents-dir__badge @(agent.IsEnabled ? null : "is-off") @(isLead ? "is-lead" : null)">
+                                @(isLead ? "رئيس قسم" : "موظف")
+                                · @(agent.IsEnabled ? "مفعّل" : "معطّل")
+                            </span>
+                            <ul class="cs-agents-dir__tasks">
+                                @foreach (string task in tasks.Take(3))
+                                {
+                                    <li>@task</li>
+                                }
+                            </ul>
+                            <span class="cs-agents-dir__cta">فتح مساحة العمل ←</span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+    }
+</section>

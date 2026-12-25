@@ -2,12 +2,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using global::RadaTik.Constants;
 using global::RadaTik.Data;
-using global::RadaTik.Helpers;
 using global::RadaTik.Models;
 using global::RadaTik.Security;
+using global::RadaTik.Services.CollectionPoint;
 
 namespace RadaTik.Areas.SystemAdmin.Controllers;
 
@@ -17,16 +16,16 @@ public class CollectionPointTopUpRequestsController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly ILogger<CollectionPointTopUpRequestsController> _logger;
+    private readonly ICollectionPointTopUpApprovalService _approvalService;
 
     public CollectionPointTopUpRequestsController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        ILogger<CollectionPointTopUpRequestsController> logger)
+        ICollectionPointTopUpApprovalService approvalService)
     {
         _context = context;
         _userManager = userManager;
-        _logger = logger;
+        _approvalService = approvalService;
     }
 
     /// <summary>
@@ -36,10 +35,7 @@ public class CollectionPointTopUpRequestsController : Controller
     public IActionResult Index(CollectionPointTopUpStatus? status = null)
     {
         // Backward compatibility: redirect to the consolidated page
-        return RedirectToAction(
-            "Index",
-            "FundingRequests",
-            new { area = "SystemAdmin", tab = "collectionPoints", collectionPointStatus = status });
+        return RedirectToFundingRequestsIndex(status);
     }
 
     [HttpGet]
@@ -82,96 +78,29 @@ public class CollectionPointTopUpRequestsController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
 
-        try
+        CollectionPointTopUpApprovalResult result =
+            await _approvalService.ApproveSystemAdminAsync(id, currentUser.Id, adminNotes);
+
+        if (result.NotFound)
         {
-            await using IDbContextTransaction tx = await _context.Database.BeginTransactionAsync();
-
-            CollectionPointTopUpRequest? req = await _context.CollectionPointTopUpRequests
-                .Include(r => r.PaymentMethod)
-                .Include(r => r.CollectionPointAccount).ThenInclude(a => a!.User)
-                .FirstOrDefaultAsync(r => r.Id == id);
-
-            if (req == null)
-            {
-                return NotFound();
-            }
-
-            if (req.RequestTargetType != CollectionPointTopUpTarget.SystemAdmin)
-            {
-                TempData["Error"] = "هذا الطلب موجه لمدير الشركة وليس لمدير النظام.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            if (req.Status != CollectionPointTopUpStatus.Pending)
-            {
-                TempData["Error"] = "لا يمكن الموافقة على طلب غير معلّق.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            if (string.IsNullOrWhiteSpace(req.ReferenceNumber) || string.IsNullOrWhiteSpace(req.ReceiptImagePath))
-            {
-                TempData["Error"] = "لا يمكن الموافقة: الطلب ناقص بيانات الإيصال (رقم المرجع + صورة الإيصال).";
-                return RedirectToAction(nameof(Index));
-            }
-
-            DateTime now = DateTime.Now;
-            CollectionPointAccount account = req.CollectionPointAccount!;
-            account.Balance += req.Amount;
-            account.UpdatedAt = now;
-
-            req.Status = CollectionPointTopUpStatus.Approved;
-            req.ProcessedByUserId = currentUser.Id;
-            req.ProcessedAt = now;
-            req.AdminNotes = adminNotes?.Trim();
-
-            await _context.SaveChangesAsync();
-
-            // إذا كانت طريقة الدفع "كاش" -> إيداع تلقائي في خزنة مدير النظام (نقد باليد)
-            if (req.PaymentMethodId.HasValue && req.PaymentMethod?.IsCash == true)
-            {
-                CashBox? cashBox = await CashBoxHelper.GetOrCreateCashBoxAsync(_context, CashBoxOwnerType.SystemAdmin, 0);
-                if (cashBox != null)
-                {
-                    bool alreadyDeposited = await _context.CashBoxDeposits
-                        .AnyAsync(d => d.CollectionPointTopUpRequestId == req.Id);
-                    if (!alreadyDeposited)
-                    {
-                        decimal balanceBeforeCash = cashBox.Balance;
-                        cashBox.Balance = balanceBeforeCash + req.Amount;
-                        cashBox.UpdatedAt = now;
-
-                        _context.CashBoxDeposits.Add(new CashBoxDeposit
-                        {
-                            CashBoxId = cashBox.Id,
-                            Amount = req.Amount,
-                            DepositedAt = now,
-                            DepositedByUserId = currentUser.Id,
-                            PaymentMethodId = req.PaymentMethodId,
-                            CollectionPointTopUpRequestId = req.Id,
-                            Notes = $"قبض كاش مقابل تغذية رصيد نقطة تحصيل: {account.User?.UserName ?? account.UserId} (طلب #{req.Id}) — مرجع: {req.ReferenceNumber}",
-                            BalanceBefore = balanceBeforeCash,
-                            BalanceAfter = cashBox.Balance
-                        });
-
-                        await _context.SaveChangesAsync();
-                    }
-                }
-            }
-
-            await tx.CommitAsync();
-
-            _logger.LogInformation("مدير النظام وافق على طلب تغذية رصيد #{Id} لنقطة التحصيل {UserName} بمبلغ {Amount}",
-                id, account.User?.UserName, req.Amount);
-
-            TempData["Success"] = $"تمت الموافقة على الطلب وإضافة {req.Amount:N0} ل.س إلى رصيد نقطة التحصيل.";
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to approve collection point top-up request.");
-            TempData["Error"] = "تعذر تنفيذ الموافقة.";
+            return NotFound();
         }
 
-        return RedirectToAction(nameof(Index));
+        if (!string.IsNullOrWhiteSpace(result.InfoMessage))
+        {
+            TempData["Error"] = result.InfoMessage;
+            return RedirectToFundingRequestsIndex(CollectionPointTopUpStatus.Pending);
+        }
+
+        if (!result.Success)
+        {
+            TempData["Error"] = result.ErrorMessage ?? "تعذر تنفيذ الموافقة.";
+            return RedirectToFundingRequestsIndex(CollectionPointTopUpStatus.Pending);
+        }
+
+        TempData["Success"] =
+            $"تمت الموافقة على الطلب وإضافة {result.Amount:N0} ل.س إلى رصيد نقطة التحصيل.";
+        return RedirectToFundingRequestsIndex(CollectionPointTopUpStatus.Pending);
     }
 
     [HttpPost]
@@ -184,35 +113,41 @@ public class CollectionPointTopUpRequestsController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
 
-        CollectionPointTopUpRequest? req = await _context.CollectionPointTopUpRequests
-            .Include(r => r.CollectionPointAccount)
-            .FirstOrDefaultAsync(r => r.Id == id);
+        CollectionPointTopUpApprovalResult result =
+            await _approvalService.RejectSystemAdminAsync(id, currentUser.Id, adminNotes);
 
-        if (req == null)
+        if (result.NotFound)
         {
             return NotFound();
         }
 
-        if (req.RequestTargetType != CollectionPointTopUpTarget.SystemAdmin)
+        if (!string.IsNullOrWhiteSpace(result.InfoMessage))
         {
-            TempData["Error"] = "هذا الطلب موجه لمدير الشركة وليس لمدير النظام.";
-            return RedirectToAction(nameof(Index));
+            TempData["Error"] = result.InfoMessage;
+            return RedirectToFundingRequestsIndex(CollectionPointTopUpStatus.Pending);
         }
 
-        if (req.Status != CollectionPointTopUpStatus.Pending)
+        if (!result.Success)
         {
-            TempData["Error"] = "لا يمكن رفض طلب غير معلّق.";
-            return RedirectToAction(nameof(Index));
+            TempData["Error"] = result.ErrorMessage ?? "تعذر رفض الطلب.";
+            return RedirectToFundingRequestsIndex(CollectionPointTopUpStatus.Pending);
         }
-
-        req.Status = CollectionPointTopUpStatus.Rejected;
-        req.ProcessedByUserId = currentUser.Id;
-        req.ProcessedAt = DateTime.Now;
-        req.AdminNotes = adminNotes?.Trim();
-
-        await _context.SaveChangesAsync();
 
         TempData["Success"] = AppMessages.OperationSuccess;
-        return RedirectToAction(nameof(Index));
+        return RedirectToFundingRequestsIndex(CollectionPointTopUpStatus.Pending);
     }
+
+    /// <summary>
+    /// يمنع تسرّب action الحالي (مثل Approve) إلى مسار fundingRequests/{action}.
+    /// </summary>
+    private IActionResult RedirectToFundingRequestsIndex(CollectionPointTopUpStatus? collectionPointStatus = null) =>
+        RedirectToAction(
+            "Index",
+            "FundingRequests",
+            new
+            {
+                area = "SystemAdmin",
+                tab = "collectionPoints",
+                collectionPointStatus
+            });
 }

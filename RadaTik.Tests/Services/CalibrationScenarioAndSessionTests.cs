@@ -40,6 +40,15 @@ public sealed class CalibrationScenarioOptionsTests
 public sealed class CalibrationSessionStoreTests
 {
     [Fact]
+    public void NewCode_UsesTenUnambiguousCharacters()
+    {
+        string code = CalibrationSessionStore.NewCode();
+        Assert.Equal(10, code.Length);
+        Assert.Matches("^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]+$", code);
+        Assert.NotEqual(code, CalibrationSessionStore.NewCode());
+    }
+
+    [Fact]
     public void Create_And_ToSnapshot_WorksWithoutDatabase()
     {
         var store = new CalibrationSessionStore();

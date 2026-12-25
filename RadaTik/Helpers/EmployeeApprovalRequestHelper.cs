@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using RadaTik.Models;
 using RadaTik.Security;
 
@@ -41,8 +42,10 @@ public sealed class ClientApprovalPayload
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public string? PowerSource { get; set; }
+    public string? SecondaryPowerSource { get; set; }
     public string? Building { get; set; }
     public string? Floor { get; set; }
+    public string? Apartment { get; set; }
     public int? ReceiverId { get; set; }
     public int? MikroTikServerId { get; set; }
     public DateTime? ServiceStartDate { get; set; }
@@ -67,7 +70,16 @@ public static class EmployeeApprovalStates
 public static class EmployeeApprovalRequestHelper
 {
     private const string Prefix = "EMP_REQ:";
-    private const int MaxNotesLength = 980;
+    /// <summary>
+    /// يجب أن يبقى أقل من <see cref="NetworkServiceRequest.Notes"/> (4000).
+    /// الترميز القديم كان يضاعف الحجم بسبب Uri.EscapeDataString على العربية.
+    /// </summary>
+    private const int MaxNotesLength = 3900;
+
+    private static readonly JsonSerializerOptions PayloadJsonOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
 
     public static string BuildReceiverCreate(int receiverId) =>
         $"{Prefix}RECEIVER_CREATE:{receiverId}";
@@ -147,7 +159,11 @@ public static class EmployeeApprovalRequestHelper
 
         if (parts.Length == 4 && !string.IsNullOrWhiteSpace(parts[3]))
         {
-            payloadJson = Uri.UnescapeDataString(parts[3]);
+            // دعم الحمولة القديمة المرمّزة + الحمولة الجديدة JSON مباشرة.
+            string raw = parts[3];
+            payloadJson = raw.Contains('%', StringComparison.Ordinal)
+                ? Uri.UnescapeDataString(raw)
+                : raw;
         }
 
         return true;
@@ -172,9 +188,10 @@ public static class EmployeeApprovalRequestHelper
 
     private static string? BuildWithPayload<T>(string token, int entityId, T payload)
     {
-        var json = JsonSerializer.Serialize(payload);
-        var encoded = Uri.EscapeDataString(json);
-        var value = $"{Prefix}{token}:{entityId}:{encoded}";
+        // لا نستخدم Uri.EscapeDataString: JSON بعد المعرّف يقبل ':' عبر Split(..., 4)،
+        // والترميز كان يضخّم العربية حتى يتجاوز حد Notes بسرعة.
+        var json = JsonSerializer.Serialize(payload, PayloadJsonOptions);
+        var value = $"{Prefix}{token}:{entityId}:{json}";
         return value.Length <= MaxNotesLength ? value : null;
     }
 }

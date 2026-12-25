@@ -4,58 +4,105 @@
    ============================================ */
 
 :root {
-    /* Primary Colors - الألوان الرئيسية */
-    --primary: #0066CC;
-    --primary-dark: #004C99;
-    --primary-light: #3399FF;
-    --primary-gradient: linear-gradient(135deg, #0066CC 0%, #004C99 100%);
+    /* ============================================
+       نظرية الألوان 60 / 30 / 10 — الوضع النهاري
+       60% Dominant  : مساحة الصفحة
+       30% Secondary : بطاقات / هيدر / كروم
+       10% Accent    : أزرار / روابط / تمييز
+       ============================================ */
+    --color-60: #F3F7F5;
+    --color-30: #FFFFFF;
+    --color-30-soft: #E7F0ED;
+    --color-30-chrome: #0D5C56;
+    --color-10: #0F766E;
+    --color-10-hover: #0B5C56;
+    --color-10-active: #094A46;
+    --color-10-soft: #D8F3EE;
+
+    /* BrandKit RADATIK — مربوط بقاعدة 60/30/10 */
+    --rt-navy: var(--color-10);
+    --rt-amber: #D7832E;
+    --rt-gray: #6B7280;
+    --rt-paper: var(--color-60);
+    --rt-ink: #10141C;
+    --rt-neon-blue: #2DD4BF;
+    --rt-neon-amber: #FFB03A;
+    --rt-word-on-dark: #F4F8FF;
+    --rt-tag-on-dark: #C5D0DC;
+
+    /* Primary = 10% Accent */
+    --primary: var(--color-10);
+    --primary-dark: var(--color-10-hover);
+    --primary-light: #14B8A6;
+    --primary-gradient: linear-gradient(135deg, var(--color-10) 0%, var(--color-10-hover) 100%);
+    --bs-primary: #0F766E;
+    --bs-primary-rgb: 15, 118, 110;
+    --bs-link-color: #0F766E;
+    --bs-link-hover-color: #0B5C56;
+    --bs-focus-ring-color: rgba(15, 118, 110, 0.25);
+    --bs-info: #0F766E;
+    --bs-info-rgb: 15, 118, 110;
     
-    /* Secondary Colors - الألوان الثانوية */
-    --secondary: #6C757D;
-    --secondary-dark: #545B62;
-    --secondary-light: #ADB5BD;
+    /* Secondary = دعم محايد ضمن طبقة الـ 30% */
+    --secondary: #64748B;
+    --secondary-dark: #475569;
+    --secondary-light: #94A3B8;
     
-    /* Accent Colors - ألوان التمييز */
-    --accent: #00B4D8;
-    --accent-dark: #0096B4;
-    --accent-light: #48CAE4;
+    /* Accent = نفس الـ 10% */
+    --accent: var(--color-10);
+    --accent-dark: var(--color-10-hover);
+    --accent-light: #14B8A6;
     
-    /* Status Colors - ألوان الحالة */
-    --success: #00C853;
-    --success-dark: #00A844;
-    --success-light: #69F0AE;
-    --success-bg: rgba(0, 200, 83, 0.1);
+    /* Status Colors — تعبئة آمنة للنص الأبيض (تباين ≥ 4.5:1 تقريباً) */
+    --success: #047857;
+    --success-dark: #065F46;
+    --success-light: #34D399;
+    --success-bg: rgba(4, 120, 87, 0.12);
     
-    --warning: #FF9800;
-    --warning-dark: #F57C00;
-    --warning-light: #FFB74D;
-    --warning-bg: rgba(255, 152, 0, 0.1);
+    --warning: #B45309;
+    --warning-dark: #9A3412;
+    --warning-light: #F59E0B;
+    --warning-bg: rgba(180, 83, 9, 0.12);
     
-    --danger: #F44336;
-    --danger-dark: #D32F2F;
-    --danger-light: #EF5350;
-    --danger-bg: rgba(244, 67, 54, 0.1);
+    --danger: #B91C1C;
+    --danger-dark: #991B1B;
+    --danger-light: #F87171;
+    --danger-bg: rgba(185, 28, 28, 0.12);
     
-    --info: #2196F3;
-    --info-dark: #1976D2;
-    --info-light: #64B5F6;
-    --info-bg: rgba(33, 150, 243, 0.1);
+    --info: var(--color-10);
+    --info-dark: var(--color-10-hover);
+    --info-light: #14B8A6;
+    --info-bg: color-mix(in srgb, var(--color-10) 12%, transparent);
+
+    /* نص على الأزرار الممتلئة */
+    --text-on-success: #FFFFFF;
+    --text-on-warning: #FFFFFF;
+    --text-on-danger: #FFFFFF;
+    --text-on-info: #FFFFFF;
+    --btn-success-bg: #047857;
+    --btn-success-bg-hover: #065F46;
+    --btn-warning-bg: #B45309;
+    --btn-warning-bg-hover: #9A3412;
+    --btn-danger-bg: #B91C1C;
+    --btn-danger-bg-hover: #991B1B;
+    --btn-info-bg: var(--color-10);
+    --btn-info-bg-hover: var(--color-10-hover);
 
     /* Alert System - هوية موحدة للتنبيهات */
     --alert-radius: 10px;
     --alert-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
-    --alert-success-bg: rgba(0, 200, 83, 0.11);
-    --alert-success-border: rgba(0, 168, 68, 0.45);
-    --alert-success-text: #0f7a42;
-    --alert-warning-bg: rgba(255, 152, 0, 0.14);
-    --alert-warning-border: rgba(245, 124, 0, 0.45);
-    --alert-warning-text: #9a5a00;
-    --alert-danger-bg: rgba(244, 67, 54, 0.12);
-    --alert-danger-border: rgba(211, 47, 47, 0.5);
-    --alert-danger-text: #b42318;
-    --alert-info-bg: rgba(33, 150, 243, 0.12);
-    --alert-info-border: rgba(25, 118, 210, 0.45);
-    --alert-info-text: #0f5ea8;
+    --alert-success-bg: rgba(4, 120, 87, 0.12);
+    --alert-success-border: rgba(4, 120, 87, 0.4);
+    --alert-success-text: #065F46;
+    --alert-warning-bg: rgba(180, 83, 9, 0.12);
+    --alert-warning-border: rgba(180, 83, 9, 0.4);
+    --alert-warning-text: #9A3412;
+    --alert-danger-bg: rgba(185, 28, 28, 0.12);
+    --alert-danger-border: rgba(185, 28, 28, 0.45);
+    --alert-danger-text: #991B1B;
+    --alert-info-bg: rgba(15, 118, 110, 0.12);
+    --alert-info-border: rgba(15, 118, 110, 0.4);
+    --alert-info-text: #0D5F59;
 
     /* Badges & Pills - هوية موحدة */
     --badge-radius: 999px;
@@ -66,28 +113,33 @@
     --badge-neutral-border: rgba(108, 117, 125, 0.28);
     --badge-neutral-text: #495057;
     
-    /* Background Colors - ألوان الخلفية */
-    --bg-body: #F0F4F8;
-    --bg-card: #FFFFFF;
-    --bg-sidebar: #1A237E;
-    --bg-header: #FFFFFF;
-    --bg-hover: #F5F7FA;
-    --bg-selected: #E3F2FD;
+    /* Backgrounds — 60 page / 30 surface / chrome */
+    --bg-body: var(--color-60);
+    --bg-card: var(--color-30);
+    --bg-sidebar: var(--color-30-chrome);
+    --bg-header: var(--color-30);
+    --bg-hover: var(--color-30-soft);
+    --bg-selected: var(--color-10-soft);
+    --bg-elevated: var(--color-30);
+    --bg-muted: var(--color-30-soft);
     
     /* Text Colors - ألوان النص */
-    --text-primary: #1A202C;
-    --text-secondary: #4A5568;
-    --text-muted: #718096;
-    --text-light: #A0AEC0;
+    --text-primary: #10141C;
+    --text-secondary: #3A4452;
+    --text-muted: #64748B;
+    --text-light: #94A3B8;
     --text-white: #FFFFFF;
     --text-on-primary: #FFFFFF;
-    --text-contrast: #0F172A;
+    --text-contrast: #10141C;
+    --btn-primary-bg: var(--color-10);
+    --btn-primary-bg-hover: var(--color-10-hover);
+    --btn-primary-bg-active: var(--color-10-active);
     
     /* Border Colors - ألوان الحدود */
-    --border-color: #E2E8F0;
-    --border-light: #EDF2F7;
-    --border-focus: var(--primary);
-    --border-strong: #CBD5E1;
+    --border-color: #D7E3DF;
+    --border-light: #E8F0ED;
+    --border-focus: var(--color-10);
+    --border-strong: #B7CBC4;
     
     /* Shadows - الظلال */
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -113,9 +165,9 @@
     --transition-slow: 0.4s ease;
 
     /* Scrollbar - شريط التمرير (Global) */
-    --scrollbar-track: rgba(15, 107, 255, 0.08);
-    --scrollbar-thumb: rgba(15, 107, 255, 0.42);
-    --scrollbar-thumb-hover: rgba(15, 107, 255, 0.62);
+    --scrollbar-track: color-mix(in srgb, var(--color-10) 8%, transparent);
+    --scrollbar-thumb: color-mix(in srgb, var(--color-10) 42%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--color-10) 62%, transparent);
     
     /* Spacing - المسافات */
     --spacing-xs: 0.25rem;
@@ -137,36 +189,52 @@
     
     /* Layout - التخطيط */
     --sidebar-width: 280px;
-    --sidebar-collapsed: 70px;
-    --header-height: 70px;
+    --sidebar-collapsed: 78px;
+    --header-height: 64px;
 
     /* Dropdowns & Tables */
-    --dropdown-bg: #FFFFFF;
-    --dropdown-item-hover: #F8FAFC;
-    --table-head-bg: #EEF4FF;
-    --table-row-hover: #F8FBFF;
-    --table-card-bg: #FFFFFF;
-    --table-card-border: #DCE6F5;
+    --dropdown-bg: var(--color-30);
+    --dropdown-item-hover: var(--color-30-soft);
+    --table-head-bg: var(--color-10-soft);
+    --table-row-hover: color-mix(in srgb, var(--color-10) 5%, var(--color-30));
+    --table-card-bg: var(--color-30);
+    --table-card-border: color-mix(in srgb, var(--color-10) 16%, transparent);
 }
 
-/* Dark Mode - الوضع الليلي */
+/* ============================================
+   نظرية الألوان 60 / 30 / 10 — الوضع الليلي
+   60% Dominant  : خلفية الصفحة الداكنة
+   30% Secondary : أسطح مرتفعة / هيدر / سايدبار
+   10% Accent    : تمييز نيون + أزرار ممتلئة
+   ============================================ */
 [data-theme="dark"] {
-    --bg-body: #0F172A;
-    --bg-card: #1E293B;
-    --bg-sidebar: #0F172A;
-    --bg-header: #1E293B;
-    --bg-hover: #334155;
-    --bg-selected: #1E3A5F;
+    --color-60: #071210;
+    --color-30: #12201C;
+    --color-30-soft: #1A2C27;
+    --color-30-chrome: #0B3D38;
+    --color-10: #2DD4BF;
+    --color-10-hover: #5EEAD4;
+    --color-10-active: #14B8A6;
+    --color-10-soft: rgba(45, 212, 191, 0.14);
+
+    --bg-body: var(--color-60);
+    --bg-card: var(--color-30);
+    --bg-sidebar: var(--color-30-chrome);
+    --bg-header: var(--color-30);
+    --bg-hover: var(--color-30-soft);
+    --bg-selected: var(--color-10-soft);
+    --bg-elevated: var(--color-30-soft);
+    --bg-muted: var(--color-30-soft);
     
-    --text-primary: #F8FAFC;
-    --text-secondary: #E2E8F0;
-    --text-muted: #B8C5D7;
-    --text-light: #64748B;
-    --text-contrast: #F8FAFC;
+    --text-primary: #F4F8FF;
+    --text-secondary: #D5E0DC;
+    --text-muted: #A7B8B2;
+    --text-light: #7B9089;
+    --text-contrast: #F4F8FF;
     
-    --border-color: #334155;
-    --border-light: #475569;
-    --border-strong: #5B6C84;
+    --border-color: #2A3F39;
+    --border-light: #334A43;
+    --border-strong: #456057;
     
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow: 0 4px 6px rgba(0, 0, 0, 0.4);
@@ -175,24 +243,59 @@
     --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
     --shadow-dropdown: 0 18px 38px rgba(2, 6, 23, 0.58);
     
-    --primary: #60A5FA;
-    --primary-dark: #3B82F6;
-    --primary-light: #93C5FD;
+    --primary: var(--color-10);
+    --primary-dark: var(--color-10-hover);
+    --primary-light: #5EEAD4;
+    --accent: var(--color-10);
+    --accent-dark: var(--color-10-active);
+    --accent-light: #5EEAD4;
+    --bs-primary: #2DD4BF;
+    --bs-primary-rgb: 45, 212, 191;
+    --bs-link-color: #2DD4BF;
+    --bs-link-hover-color: #5EEAD4;
+    --bs-focus-ring-color: rgba(45, 212, 191, 0.35);
+    --bs-info: #2DD4BF;
+    --bs-info-rgb: 45, 212, 191;
+    /* روابط نيون داكنة النص على التعبئة — الأزرار الممتلئة أبيض على أخضر عميق */
+    --text-on-primary: #06201C;
+    --btn-primary-bg: #0F766E;
+    --btn-primary-bg-hover: #14B8A6;
+    --btn-primary-bg-active: #0B5C56;
+    --text-on-success: #FFFFFF;
+    --text-on-warning: #FFFFFF;
+    --text-on-danger: #FFFFFF;
+    --text-on-info: #FFFFFF;
+    --btn-success-bg: #047857;
+    --btn-success-bg-hover: #059669;
+    --btn-warning-bg: #B45309;
+    --btn-warning-bg-hover: #C2410C;
+    --btn-danger-bg: #B91C1C;
+    --btn-danger-bg-hover: #DC2626;
+    --btn-info-bg: #0F766E;
+    --btn-info-bg-hover: #0F766E;
+    --success: #34D399;
+    --success-dark: #6EE7B7;
+    --warning: #FBBF24;
+    --warning-dark: #F59E0B;
+    --danger: #F87171;
+    --danger-dark: #FCA5A5;
+    --info: #2DD4BF;
+    --info-dark: #5EEAD4;
 
     /* Alert System - Dark mode */
     --alert-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-    --alert-success-bg: rgba(0, 200, 83, 0.16);
-    --alert-success-border: rgba(105, 240, 174, 0.38);
-    --alert-success-text: #86efac;
-    --alert-warning-bg: rgba(255, 152, 0, 0.18);
-    --alert-warning-border: rgba(255, 183, 77, 0.4);
-    --alert-warning-text: #ffd08a;
-    --alert-danger-bg: rgba(244, 67, 54, 0.18);
-    --alert-danger-border: rgba(239, 83, 80, 0.42);
-    --alert-danger-text: #ffb4ae;
-    --alert-info-bg: rgba(33, 150, 243, 0.18);
-    --alert-info-border: rgba(100, 181, 246, 0.4);
-    --alert-info-text: #9ad0ff;
+    --alert-success-bg: rgba(4, 120, 87, 0.22);
+    --alert-success-border: rgba(52, 211, 153, 0.42);
+    --alert-success-text: #A7F3D0;
+    --alert-warning-bg: rgba(180, 83, 9, 0.22);
+    --alert-warning-border: rgba(251, 191, 36, 0.42);
+    --alert-warning-text: #FDE68A;
+    --alert-danger-bg: rgba(185, 28, 28, 0.22);
+    --alert-danger-border: rgba(248, 113, 113, 0.42);
+    --alert-danger-text: #FECACA;
+    --alert-info-bg: rgba(15, 118, 110, 0.22);
+    --alert-info-border: rgba(56, 189, 248, 0.42);
+    --alert-info-text: #A7F3D0;
 
     --badge-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
     --badge-neutral-bg: rgba(148, 163, 184, 0.2);
@@ -201,13 +304,13 @@
 
     /* Scrollbar - شريط التمرير (Global - Dark) */
     --scrollbar-track: rgba(148, 163, 184, 0.12);
-    --scrollbar-thumb: rgba(96, 165, 250, 0.46);
-    --scrollbar-thumb-hover: rgba(147, 197, 253, 0.68);
+    --scrollbar-thumb: rgba(45, 212, 191, 0.46);
+    --scrollbar-thumb-hover: rgba(45, 212, 191, 0.68);
 
-    --dropdown-bg: #172235;
-    --dropdown-item-hover: #22324A;
-    --table-head-bg: #1E2F46;
-    --table-row-hover: #20324A;
-    --table-card-bg: #16263A;
-    --table-card-border: #2B3F5E;
+    --dropdown-bg: var(--color-30);
+    --dropdown-item-hover: var(--color-30-soft);
+    --table-head-bg: color-mix(in srgb, var(--color-10) 12%, var(--color-30));
+    --table-row-hover: var(--color-30-soft);
+    --table-card-bg: var(--color-30);
+    --table-card-border: #2A3F39;
 }

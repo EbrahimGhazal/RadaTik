@@ -9,10 +9,14 @@ namespace RadaTik.Services.SectorRadio;
 public sealed class MikroTikSectorRadioAdapter : ISectorRadioAdapter
 {
     private readonly ILogger<MikroTikSectorRadioAdapter> _logger;
+    private readonly MikroTikConnectionSupport _connectionSupport;
 
-    public MikroTikSectorRadioAdapter(ILogger<MikroTikSectorRadioAdapter> logger)
+    public MikroTikSectorRadioAdapter(
+        ILogger<MikroTikSectorRadioAdapter> logger,
+        MikroTikConnectionSupport connectionSupport)
     {
         _logger = logger;
+        _connectionSupport = connectionSupport;
     }
 
     public Task<SectorRadioMetricsResult> ReadMetricsAsync(
@@ -22,10 +26,10 @@ public sealed class MikroTikSectorRadioAdapter : ISectorRadioAdapter
     {
         try
         {
-            using ITikConnection connection = ConnectionFactory.CreateConnection(TikConnectionType.Api);
-            connection.SendTimeout = MikroTikConnectionSupport.DefaultSendTimeoutMs;
-            connection.ReceiveTimeout = MikroTikConnectionSupport.DefaultReceiveTimeoutMs;
-            connection.Open(server.Host, server.Port, server.User, server.Pass);
+            using ITikConnection connection = _connectionSupport.CreateConnectionWithRetry(
+                server,
+                maxRetries: 1,
+                verifyWithResourcePrint: false);
 
             // PoC strategy:
             // 1) Try reading wireless metrics directly from MikroTik radio interface.
@@ -61,10 +65,10 @@ public sealed class MikroTikSectorRadioAdapter : ISectorRadioAdapter
     {
         try
         {
-            using ITikConnection connection = ConnectionFactory.CreateConnection(TikConnectionType.Api);
-            connection.SendTimeout = MikroTikConnectionSupport.DefaultSendTimeoutMs;
-            connection.ReceiveTimeout = MikroTikConnectionSupport.DefaultReceiveTimeoutMs;
-            connection.Open(server.Host, server.Port, server.User, server.Pass);
+            using ITikConnection connection = _connectionSupport.CreateConnectionWithRetry(
+                server,
+                maxRetries: 1,
+                verifyWithResourcePrint: false);
 
             string? interfaceName = GetPreferredWirelessInterface(connection, sector);
             SectorRadioMetricsResult? monitor = null;

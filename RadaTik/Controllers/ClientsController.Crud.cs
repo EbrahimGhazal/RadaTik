@@ -24,7 +24,9 @@ namespace RadaTik.Controllers
         // GET: Clients/Create
         [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
         [RequirePermission("Clients.Create")]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(
+            [FromServices] RadaTik.Services.Payments.ISmartPaySettingsService smartPay,
+            CancellationToken ct)
         {
             var user = await _userManager.GetUserAsync(User);
             var networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
@@ -35,10 +37,12 @@ namespace RadaTik.Controllers
                 return RedirectToAction("Index", "Network");
             }
 
+            var options = await smartPay.GetOptionsForNetworkAsync(networkId.Value, ct);
             var client = new Client
             {
                 ServiceStartDate = DateTime.Now.Date,
-                AccountExpirationDate = DateTime.Now.Date.AddMonths(1)
+                AccountExpirationDate = RadaTik.Domain.CollectionPoint.SubscriptionRenewalMath
+                    .ResolveDefaultNewClientExpiration(DateTime.Now, options.EffectiveUnifiedEnd)
             };
             ApplyCreateFormViewData(await _app.FormViewData.BuildCreateFormDataAsync(networkId.Value, client));
             IList<string> createRoles = user != null
@@ -56,7 +60,11 @@ namespace RadaTik.Controllers
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
         [RequirePermission("Clients.Create")]
-        public async Task<IActionResult> Create([Bind("Id,Name,SID,UserName,Password,ProfileId,PhoneNumber,ResidenceAddress,Occupation,Workplace,Latitude,Longitude,PowerSource,Building,Floor,IsActive,ReceiverId,Service,Address,MikroTikServerId,ServiceStartDate,AccountExpirationDate,IsVip,VipNote,VipBenefitKind,VipDiscountPercent")] Client client, string? dbUserName, string? dbPassword)
+        public async Task<IActionResult> Create(
+            [Bind("Id,Name,SID,UserName,Password,ProfileId,PhoneNumber,ResidenceAddress,Occupation,Workplace,Latitude,Longitude,PowerSource,Building,Floor,IsActive,ReceiverId,Service,Address,MikroTikServerId,ServiceStartDate,AccountExpirationDate,IsVip,VipNote,VipBenefitKind,VipDiscountPercent")] Client client,
+            string? dbUserName,
+            string? dbPassword,
+            bool acknowledgeOtherCompanyPhone = false)
         {
             var user = await _userManager.GetUserAsync(User);
             var networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
@@ -77,6 +85,7 @@ namespace RadaTik.Controllers
                     networkId.Value,
                     invalidRoles.Contains(RoleNames.NetworkAdministrator)
                     || invalidRoles.Contains(RoleNames.SystemAdministrator));
+                ViewBag.AcknowledgeOtherCompanyPhone = acknowledgeOtherCompanyPhone;
                 return View(client);
             }
 
@@ -100,8 +109,9 @@ namespace RadaTik.Controllers
                 DbPassword = dbPassword,
                 NetworkId = networkId.Value,
                 ActorUserId = user.Id,
-                IsEmployee = isEmployee
-            });
+                IsEmployee = isEmployee,
+                AcknowledgeOtherCompanyPhone = acknowledgeOtherCompanyPhone
+            }, HttpContext.RequestAborted);
 
             switch (outcome.Status)
             {
@@ -152,6 +162,8 @@ namespace RadaTik.Controllers
             var client = await _context.Clients
                 .Where(c => c.NetworkId == networkId.Value)
                 .Include(c => c.Profile)
+                .Include(c => c.MikroTikServer)
+                .Include(c => c.ActiveServingServer)
                 .Include(c => c.Receiver)
                     .ThenInclude(r => r!.Sector)
                 .FirstOrDefaultAsync(c => c.Id == id);
@@ -170,7 +182,8 @@ namespace RadaTik.Controllers
             var linkedUser = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.ClientId == client.Id);
             ViewBag.DbUserName = linkedUser?.UserName ?? client.UserName;
             ViewBag.IsEmployee = isEmployee;
-            ViewBag.ApplyMikroTikChanges = false;
+            ViewBag.ApplyMikroTikChanges = !isEmployee;
+            ViewBag.EditSummaryClient = client;
             await SetVipBenefitViewBagAsync(networkId.Value, !isEmployee);
             return View(client);
         }
@@ -182,10 +195,11 @@ namespace RadaTik.Controllers
         [RequirePermission("Clients.Edit")]
         public async Task<IActionResult> Edit(
             int id,
-            [Bind("Id,Name,SID,UserName,Password,ProfileId,PhoneNumber,ResidenceAddress,Occupation,Workplace,Latitude,Longitude,PowerSource,Building,Floor,ServiceStartDate,CreatedDate,IsActive,ReceiverId,Service,Address,Uptime,ConnectionStatus,MacAddress,MikroTikServerId,AccountExpirationDate,IsVip,VipNote,VipBenefitKind,VipDiscountPercent")] Client client,
+            [Bind("Id,Name,SID,UserName,Password,ProfileId,PhoneNumber,ResidenceAddress,Occupation,Workplace,Latitude,Longitude,PowerSource,SecondaryPowerSource,Building,Floor,Apartment,ServiceStartDate,CreatedDate,IsActive,ReceiverId,Service,Address,Uptime,ConnectionStatus,MacAddress,MikroTikServerId,AccountExpirationDate,AccountCurrency,IsVip,VipNote,VipBenefitKind,VipDiscountPercent")] Client client,
             string? dbUserName,
             string? dbPassword,
-            bool applyMikroTikChanges = false)
+            bool applyMikroTikChanges = false,
+            bool acknowledgeOtherCompanyPhone = false)
         {
             if (id != client.Id)
             {
@@ -205,12 +219,19 @@ namespace RadaTik.Controllers
             bool isEmployee = (userRoles.Contains(RoleNames.CompanyEmployee) || userRoles.Contains(RoleNames.EmployeeLegacy)) &&
                               !userRoles.Contains(RoleNames.NetworkAdministrator);
 
+            // كلمة مرور MikroTik اختيارية عند التعديل: الفراغ يعني الإبقاء على الحالية، ولا تُعاد في النموذج.
+            if (string.IsNullOrWhiteSpace(client.Password))
+            {
+                ModelState.Remove(nameof(Client.Password));
+            }
+
             if (!ModelState.IsValid || currentUser == null)
             {
                 ApplyEditFormViewData(await _app.FormViewData.BuildEditFormDataAsync(networkId.Value, client));
                 ViewBag.DbUserName = string.IsNullOrWhiteSpace(dbUserName) ? client.UserName : dbUserName;
                 ViewBag.IsEmployee = isEmployee;
                 ViewBag.ApplyMikroTikChanges = applyMikroTikChanges && !isEmployee;
+                await LoadEditSummaryClientAsync(id, networkId.Value);
                 await SetVipBenefitViewBagAsync(networkId.Value, !isEmployee);
                 return View(client);
             }
@@ -224,7 +245,8 @@ namespace RadaTik.Controllers
                 NetworkId = networkId.Value,
                 ActorUserId = currentUser.Id,
                 IsEmployee = isEmployee,
-                ApplyMikroTikChanges = applyMikroTikChanges && !isEmployee
+                ApplyMikroTikChanges = applyMikroTikChanges && !isEmployee,
+                AcknowledgeOtherCompanyPhone = acknowledgeOtherCompanyPhone
             });
 
             switch (outcome.Status)
@@ -246,8 +268,19 @@ namespace RadaTik.Controllers
             ViewBag.DbUserName = string.IsNullOrWhiteSpace(dbUserName) ? client.UserName : dbUserName;
             ViewBag.IsEmployee = isEmployee;
             ViewBag.ApplyMikroTikChanges = applyMikroTikChanges && !isEmployee;
+            await LoadEditSummaryClientAsync(id, networkId.Value);
             await SetVipBenefitViewBagAsync(networkId.Value, !isEmployee);
             return View(client);
+        }
+
+        private async Task LoadEditSummaryClientAsync(int clientId, int networkId)
+        {
+            ViewBag.EditSummaryClient = await _context.Clients
+                .AsNoTracking()
+                .Include(c => c.Profile)
+                .Include(c => c.MikroTikServer)
+                .Include(c => c.ActiveServingServer)
+                .FirstOrDefaultAsync(c => c.Id == clientId && c.NetworkId == networkId);
         }
 
         // GET: Clients/Delete/5

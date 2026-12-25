@@ -1,0 +1,153 @@
+@model RadaTik.Areas.CompanyAdmin.ViewModels.CompanySettingsHubViewModel
+@{
+    ViewData["Title"] = ViewData["Title"] ?? "إعدادات الشركة";
+    ViewBag.HubActiveSection = "overview";
+}
+
+<div class="container-fluid py-3 company-settings-hub company-business-page" dir="rtl">
+    <partial name="_HubNav" />
+
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-sliders"></i></div>
+            <div>
+                <h1 class="sys-hero-title">@ViewData["Title"]</h1>
+                <p class="sys-hero-subtitle mb-0">
+                    مركز واحد لكل ما يخص شركة <strong>@Model.CompanyName</strong> — عدّل مباشرة أو افتح القسم المناسب.
+                </p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <span class="sys-hero-chip"><i class="fas fa-building"></i> @Model.OwnershipTypeLabel</span>
+            <span class="sys-hero-chip"><i class="fas fa-signal"></i> @Model.NetworkStatusLabel</span>
+            @if (Model.PendingApprovalsCount > 0)
+            {
+                <span class="sys-hero-chip"><i class="fas fa-clipboard-check"></i> موافقات: @Model.PendingApprovalsCount</span>
+            }
+        </div>
+    </div>
+
+    <partial name="_TempDataAlerts" />
+
+    <div class="alert alert-light border small mb-3">
+        التعديلات البسيطة تتم داخل الأقسام أدناه.
+        <strong>هوية لوحة النظام البصرية لا تُغيَّر</strong> — ألوان الشعار في قسم المستندات تخص المطبوعات فقط.
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card company-module-stat h-100">
+                <div class="card-body py-3">
+                    <div class="company-module-stat__label"><i class="fas fa-thumbs-up"></i> سوشال ظاهر</div>
+                    <div class="company-module-stat__value">@Model.VisibleSocialCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card company-module-stat h-100">
+                <div class="card-body py-3">
+                    <div class="company-module-stat__label"><i class="fas fa-phone"></i> أرقام شكاوى</div>
+                    <div class="company-module-stat__value">@Model.VisibleComplaintCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card company-module-stat h-100">
+                <div class="card-body py-3">
+                    <div class="company-module-stat__label"><i class="fas fa-wallet"></i> شام كاش</div>
+                    <div class="company-module-stat__value">@(Model.SmartPayEnabled ? "مفعّل" : "متوقف")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card company-module-stat h-100">
+                <div class="card-body py-3">
+                    <div class="company-module-stat__label"><i class="fas fa-stamp"></i> المستندات</div>
+                    <div class="company-module-stat__value">@(Model.HasDocumentStamp ? "ختم جاهز" : "بدون ختم")</div>
+                    <div class="company-module-stat__meta">@(Model.HasDocumentLogo ? "شعار موجود" : "بدون شعار")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <section class="mb-4">
+        <h2 class="h6 text-muted mb-3"><i class="fas fa-pen-to-square me-1"></i> أقسام قابلة للتعديل</h2>
+        <div class="row g-3">
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card company-module-link-card h-100">
+                    <div class="card-body">
+                        <h5 class="mb-2"><i class="fas fa-building text-primary"></i> بيانات الشركة</h5>
+                        <p class="small text-muted mb-2">الاسم، المحافظات، الشعار، الحالة، وVIP.</p>
+                        @if (!string.IsNullOrWhiteSpace(Model.Governorates))
+                        {
+                            <div class="small text-muted mb-2">@Model.Governorates</div>
+                        }
+                        <a class="btn btn-outline-primary btn-sm" asp-action="Basics">تعديل البيانات</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card company-module-link-card h-100">
+                    <div class="card-body">
+                        <h5 class="mb-2"><i class="fas fa-share-nodes text-primary"></i> التواصل والحضور</h5>
+                        <p class="small text-muted">فيسبوك، إنستغرام، وأرقام الشكاوى الظاهرة للمشترك.</p>
+                        <a class="btn btn-outline-primary btn-sm" asp-action="Presence">إدارة التواصل</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card company-module-link-card h-100">
+                    <div class="card-body">
+                        <h5 class="mb-2"><i class="fas fa-stamp text-primary"></i> هوية المستندات</h5>
+                        <p class="small text-muted">لون وشعار وتذييل الفواتير — دون لمس ثيم النظام.</p>
+                        <a class="btn btn-outline-primary btn-sm" asp-action="Documents">تعديل المستندات</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card company-module-link-card h-100">
+                    <div class="card-body">
+                        <h5 class="mb-2"><i class="fas fa-handshake text-primary"></i> الملكية والشركاء</h5>
+                        <p class="small text-muted">الملكية، الحصص، عمولة التوزيع، والزكاة.</p>
+                        <a class="btn btn-outline-primary btn-sm" asp-action="Policy">تعديل السياسة</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card company-module-link-card h-100">
+                    <div class="card-body">
+                        <h5 class="mb-2"><i class="fas fa-gears text-primary"></i> التشغيل والدفع</h5>
+                        <p class="small text-muted">شام كاش، تجديد المتأخرات، ويوم انتهاء الاشتراك الموحّد.</p>
+                        <a class="btn btn-outline-primary btn-sm" asp-action="Operations">تعديل التشغيل</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card company-module-link-card h-100">
+                    <div class="card-body">
+                        <h5 class="mb-2"><i class="fas fa-clipboard-check text-primary"></i> موافقات الإعدادات</h5>
+                        <p class="small text-muted">طلبات السياسة بانتظار موافقة الشركاء.</p>
+                        <a class="btn btn-outline-primary btn-sm" asp-action="ChangeRequests">
+                            عرض الموافقات
+                            @if (Model.PendingApprovalsCount > 0)
+                            {
+                                <span class="badge text-bg-warning ms-1">@Model.PendingApprovalsCount</span>
+                            }
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mb-2">
+        <h2 class="h6 text-muted mb-3"><i class="fas fa-link me-1"></i> اختصارات إضافية</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-account-profile">الملف الشخصي</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-renewal-reminders">تذكير التجديد</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-features">الخدمات والاشتراكات</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-maintenance-pricing">تسعير الصيانة</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-clients" asp-route-action="ContractTemplateSettings">عقد الانضمام</a>
+        </div>
+    </section>
+</div>

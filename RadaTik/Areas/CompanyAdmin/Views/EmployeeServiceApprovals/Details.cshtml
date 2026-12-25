@@ -1,0 +1,144 @@
+@model RadaTik.ViewModels.Approvals.EmployeeApprovalDetailsViewModel
+@{
+    ViewData["Title"] = Model.ActionLabel;
+}
+
+<div class="radtk-page-emp-approvals emp-approval-details emp-approval-details--@Model.KindClass">
+    <div class="emp-approval-details__nav">
+        <a class="btn btn-outline-secondary btn-sm"
+           asp-area="CompanyAdmin"
+           asp-controller="EmployeeServiceApprovals"
+           asp-action="Index"
+           asp-route-focusRequestId="@Model.RequestId">
+            <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            العودة لقائمة الطلبات
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success"><div class="alert-content">@TempData["Success"]</div></div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger"><div class="alert-content">@TempData["Error"]</div></div>
+    }
+    @if (TempData["Info"] != null)
+    {
+        <div class="alert alert-info"><div class="alert-content">@TempData["Info"]</div></div>
+    }
+
+    <article class="emp-approval-report">
+        <header class="emp-approval-report__head">
+            <span class="emp-approval-report__icon" aria-hidden="true"><i class="@Model.KindIcon"></i></span>
+            <div class="emp-approval-report__titles">
+                <p class="emp-approval-report__eyebrow">تقرير طلب موافقة موظف</p>
+                <h1>@Model.ActionLabel</h1>
+                <p class="emp-approval-report__meta">
+                    <span><i class="fas fa-user-tie"></i> @Model.EmployeeName</span>
+                    <span><i class="far fa-clock"></i> @Model.RequestedAt.ToString("yyyy/MM/dd HH:mm")</span>
+                    <span><i class="fas fa-network-wired"></i> @Model.NetworkName</span>
+                </p>
+            </div>
+            <span class="emp-approval-report__status @(Model.IsPending ? "is-pending" : null)">@Model.StatusLabel</span>
+        </header>
+
+        <section class="emp-approval-report__section">
+            <h2>بيانات الطلب</h2>
+            <partial name="_ApprovalFacts" model="Model.RequestFacts" />
+        </section>
+
+        @if (Model.ClientFacts.Count > 0)
+        {
+            <section class="emp-approval-report__section">
+                <div class="emp-approval-report__section-head">
+                    <h2>بيانات المشترك</h2>
+                    @if (!string.IsNullOrWhiteSpace(Model.ClientDetailsUrl))
+                    {
+                        <a class="btn btn-sm btn-outline-primary" href="@Model.ClientDetailsUrl">
+                            <i class="fas fa-user"></i> فتح الملف
+                        </a>
+                    }
+                </div>
+                <partial name="_ApprovalFacts" model="Model.ClientFacts" />
+            </section>
+        }
+
+        @if (Model.ReceiverFacts.Count > 0)
+        {
+            <section class="emp-approval-report__section">
+                <div class="emp-approval-report__section-head">
+                    <h2>بيانات اللاقط (المستقبل)</h2>
+                    @if (!string.IsNullOrWhiteSpace(Model.ReceiverDetailsUrl))
+                    {
+                        <a class="btn btn-sm btn-outline-primary" href="@Model.ReceiverDetailsUrl">
+                            <i class="fas fa-satellite-dish"></i> فتح الملف
+                        </a>
+                    }
+                </div>
+                <partial name="_ApprovalFacts" model="Model.ReceiverFacts" />
+            </section>
+        }
+
+        @if (Model.SectorFacts.Count > 0)
+        {
+            <section class="emp-approval-report__section">
+                <div class="emp-approval-report__section-head">
+                    <h2>بيانات المرسل</h2>
+                    @if (!string.IsNullOrWhiteSpace(Model.SectorDetailsUrl))
+                    {
+                        <a class="btn btn-sm btn-outline-primary" href="@Model.SectorDetailsUrl">
+                            <i class="fas fa-broadcast-tower"></i> فتح الملف
+                        </a>
+                    }
+                </div>
+                <partial name="_ApprovalFacts" model="Model.SectorFacts" />
+            </section>
+        }
+
+        @if (Model.IsPending)
+        {
+            <footer class="emp-approval-report__actions">
+                <form asp-area="CompanyAdmin"
+                      asp-controller="EmployeeServiceApprovals"
+                      asp-action="Approve"
+                      method="post"
+                      class="emp-approval-form emp-approval-form--approve"
+                      onsubmit="return confirm('اعتماد هذا الطلب؟');">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.RequestId" />
+                    <label class="emp-approval-form__field">
+                        <span>ملاحظة الاعتماد (اختياري)</span>
+                        <input type="text" name="notes" class="form-control" placeholder="ملاحظة للموظف أو للسجل" />
+                    </label>
+                    <button type="submit" class="btn btn-success btn-lg">
+                        <i class="fas fa-check"></i>
+                        اعتماد الطلب
+                    </button>
+                </form>
+
+                <form asp-area="CompanyAdmin"
+                      asp-controller="EmployeeServiceApprovals"
+                      asp-action="Reject"
+                      method="post"
+                      class="emp-approval-form emp-approval-form--reject"
+                      onsubmit="return confirm('رفض هذا الطلب؟');">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.RequestId" />
+                    <label class="emp-approval-form__field">
+                        <span>سبب الرفض (اختياري)</span>
+                        <input type="text" name="notes" class="form-control" placeholder="سبب الرفض" />
+                    </label>
+                    <button type="submit" class="btn btn-outline-danger btn-lg">
+                        <i class="fas fa-times"></i>
+                        رفض الطلب
+                    </button>
+                </form>
+            </footer>
+        }
+    </article>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/employee-service-approvals-cards.css" asp-append-version="true" />
+}

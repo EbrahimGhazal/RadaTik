@@ -6,11 +6,16 @@
     var icon = ViewBag.FinancialHeroIcon as string ?? "fas fa-coins";
     var theme = ViewBag.FinancialHeroTheme as string ?? "default";
     var chips = ViewBag.FinancialHeroChips as IEnumerable<(string Icon, string Text)>;
+    var groupLabel = ViewBag.FinancialNavGroupLabel as string;
 }
 <div class="sys-hero financial-sys-hero financial-sys-hero--@theme mb-3">
     <div class="sys-hero-main">
         <div class="sys-hero-icon"><i class="@icon"></i></div>
         <div>
+            @if (!string.IsNullOrWhiteSpace(groupLabel))
+            {
+                <span class="financial-sys-hero__group"><i class="fas fa-layer-group"></i> @groupLabel</span>
+            }
             <h1 class="sys-hero-title mb-1">@title</h1>
             @if (!string.IsNullOrWhiteSpace(subtitle))
             {

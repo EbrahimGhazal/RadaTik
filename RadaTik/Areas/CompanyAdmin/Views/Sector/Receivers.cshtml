@@ -117,10 +117,12 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <span class="count-badge count-warning">
+                                    <a href="@Url.Action("Index", "Clients", new { area = RadaTik.Navigation.TenantAreaRoutes.CurrentArea(ViewContext), receiverId = item.Id, receiverName = item.Name })"
+                                       class="count-badge count-warning"
+                                       title="عرض المشتركين المتصلين على هذا اللاقط">
                                         <i class="fas fa-users"></i>
                                         <span>@item.UserCount</span>
-                                    </span>
+                                    </a>
                                 </td>
                                 <td>
                                     @if (!string.IsNullOrEmpty(item.ProfileNames))
@@ -160,10 +162,13 @@
                                            class="btn btn-sm btn-icon btn-info" title="تفاصيل">
                                             <i class="fas fa-eye"></i>
                                         </a>
+                                        @if (await PermissionService.HasPermissionAsync(User, "Receivers.Edit"))
+                                        {
                                         <a asp-controller="Receiver" asp-action="Edit" asp-route-id="@item.Id"
                                            class="btn btn-sm btn-icon btn-warning" title="تعديل">
                                             <i class="fas fa-edit"></i>
                                         </a>
+                                        }
                                     </div>
                                 </td>
                             </tr>

@@ -6,7 +6,7 @@ namespace RadaTik.Services.Reports;
 
 public sealed record ReportColumnOption(string Key, string Title);
 
-public static class ReportPrintColumns
+public static partial class ReportPrintColumns
 {
     public const string SequenceKey = "seq";
     public const string SequenceTitle = "تسلسل";
@@ -18,7 +18,7 @@ public static class ReportPrintColumns
         CompanyReportKind.Receivers => Receivers,
         CompanyReportKind.Servers => Servers,
         CompanyReportKind.Subcontractors => Subcontractors,
-        _ => []
+        _ => SelectableExtended(kind)
     };
 
     public static IReadOnlyList<string> DefaultKeys(CompanyReportKind kind) => kind switch
@@ -28,7 +28,7 @@ public static class ReportPrintColumns
         CompanyReportKind.Receivers => ReceiverDefaults,
         CompanyReportKind.Servers => ServerDefaults,
         CompanyReportKind.Subcontractors => SubcontractorDefaults,
-        _ => []
+        _ => DefaultKeysExtended(kind)
     };
 
     public static IReadOnlyList<string> ResolveSelected(CompanyReportKind kind, IEnumerable<string>? requested)

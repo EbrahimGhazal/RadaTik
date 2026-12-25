@@ -298,10 +298,10 @@
                 streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 19, attribution: '© OpenStreetMap'
                 }).addTo(map);
-                satelliteLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
-                    maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+                satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19, attribution: 'Esri'
                 });
-                terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17 });
+                terrainLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri' });
                 document.querySelectorAll('.antenna-cal-map-toolbar .map-type-btn').forEach(function (button) {
                     button.addEventListener('click', function () {
                         document.querySelectorAll('.antenna-cal-map-toolbar .map-type-btn').forEach(function (btn) {
@@ -323,7 +323,7 @@
                 var ll = sectorLatLng();
                 if (!ll || !map) return;
                 var pos = L.latLng(ll.lat, ll.lng);
-                if (!txMarker) txMarker = L.circleMarker(pos, { radius: 9, color: '#1d4ed8', fillColor: '#3b82f6', fillOpacity: 1, weight: 2 }).addTo(map);
+                if (!txMarker) txMarker = L.circleMarker(pos, { radius: 9, color: '#0F766E', fillColor: '#14B8A6', fillOpacity: 1, weight: 2 }).addTo(map);
                 else txMarker.setLatLng(pos);
                 map.setView(pos, 16);
             }

@@ -1,0 +1,103 @@
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = PublicSeo.TitleFor("Expertise");
+    ViewData["MetaDescription"] = PublicSeo.DescriptionFor("Expertise");
+    var faqs = PublicSeo.FaqsFor("Expertise");
+}
+
+<link rel="stylesheet" href="~/css/radatik-public-article.css" asp-append-version="true" />
+
+<section class="rt-page-hero">
+    <h1>شبكات · كاميرات · برمجة مواقع</h1>
+    <p>
+        من شبكة SkyBeam للإنترنت الهوائي إلى شركة RadaTik المتخصصة في تصميم الشبكات،
+        أنظمة المراقبة، وبناء المواقع — خبرة واحدة توسّعت ولم تنقطع.
+    </p>
+</section>
+
+<section class="rt-article">
+    <div class="rt-article-inner">
+        <article class="rt-article-block">
+            <h2>مسار التطور</h2>
+            <p>@PublicSeo.EntitySummaryAr</p>
+            <div class="rt-timeline">
+                <div class="rt-timeline-item">
+                    <strong>الأصل: SkyBeam</strong>
+                    <span>تشغيل إنترنت هوائي خارجي Outdoor WiFi: أبراج، قطاعات، مشتركون، صيانة ميدانية.</span>
+                </div>
+                <div class="rt-timeline-item">
+                    <strong>الشبكات</strong>
+                    <span>تصميم وتشغيل شبكات لاسلكية وسلكية، MikroTik، توزيع، واستقرار الخدمة.</span>
+                </div>
+                <div class="rt-timeline-item">
+                    <strong>الكاميرات</strong>
+                    <span>أنظمة مراقبة CCTV للمنشآت والمنازل مرتبطة بفهم البنية الشبكية نفسها.</span>
+                </div>
+                <div class="rt-timeline-item">
+                    <strong>المواقع والبرمجيات</strong>
+                    <span>برمجة وتصميم مواقع وتطبيقات أعمال، ثم منصة RadaTik لمزودي الإنترنت.</span>
+                </div>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>الشبكات</h2>
+            <p>
+                نبني الشبكات انطلاقاً من تشغيل يومي حقيقي: خط نظر، تداخل، قطاعات، مستقبلات،
+                وربط مع MikroTik. الإنترنت الهوائي الخارجي ليس إضافة تسويقية — هو أصل الخبرة.
+            </p>
+            <div class="rt-article-links">
+                <a href="@Url.Action("OutdoorWifi", "Public", new { area = "RadaTik" })"><i class="fas fa-wifi"></i> إنترنت هوائي Outdoor</a>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>كاميرات المراقبة</h2>
+            <p>
+                أنظمة كاميرات CCTV تحتاج شبكة مستقرة قبل العدسة. نقدّم التصميم والتركيب والربط
+                لأن الشركة جاءت من تشغيل الشبكات، لا من بيع أجهزة فقط.
+                للتواصل المباشر: خط الكاميرات @PublicSeo.PublicPhones[2].LocalDisplay (@PublicSeo.PublicPhones[2].PersonNameAr).
+            </p>
+            <div class="rt-article-links">
+                <a href="@Url.Action("Cctv", "Public", new { area = "RadaTik" })"><i class="fas fa-video"></i> صفحة كاميرات المراقبة</a>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>برمجة وتصميم المواقع</h2>
+            <p>
+                نصمّم ونبرمج مواقع الشركات والمنصات التشغيلية. منصة RadaTik نفسها مثال حي:
+                بوابات للمدير والموظف والمشترك ونقطة التحصيل، وتطبيقات أندرويد، ولوحات تشغيل.
+            </p>
+            <div class="rt-article-links">
+                <a href="@Url.Action("Software", "Public", new { area = "RadaTik" })"><i class="fas fa-code"></i> صفحة البرمجة والتطبيقات</a>
+            </div>
+        </article>
+
+        <article class="rt-article-block" lang="en">
+            <h2>Networks, CCTV, and web development</h2>
+            <p>
+                RadaTik grew from SkyBeam’s outdoor wireless network into three specialist lines:
+                network engineering, security cameras, and website programming/design — while keeping
+                Outdoor WiFi as the operating core.
+            </p>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>أسئلة شائعة</h2>
+            <div class="rt-faq-list">
+                @foreach (var faq in faqs)
+                {
+                    <details>
+                        <summary>@faq.Question</summary>
+                        <p>@faq.Answer</p>
+                    </details>
+                }
+            </div>
+            <div class="rt-article-links">
+                <a href="@Url.Action("Faq", "Public", new { area = "RadaTik" })"><i class="fas fa-circle-question"></i> كل الأسئلة</a>
+                <a href="@Url.Action("Contact", "Public", new { area = "RadaTik" })"><i class="fas fa-envelope"></i> اطلب خدمة</a>
+            </div>
+        </article>
+    </div>
+</section>

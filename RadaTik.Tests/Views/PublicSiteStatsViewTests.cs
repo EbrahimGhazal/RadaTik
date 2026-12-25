@@ -11,6 +11,10 @@ public sealed class PublicSiteStatsViewTests
         Assert.Contains("عدد زوار الموقع", view);
         Assert.Contains("SiteVisitors", view);
         Assert.Contains("rt-stat--visitors", view);
+        Assert.Contains("rt-stat--companies", view);
+        Assert.Contains("rt-stat--subscribers", view);
+        Assert.Contains("شركة على المنصة", view);
+        Assert.Contains("مشترك عبر كل الشركات", view);
     }
 
     [Fact]

@@ -23,17 +23,20 @@ public sealed class SubscriberInstallationInvoiceService : ISubscriberInstallati
     private readonly SubscriberInstallationWarehouseLinkService _warehouseLinkService;
     private readonly IWarehouseStockService _warehouseStock;
     private readonly ILogger<SubscriberInstallationInvoiceService> _logger;
+    private readonly IFinancialPostingService _posting;
 
     public SubscriberInstallationInvoiceService(
         ApplicationDbContext context,
         SubscriberInstallationWarehouseLinkService warehouseLinkService,
         IWarehouseStockService warehouseStock,
-        ILogger<SubscriberInstallationInvoiceService> logger)
+        ILogger<SubscriberInstallationInvoiceService> logger,
+        IFinancialPostingService posting)
     {
         _context = context;
         _warehouseLinkService = warehouseLinkService;
         _warehouseStock = warehouseStock;
         _logger = logger;
+        _posting = posting;
     }
 
     public async Task CreateInitialSetupInvoiceAsync(Client client, string createdByUserId)
@@ -370,10 +373,10 @@ public sealed class SubscriberInstallationInvoiceService : ISubscriberInstallati
         }
         else
         {
-            int companyNetworkId = await ResolveCompanyNetworkIdAsync(invoice.NetworkId, cancellationToken);
+            int diaryCompanyNetworkId = await ResolveCompanyNetworkIdAsync(invoice.NetworkId, cancellationToken);
             _context.MoneyDiaryEntries.Add(new MoneyDiaryEntry
             {
-                CompanyNetworkId = companyNetworkId,
+                CompanyNetworkId = diaryCompanyNetworkId,
                 EntryType = MoneyDiaryEntryType.Income,
                 CategoryKey = "income_installation",
                 Amount = appliedAmount,
@@ -392,7 +395,7 @@ public sealed class SubscriberInstallationInvoiceService : ISubscriberInstallati
             : SubscriberInstallationInvoiceStatus.PartiallyPaid;
         invoice.UpdatedAt = DateTime.Now;
 
-        _context.SubscriberInstallationInvoicePayments.Add(new SubscriberInstallationInvoicePayment
+        SubscriberInstallationInvoicePayment paymentRow = new()
         {
             SubscriberInstallationInvoiceId = invoice.Id,
             PaymentTransactionId = paymentTxId,
@@ -401,9 +404,28 @@ public sealed class SubscriberInstallationInvoiceService : ISubscriberInstallati
             PaymentMethod = method,
             Notes = notes,
             CreatedAt = DateTime.Now
-        });
-
+        };
+        _context.SubscriberInstallationInvoicePayments.Add(paymentRow);
         await _context.SaveChangesAsync(cancellationToken);
+
+        int companyNetworkId = await ResolveCompanyNetworkIdAsync(invoice.NetworkId, cancellationToken);
+        bool viaWallet = method == SubscriberInstallationPaymentMethod.Wallet;
+        (bool posted, string postMsg) = await _posting.PostInstallationRevenueAsync(
+            companyNetworkId,
+            paymentRow.Id,
+            DateTime.Now,
+            PricingCurrency.SYP_New,
+            appliedAmount,
+            viaWallet,
+            userId,
+            cancellationToken);
+        if (!posted)
+        {
+            _logger.LogWarning(
+                "Installation GL post failed for payment {PaymentId}: {Message}",
+                paymentRow.Id,
+                postMsg);
+        }
 
         return new RegisterInstallationPaymentResult { Success = true, NewStatus = invoice.Status };
     }

@@ -19,12 +19,22 @@ public static class RoleNames
     public const string CompanyEmployee = "CompanyEmployee";
 
     /// <summary>
-    /// Employee tied to the system (future: global support / NOC).
+    /// موظف دعم النظام / NOC — يستخدم واجهة مدير النظام بنفس صلاحيات التشغيل.
     /// </summary>
     public const string SystemEmployee = "SystemEmployee";
 
+    /// <summary>
+    /// مدير النظام أو موظف النظام (NOC).
+    /// </summary>
+    public const string SystemAdministratorFamily = "SystemAdministrator,SystemEmployee";
+
     public const string CollectionPoint = "CollectionPoint";
     public const string Client = "Client";
+
+    /// <summary>
+    /// حساب الهيئة الناظمة للاتصالات والبريد — قراءة فقط ضمن سياسة إفصاح الشركة.
+    /// </summary>
+    public const string RegulatoryViewer = "RegulatoryViewer";
 
     /// <summary>
     /// Legacy role used in the current app. Kept temporarily to avoid breaking existing accounts.

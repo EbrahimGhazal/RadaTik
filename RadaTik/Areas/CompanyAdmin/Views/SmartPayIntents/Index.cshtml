@@ -1,0 +1,198 @@
+@model IEnumerable<RadaTik.Models.ClientPaymentIntent>
+@using RadaTik.Helpers
+@using RadaTik.Models
+@using RadaTik.Services.Payments
+@{
+    ViewData["Title"] = "شام كاش الذكي — طلبات الدفع";
+    var companyName = ViewBag.CompanyName as string ?? "";
+    var selectedStatus = ViewBag.SelectedStatus as ClientPaymentIntentStatus?;
+    var pendingCount = ViewBag.PendingCount as int? ?? 0;
+    var focusIntentId = ViewBag.FocusIntentId as int?;
+    var tolerance = ViewBag.AmountToleranceSyp as decimal? ?? SmartPayAmountRules.MatchToleranceSyp;
+    var commissionPercent = ViewBag.CommissionPercent as decimal? ?? 0m;
+    var commissionHasPricing = ViewBag.CommissionHasPricing as bool? ?? false;
+}
+
+<div class="financial-page financial-hub-page">
+    @{
+        ViewBag.FinancialNavShowWarehouse = false;
+        ViewBag.FinancialNavCurrent = "smart-pay";
+    }
+    <partial name="_FinancialQuickNav" />
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h3 class="mb-1">شام كاش <span class="badge bg-warning text-dark">Pilot</span></h3>
+            <div class="text-muted">@companyName — رابط سريع: <code>/networkManager/sham-cash</code></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary btn-sm" asp-route="networkManager-sham-cash" asp-route-action="Settings"><i class="fas fa-toggle-on"></i> تفعيل</a>
+            <a class="btn btn-outline-secondary btn-sm" href="/networkManager/sham-cash/Settings"><i class="fas fa-link"></i> /sham-cash/Settings</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    <div class="alert alert-light border small mb-3">
+        عند الاعتماد أدخل <strong>المبلغ المستلم فعلياً</strong> من إيصال شام كاش.
+        تسامح العرض ±@tolerance.ToString("N0") ل.س لا يمنع الاعتماد.
+        @if (commissionHasPricing)
+        {
+            <span>عمولة التحصيل الحالية: <strong>@commissionPercent.ToString("0.##")%</strong> تُخصم من محفظة الشركة عند التجديد.</span>
+        }
+        else
+        {
+            <span>لا توجد عمولة تحصيل مفعّلة حالياً.</span>
+        }
+    </div>
+
+    <div class="btn-group mb-3 flex-wrap" role="group">
+        <a class="btn btn-sm @(selectedStatus == null ? "btn-primary" : "btn-outline-primary")" asp-action="Index">الكل</a>
+        <a class="btn btn-sm @(selectedStatus == ClientPaymentIntentStatus.AwaitingReview ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ClientPaymentIntentStatus.AwaitingReview">بانتظار المراجعة (@pendingCount)</a>
+        <a class="btn btn-sm @(selectedStatus == ClientPaymentIntentStatus.Settled ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ClientPaymentIntentStatus.Settled">معتمدة</a>
+        <a class="btn btn-sm @(selectedStatus == ClientPaymentIntentStatus.Rejected ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ClientPaymentIntentStatus.Rejected">مرفوضة</a>
+        <a class="btn btn-sm @(selectedStatus == ClientPaymentIntentStatus.PendingCheckout ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ClientPaymentIntentStatus.PendingCheckout">بانتظار التحويل</a>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>الرمز</th>
+                        <th>النوع</th>
+                        <th>المشترك</th>
+                        <th>المطلوب</th>
+                        <th>رقم العملية</th>
+                        <th>ملاحظة الدافع</th>
+                        <th>الحالة</th>
+                        <th>التاريخ</th>
+                        <th style="min-width:16rem">اعتماد / رفض</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.Any())
+                {
+                    foreach (var r in Model)
+                    {
+                        var clientLabel = r.Client?.Name ?? r.Client?.UserName ?? $"#{r.ClientId}";
+                        var isFocused = focusIntentId.HasValue && r.Id == focusIntentId.Value;
+                        var purposeBadge = SmartPayFlowHelper.PurposeBadge(r.Purpose);
+                        var isWallet = r.Purpose is ClientPaymentIntentPurpose.WalletTopUp or ClientPaymentIntentPurpose.WalletOnly;
+                        var estFee = commissionHasPricing && !isWallet
+                            ? WalletMath.CeilSyp(r.ExpectedAmount * (commissionPercent / 100m))
+                            : 0m;
+                        <tr id="smart-pay-intent-@r.Id" class="@(isFocused ? "table-warning" : null)">
+                            <td class="font-monospace">@r.PublicCode</td>
+                            <td><span class="badge @(isWallet ? "bg-success" : "bg-primary")">@purposeBadge</span></td>
+                            <td>@clientLabel</td>
+                            <td>@r.ExpectedAmount.ToString("N0")</td>
+                            <td class="font-monospace">@(r.ProviderTxnId ?? "—")</td>
+                            <td>@(string.IsNullOrWhiteSpace(r.PayerNote) ? "—" : r.PayerNote)</td>
+                            <td>@r.Status</td>
+                            <td>@r.CreatedAt.ToString("yyyy/MM/dd HH:mm")</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(r.ReceiptImagePath))
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary mb-1" href="@r.ReceiptImagePath" target="_blank" rel="noopener" title="صورة الإثبات"><i class="fas fa-receipt"></i></a>
+                                }
+                                @if (r.Status == ClientPaymentIntentStatus.AwaitingReview)
+                                {
+                                    <form asp-action="Approve" method="post" class="smart-pay-approve-form border rounded p-2 mb-1 bg-light"
+                                          data-radatik-confirm
+                                          data-confirm-title="اعتماد شام كاش"
+                                          data-confirm-message="@(isWallet ? "سيتم اعتماد شحن المحفظة بالمبلغ المستلم." : "سيتم اعتماد الدفعة بالمبلغ المستلم، وقد يتم التجديد ومزامنة MikroTik.")"
+                                          data-confirm-client="@clientLabel"
+                                          data-confirm-amount-from="confirmedAmount"
+                                          data-confirm-amount-unit="ل.س.ج"
+                                          data-confirm-label="اعتماد">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@r.Id" />
+                                        <label class="form-label form-label-sm mb-0" for="confirmedAmount-@r.Id">المبلغ المستلم</label>
+                                        <input id="confirmedAmount-@r.Id"
+                                               type="number"
+                                               step="0.01"
+                                               min="0.01"
+                                               required
+                                               name="confirmedAmount"
+                                               class="form-control form-control-sm mb-1"
+                                               value="@r.ExpectedAmount.ToString("0.##")" />
+                                        <label class="form-label form-label-sm mb-0" for="adminNotes-@r.Id">ملاحظة المراجع</label>
+                                        <input id="adminNotes-@r.Id"
+                                               type="text"
+                                               name="adminNotes"
+                                               class="form-control form-control-sm mb-1"
+                                               maxlength="500"
+                                               placeholder="إلزامية إذا تجاوز المستلم 3× المطلوب" />
+                                        <div class="small text-muted mb-1">
+                                            @if (isWallet)
+                                            {
+                                                <span>شحن محفظة — العمولة عند التجديد لاحقاً@(commissionHasPricing ? $" ({commissionPercent:0.##}%)" : "").</span>
+                                            }
+                                            else if (commissionHasPricing)
+                                            {
+                                                <span>تقدير عمولة التجديد: @estFee.ToString("N0") ل.س (@commissionPercent.ToString("0.##")%).</span>
+                                            }
+                                            else
+                                            {
+                                                <span>بدون عمولة تحصيل مفعّلة.</span>
+                                            }
+                                        </div>
+                                        <button type="submit" class="btn btn-sm btn-success w-100">
+                                            <i class="fas fa-check"></i> اعتماد
+                                        </button>
+                                    </form>
+                                    <form asp-action="Reject" method="post" class="d-inline"
+                                          data-radatik-confirm
+                                          data-confirm-title="رفض طلب الدفع"
+                                          data-confirm-message="لن يُعتمد هذا الطلب ولن يُضاف رصيد."
+                                          data-confirm-label="رفض"
+                                          data-confirm-danger="true">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@r.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="رفض الطلب"><i class="fas fa-times"></i> رفض</button>
+                                    </form>
+                                }
+                                else if (r.Status == ClientPaymentIntentStatus.Settled)
+                                {
+                                    <div class="small text-muted">
+                                        مستلم: @(r.ConfirmedAmount?.ToString("N0") ?? "—")
+                                        @if (isWallet)
+                                        {
+                                            <span>— محفظة @r.AllocatedToWallet.ToString("N0")</span>
+                                        }
+                                        else
+                                        {
+                                            <span>— @r.CyclesApplied دورة / محفظة @r.AllocatedToWallet.ToString("N0")</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(r.AdminNotes))
+                                        {
+                                            <div>@r.AdminNotes</div>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-4">لا توجد طلبات.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (focusIntentId.HasValue)
+{
+    <script>
+        (function () {
+            var row = document.getElementById('smart-pay-intent-@focusIntentId.Value');
+            if (!row) return;
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        })();
+    </script>
+}

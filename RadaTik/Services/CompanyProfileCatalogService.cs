@@ -392,6 +392,7 @@ public sealed class CompanyProfileCatalogService : ICompanyProfileCatalogService
             Features = source.Features,
             IsActive = source.IsActive,
             IsForNewClients = source.IsForNewClients,
+            IsVisibleToSubscriber = source.IsVisibleToSubscriber,
             DisplayOrder = source.DisplayOrder,
             MikroTikLocalAddress = source.MikroTikLocalAddress,
             MikroTikRemoteAddress = source.MikroTikRemoteAddress,

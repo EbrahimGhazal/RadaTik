@@ -1,0 +1,679 @@
+@model RadaTik.Services.Clients.ClientsIndexViewState
+@using RadaTik.Helpers
+@using RadaTik.Models
+@using RadaTik.Services.Clients
+@{
+    var subscriptionCutoffLabel = Model.SubscriptionCutoffLabel;
+    var connectedClients = Model.ConnectedClients;
+    var connectionsReady = Model.ConnectionsReady;
+    var totalClients = Model.TotalClients;
+    var activeClients = Model.ActiveClients;
+    var inactiveClients = Model.InactiveClients;
+    var duplicateClients = Model.DuplicateClients;
+    var vipClients = Model.VipClients;
+    var newThisMonthClients = Model.NewThisMonthClients;
+    var disconnectedActiveClients = Model.DisconnectedActiveClients;
+    var connectedActiveClients = Model.ConnectedActiveClients;
+    var offlineOver1Clients = Model.OfflineOver1Clients;
+    var offlineOver2Clients = Model.OfflineOver2Clients;
+    var offlineOver3Clients = Model.OfflineOver3Clients;
+    var offlineUnknownClients = Model.OfflineUnknownClients;
+    var initialStatusFilter = Model.InitialStatusFilter;
+    var initialOfflineDays = Model.InitialOfflineDays;
+    var initialServerId = Model.InitialServerId;
+    var initialReceiverId = Model.InitialReceiverId;
+    var initialReceiverName = Model.InitialReceiverName;
+    var canCopyPassword = Model.CanCopyPassword;
+    var copyCredMode = Model.CopyCredMode;
+    var copyCredTitle = Model.CopyCredTitle;
+    var isEmployeeAudience = Model.IsEmployeeAudience;
+    var canCreateClients = Model.CanCreateClients;
+    var canEditClients = Model.CanEditClients;
+    var canDeleteClients = Model.CanDeleteClients;
+    var canImportFromServer = Model.CanImportFromServer;
+    var canImportInfo = Model.CanImportInfo;
+    var canFreezeClients = Model.CanFreezeClients;
+    var canRenewClients = Model.CanRenewClients;
+    var canCourtesyExtend = Model.CanCourtesyExtend;
+    var canChangeSpeed = Model.CanChangeSpeed;
+    var canSetExpiration = Model.CanSetExpiration;
+    var canCopyToTower = Model.CanCopyToTower;
+    var canWalletTopUp = Model.CanWalletTopUp;
+    var canExportClients = Model.CanExportClients;
+    var canViewExpiringLists = Model.CanViewExpiringLists;
+    var isNetworkOrSystemAdmin = Model.IsNetworkOrSystemAdmin;
+    var canManageVip = Model.CanManageVip;
+    var canRevealPasswords = Model.CanRevealPasswords;
+    var canSyncMikroTik = Model.CanSyncMikroTik;
+    var canBulkSyncMikroTik = Model.CanBulkSyncMikroTik;
+    var hasAnyServiceBulk = Model.HasAnyServiceBulk;
+    var canEditVipBenefits = Model.CanEditVipBenefits;
+    var companyVipDefaultPercent = Model.CompanyVipDefaultPercent;
+    var newSubscriberRouteName = Model.NewSubscriberRouteName;
+    var totalDownloadSpeed = Model.TotalDownloadSpeed;
+    var totalUploadSpeed = Model.TotalUploadSpeed;
+    var activeSpeed = Model.ActiveSpeed;
+    var inactiveSpeed = Model.InactiveSpeed;
+    var connectedDownloadSpeed = Model.ConnectedDownloadSpeed;
+    var connectedUploadSpeed = Model.ConnectedUploadSpeed;
+    var disconnectedSpeed = Model.DisconnectedSpeed;
+    var averageDownloadSpeed = Model.AverageDownloadSpeed;
+    var averageUploadSpeed = Model.AverageUploadSpeed;
+    var activePercent = Model.ActivePercent;
+    var connectedPercent = Model.ConnectedPercent;
+    var dbAccountMap = Model.DbAccountMap;
+    var pendingClientIds = Model.PendingClientIds;
+    var copyTargetServers = Model.CopyTargetServers;
+    var multiPresenceClientIds = Model.MultiPresenceClientIds;
+    var clientIndexHasMore = Model.ClientIndexHasMore;
+    var clientIndexSkip = Model.ClientIndexSkip;
+    var clientIndexTake = Model.ClientIndexTake;
+    var clientIndexLoadedCount = Model.ClientIndexLoadedCount;
+    var clientIndexMatchedCount = Model.ClientIndexMatchedCount;
+    var clientIndexPage = Model.ClientIndexPage;
+    var clientIndexPageSize = Model.ClientIndexPageSize;
+    var clientIndexPageCount = Model.ClientIndexPageCount;
+    var clientIndexRangeFrom = Model.ClientIndexRangeFrom;
+    var clientIndexRangeTo = Model.ClientIndexRangeTo;
+    var pageClients = Model.Clients;
+}
+
+<!-- Page Header -->
+<div class="operational-page clients-list-page">
+    @{
+        ViewBag.OperationalHeroIcon = "fas fa-users";
+        ViewBag.OperationalHeroSubtitle = $"إجمالي {totalClients} مشترك — نشط {activeClients} — متعدد السيرفرات {duplicateClients} — VIP {vipClients}";
+    }
+    <partial name="~/Areas/CompanyAdmin/Views/Shared/_OperationalSysHero.cshtml" />
+    <div class="page-actions-toolbar clients-page-toolbar d-none" aria-hidden="true"></div>
+
+    <div class="clients-ops-toolbar" id="clientsOpsToolbar">
+        <div class="clients-ops-toolbar__row">
+            <div class="clients-ops-search">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <label class="visually-hidden" for="clientsOpsSearchInput">بحث في المشتركين</label>
+                <input type="search" id="clientsOpsSearchInput" placeholder="بحث بالاسم أو الجوال أو الحساب..." autocomplete="off" enterkeyhint="search" />
+                <button type="button" class="clients-ops-search__clear" id="clientsOpsSearchClear" title="مسح" aria-label="مسح البحث" hidden>
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <select class="clients-ops-server" id="clientsOpsServerFilter" aria-label="تصفية حسب السيرفر">
+                <option value="">كل السيرفرات</option>
+                @foreach (var s in copyTargetServers)
+                {
+                    var sid = s.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    if (initialServerId == sid)
+                    {
+                        <option value="@s.Id" selected>@s.Name</option>
+                    }
+                    else
+                    {
+                        <option value="@s.Id">@s.Name</option>
+                    }
+                }
+            </select>
+            <div class="clients-ops-sort" role="group" aria-label="ترتيب القائمة">
+                <label class="visually-hidden" for="clientsOpsSortCol">ترتيب حسب</label>
+                <select class="clients-ops-sort__col" id="clientsOpsSortCol" title="ترتيب حسب">
+                    <option value="createdDate">تاريخ الإضافة</option>
+                    <option value="fullName">الاسم</option>
+                    <option value="phone">الجوال</option>
+                    <option value="receiver">المستقبل</option>
+                    <option value="sender">المرسل</option>
+                    <option value="speed">السرعة</option>
+                    <option value="server">السيرفر</option>
+                    <option value="serverAccount">الحساب</option>
+                    <option value="duplicate">حضور متعدد</option>
+                    <option value="dbAccount">حساب القاعدة</option>
+                    <option value="startDate">تاريخ البداية</option>
+                    <option value="endDate">تاريخ الانتهاء</option>
+                    <option value="remainingDays">المتبقي</option>
+                    <option value="lastRenewal">آخر تجديد</option>
+                    <option value="status">الحالة (تفعيل/تعطيل)</option>
+                    <option value="connection">الاتصال</option>
+                    <option value="tempSpeed">سرعة مؤقتة نشطة</option>
+                    <option value="recurringSpeed">جدولة دورية نشطة</option>
+                    <option value="courtesyExtend">آخر تمديد مجاملاتي</option>
+                    <option value="courtesyEligible">قابل للتمديد هذا الشهر</option>
+                    <option value="vip">VIP</option>
+                    <option value="location">الموقع</option>
+                    <option value="building">البناء</option>
+                    <option value="floor">الطابق</option>
+                    <option value="powerSource">الكهرباء</option>
+                </select>
+            </div>
+            <div class="dropdown clients-column-picker clients-ops-fields clients-fields-picker">
+                <button type="button"
+                        class="clients-fields-picker__btn"
+                        id="clientsOpsFieldsToggle"
+                        aria-expanded="false"
+                        aria-haspopup="true"
+                        aria-controls="clientsOpsFieldsMenu">
+                    <span class="clients-fields-picker__btn-icon" aria-hidden="true"><i class="fas fa-table-columns"></i></span>
+                    <span class="clients-fields-picker__btn-text">الحقول</span>
+                    <span class="clients-fields-picker__btn-meta" id="clientsFieldsVisibleCount" title="عدد الحقول الظاهرة">—</span>
+                    <i class="fas fa-chevron-down clients-fields-picker__btn-caret" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end clients-fields-panel clients-ops-dropdown column-picker-menu"
+                     id="clientsOpsFieldsMenu"
+                     aria-labelledby="clientsOpsFieldsToggle"
+                     hidden
+                     onclick="event.stopPropagation()">
+                    <header class="clients-fields-panel__head">
+                        <div>
+                            <h3 class="clients-fields-panel__title">أعمدة الجدول</h3>
+                            <p class="clients-fields-panel__hint">حدّد ما يظهر في القائمة · يُحفظ تلقائياً</p>
+                        </div>
+                    </header>
+
+                    <div class="clients-fields-panel__quick" role="group" aria-label="إجراءات سريعة">
+                        <button type="button" class="clients-fields-chip" data-fields-quick="all" title="تحديد كل الحقول">
+                            <i class="fas fa-check-double" aria-hidden="true"></i><span>تحديد الكل</span>
+                        </button>
+                        <button type="button" class="clients-fields-chip" data-fields-quick="none" title="إلغاء كل التحديدات ما عدا الاسم">
+                            <i class="fas fa-eraser" aria-hidden="true"></i><span>مسح الكل</span>
+                        </button>
+                        <button type="button" class="clients-fields-chip" data-fields-quick="invert" title="عكس التحديد الحالي">
+                            <i class="fas fa-exchange-alt" aria-hidden="true"></i><span>عكس</span>
+                        </button>
+                    </div>
+
+                    <div class="clients-fields-panel__presets" role="group" aria-label="قوالب سريعة">
+                        <button type="button" class="clients-fields-preset is-default" data-ops-preset="ops" title="العرض التشغيلي الافتراضي">
+                            <i class="fas fa-star" aria-hidden="true"></i><span>الحقول الافتراضية</span>
+                        </button>
+                        <button type="button" class="clients-fields-preset" data-ops-preset="validity">صلاحية</button>
+                        <button type="button" class="clients-fields-preset" data-ops-preset="field">ميدان</button>
+                        <button type="button" class="clients-fields-preset" data-ops-preset="full">الكل</button>
+                    </div>
+
+                    <div class="clients-fields-panel__list" role="group" aria-label="قائمة الحقول">
+                        <p class="clients-fields-panel__group">أساسي</p>
+                        <label class="clients-fields-item is-locked">
+                            <input type="checkbox" class="column-toggle" data-col="fullName" checked disabled />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الاسم</span>
+                            <span class="clients-fields-item__tag">ثابت</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="connection" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الاتصال</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="status" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الحالة</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="server" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">السيرفر</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="serverAccount" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الحساب</span>
+                        </label>
+
+                        <p class="clients-fields-panel__group">الصلاحية</p>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="remainingDays" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">المتبقي</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="endDate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">تاريخ الانتهاء</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="startDate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">تاريخ البداية</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="lastRenewal" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">آخر تجديد</span>
+                        </label>
+
+                        <p class="clients-fields-panel__group">الاتصال والحساب</p>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="phone" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الجوال</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="speed" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">السرعة</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="dbAccount" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">حساب القاعدة</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="duplicate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">حضور متعدد</span>
+                        </label>
+
+                        <p class="clients-fields-panel__group">الموقع</p>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="receiver" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">المستقبل</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="sender" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">المرسل</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="location" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الموقع</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="building" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">البناء</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="floor" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الطابق</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="powerSource" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الكهرباء</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="createdDate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">تاريخ الإضافة</span>
+                        </label>
+                    </div>
+
+                    <footer class="clients-fields-panel__foot">
+                        <button type="button" class="clients-fields-reset" id="btnResetClientsColumnLayout">
+                            <i class="fas fa-undo" aria-hidden="true"></i>
+                            <span>إعادة الحقول الافتراضية</span>
+                        </button>
+                    </footer>
+                </div>
+            </div>
+            <div class="dropdown clients-ops-more clients-more-picker">
+                <button type="button"
+                        class="clients-more-picker__btn"
+                        id="clientsOpsMoreToggle"
+                        aria-expanded="false"
+                        aria-haspopup="true"
+                        aria-controls="clientsOpsMoreMenu">
+                    <span class="clients-more-picker__btn-icon" aria-hidden="true"><i class="fas fa-ellipsis-h"></i></span>
+                    <span class="clients-more-picker__btn-text">المزيد</span>
+                    <i class="fas fa-chevron-down clients-more-picker__btn-caret" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end clients-more-panel clients-ops-dropdown clients-ops-more__menu"
+                     id="clientsOpsMoreMenu"
+                     aria-labelledby="clientsOpsMoreToggle"
+                     hidden
+                     onclick="event.stopPropagation()">
+                    <header class="clients-more-panel__head">
+                        <div>
+                            <h3 class="clients-more-panel__title">المزيد من الإجراءات</h3>
+                            <p class="clients-more-panel__hint">صلاحية · استيراد · اختصارات سريعة</p>
+                        </div>
+                    </header>
+
+                    <div class="clients-more-panel__list" role="menu" aria-label="قائمة المزيد">
+                        @if (canViewExpiringLists)
+                        {
+                            <p class="clients-more-panel__group">صلاحية الاشتراك</p>
+                            <p class="clients-more-panel__note">وقت الفصل @subscriptionCutoffLabel</p>
+                            <a class="clients-more-item" role="menuitem" asp-action="ExpiringIn7Days">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span>
+                                <span class="clients-more-item__label">خلال 7 أيام</span>
+                            </a>
+                            <a class="clients-more-item" role="menuitem" asp-action="ExpiringIn3Days">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-clock"></i></span>
+                                <span class="clients-more-item__label">خلال 3 أيام</span>
+                            </a>
+                            <a class="clients-more-item" role="menuitem" asp-action="ExpiredAccounts">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-exclamation-triangle"></i></span>
+                                <span class="clients-more-item__label">المنتهية</span>
+                            </a>
+                        }
+                        @if (User.IsInRole("SystemAdministrator"))
+                        {
+                            <a class="clients-more-item" role="menuitem" asp-action="CheckExpiredAccounts"
+                               data-radatik-confirm
+                               data-confirm-title="فحص الحسابات المنتهية"
+                               data-confirm-message="سيتم فحص الحسابات المنتهية وإيقافها على MikroTik."
+                               data-confirm-label="فحص وإيقاف"
+                               data-confirm-danger="true">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-sync-alt"></i></span>
+                                <span class="clients-more-item__label">فحص المنتهية</span>
+                            </a>
+                        }
+
+                        @if (canImportFromServer || canImportInfo)
+                        {
+                            <p class="clients-more-panel__group">استيراد</p>
+                        }
+                        @if (canImportFromServer)
+                        {
+                            <a class="clients-more-item" role="menuitem" asp-action="ImportFromServer">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-download"></i></span>
+                                <span class="clients-more-item__label">استيراد من سيرفر</span>
+                            </a>
+                        }
+                        @if (canImportInfo)
+                        {
+                            <button type="button" class="clients-more-item" role="menuitem" id="btnOpenClientInfoImport">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-file-excel"></i></span>
+                                <span class="clients-more-item__label">استيراد من ملف</span>
+                            </button>
+                        }
+
+                        <p class="clients-more-panel__group">إجراءات سريعة</p>
+                        @if (canViewExpiringLists)
+                        {
+                            <a class="clients-more-item" role="menuitem" asp-action="DuplicateIdentities">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-clone"></i></span>
+                                <span class="clients-more-item__label">تقرير تكرار الجوال/SID</span>
+                            </a>
+                        }
+                        @if (canCreateClients)
+                        {
+                            <a class="clients-more-item" role="menuitem" asp-route="@newSubscriberRouteName" asp-route-action="Index" asp-route-id="">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-user-plus"></i></span>
+                                <span class="clients-more-item__label">إضافة مشترك جديد</span>
+                            </a>
+                        }
+                        @if (canCopyToTower)
+                        {
+                            <button type="button" class="clients-more-item" role="menuitem" onclick="document.getElementById('btnOpenCopyToTower')?.click()">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-exchange-alt"></i></span>
+                                <span class="clients-more-item__label">نقل إلى برج</span>
+                            </button>
+                        }
+                        @if (canDeleteClients)
+                        {
+                            <button type="button" class="clients-more-item is-danger" role="menuitem" onclick="document.getElementById('btnOpenBulkDeleteSelected')?.click()">
+                                <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-trash-alt"></i></span>
+                                <span class="clients-more-item__label">حذف جماعي</span>
+                            </button>
+                        }
+                        <button type="button" class="clients-more-item" role="menuitem" onclick="refreshConnections()">
+                            <span class="clients-more-item__icon" aria-hidden="true"><i class="fas fa-sync"></i></span>
+                            <span class="clients-more-item__label">تحديث الاتصال</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="clients-ops-counts" aria-live="polite" title="عدد الظاهر والمحدد">
+                <span class="clients-ops-count-chip clients-ops-count-chip--visible" id="clientsVisibleCountOpsChip">
+                    <i class="fas fa-eye" aria-hidden="true"></i>
+                    <span class="clients-ops-count-chip__label">ظاهر</span>
+                    <strong id="clientsVisibleCountOps">@clientIndexMatchedCount</strong>
+                </span>
+                <span class="clients-ops-count-chip clients-ops-count-chip--selected" id="clientsSelectedCountOpsWrap" hidden>
+                    <i class="fas fa-check-square" aria-hidden="true"></i>
+                    <span class="clients-ops-count-chip__label">محدد</span>
+                    <strong id="clientsSelectedCountOps">0</strong>
+                </span>
+            </div>
+        </div>
+        <div class="clients-ops-toolbar__row">
+            <div class="clients-ops-segments" role="tablist" aria-label="تصفية الحالة">
+                <button type="button" class="clients-ops-seg is-filter is-active" data-filter="all" onclick="filterByStatus('all')">الكل <em>@totalClients</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="active" onclick="filterByStatus('active')">نشط <em>@activeClients</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="connected" onclick="filterByStatus('connected')">متصل <em id="statConnectedCount">@(connectionsReady ? connectedActiveClients.ToString() : "…")</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="disconnected" onclick="filterByStatus('disconnected')">غير متصل <em id="statDisconnectedCount">@(connectionsReady ? disconnectedActiveClients.ToString() : "…")</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="inactive" onclick="filterByStatus('inactive')">معطل <em>@inactiveClients</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="vip" onclick="filterByStatus('vip')">VIP <em>@vipClients</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="duplicate" onclick="filterByStatus('duplicate')">متعدد <em>@duplicateClients</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="newThisMonth" onclick="filterByStatus('newThisMonth')">جدد <em>@newThisMonthClients</em></button>
+            </div>
+        </div>
+        <div class="clients-ops-toolbar__row clients-ops-offline-row" aria-label="تصفية مدة الانقطاع">
+            <div class="clients-ops-offline" id="clientsOfflineDurationBar">
+                <span class="clients-ops-offline__title"><i class="fas fa-hourglass-half" aria-hidden="true"></i> انقطاع منذ</span>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="offline1" onclick="filterByStatus('offline1')">أكثر من يوم <em id="statOffline1Count">@(connectionsReady ? offlineOver1Clients.ToString() : "…")</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="offline2" onclick="filterByStatus('offline2')">يومين <em id="statOffline2Count">@(connectionsReady ? offlineOver2Clients.ToString() : "…")</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="offline3" onclick="filterByStatus('offline3')">3 أيام <em id="statOffline3Count">@(connectionsReady ? offlineOver3Clients.ToString() : "…")</em></button>
+                <button type="button" class="clients-ops-seg is-filter" data-filter="offlineUnknown" onclick="filterByStatus('offlineUnknown')">لم يُرصد <em id="statOfflineUnknownCount">@(connectionsReady ? offlineUnknownClients.ToString() : "…")</em></button>
+                <div class="clients-ops-offline__custom">
+                    <label class="visually-hidden" for="clientsOfflineCustomDays">أيام مخصصة</label>
+                    <input type="number" id="clientsOfflineCustomDays" min="1" max="365" step="1" value="@(initialOfflineDays > 0 ? initialOfflineDays : 5)" inputmode="numeric" />
+                    <button type="button" class="clients-ops-seg" id="clientsOfflineCustomBtn" data-filter="offlineN">مخصص ≥ <em id="statOfflineNLabel">@(initialOfflineDays > 0 ? initialOfflineDays.ToString() : "5")</em>ي</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- شريط إجراءات المحدد -->
+    <div class="clients-selection-tray clients-bulk-actions is-empty" id="clientsBulkActionsBar" aria-disabled="true" role="region" aria-label="إجراءات المشتركين المحددين">
+        <div class="clients-selection-tray__meta">
+            <span class="clients-selection-tray__count">
+                <i class="fas fa-check-double" aria-hidden="true"></i>
+                تم تحديد <strong id="clientsSelectionTrayCount">0</strong>
+            </span>
+            <button type="button" class="btn btn-sm btn-link clients-selection-tray__clear" id="btnClearClientSelection" title="إلغاء التحديد" hidden disabled>
+                إلغاء التحديد
+            </button>
+        </div>
+        <div class="clients-selection-tray__actions">
+
+            @if (hasAnyServiceBulk)
+            {
+                <div class="clients-bulk-group" data-bulk-group="service" role="group" aria-label="حالة الخدمة">
+                    @if (canFreezeClients)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-success clients-bulk-action-btn" id="btnBulkUnfreezeSelected"
+                                title="تفعيل المحدد" aria-label="تفعيل المحدد" disabled>
+                            <i class="fas fa-play" aria-hidden="true"></i>
+                            <span class="visually-hidden">تفعيل</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-warning clients-bulk-action-btn" id="btnBulkFreezeSelected"
+                                title="تجميد المحدد" aria-label="تجميد المحدد" disabled>
+                            <i class="fas fa-pause" aria-hidden="true"></i>
+                            <span class="visually-hidden">تجميد</span>
+                        </button>
+                    }
+                    @if (canRenewClients)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-success clients-bulk-action-btn" id="btnBulkRenewSelected"
+                                title="تجديد المحدد" aria-label="تجديد اشتراك المحدد" disabled>
+                            <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                            <span class="visually-hidden">تجديد</span>
+                        </button>
+                    }
+                    @if (canCourtesyExtend)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-success clients-bulk-action-btn" id="btnBulkActivateExtend3"
+                                title="تفعيل مؤقت 3 أيام (بدون تجديد الاشتراك)" aria-label="تفعيل مؤقت 3 أيام" disabled>
+                            <i class="fas fa-bolt" aria-hidden="true"></i>
+                            <span class="clients-bulk-icon-badge">3</span>
+                            <span class="visually-hidden">+3 أيام</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success clients-bulk-action-btn" id="btnBulkActivateExtend5"
+                                title="تفعيل مؤقت 5 أيام (بدون تجديد الاشتراك)" aria-label="تفعيل مؤقت 5 أيام" disabled>
+                            <i class="fas fa-bolt" aria-hidden="true"></i>
+                            <span class="clients-bulk-icon-badge">5</span>
+                            <span class="visually-hidden">+5 أيام</span>
+                        </button>
+                    }
+                    @if (canManageVip)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-warning clients-bulk-action-btn clients-bulk-action-btn--vip" id="btnOpenBulkVip"
+                                title="VIP للمحدد" aria-label="VIP للمحدد" disabled>
+                            <i class="fas fa-crown" aria-hidden="true"></i>
+                            <span class="visually-hidden">VIP</span>
+                        </button>
+                    }
+                    @if (canBulkSyncMikroTik)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary clients-bulk-action-btn" id="btnOpenBulkSyncMikroTik"
+                                title="مزامنة مع MikroTik" aria-label="مزامنة المحدد مع MikroTik" disabled>
+                            <i class="fas fa-cloud-upload-alt" aria-hidden="true"></i>
+                            <span class="visually-hidden">مزامنة</span>
+                        </button>
+                    }
+                </div>
+                @if (canChangeSpeed || canSetExpiration)
+                {
+                    <div class="clients-bulk-group" data-bulk-group="speed" role="group" aria-label="السرعة والاشتراك">
+                        @if (canChangeSpeed)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary clients-bulk-action-btn" id="btnOpenBulkChangeProfile"
+                                    title="تعديل البروفايل" aria-label="تعديل بروفايل المحدد" disabled>
+                                <i class="fas fa-tachometer-alt" aria-hidden="true"></i>
+                                <span class="visually-hidden">بروفايل</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-warning clients-bulk-action-btn" id="btnOpenTemporarySpeed"
+                                    title="سرعة مؤقتة" aria-label="سرعة مؤقتة" disabled>
+                                <i class="fas fa-hourglass-half" aria-hidden="true"></i>
+                                <span class="visually-hidden">مؤقتة</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-info clients-bulk-action-btn" id="btnOpenRecurringSpeed"
+                                    title="جدولة سرعة دورية" aria-label="جدولة سرعة دورية" disabled>
+                                <i class="fas fa-calendar-week" aria-hidden="true"></i>
+                                <span class="visually-hidden">جدولة</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger clients-bulk-action-btn" id="btnCancelRecurringSpeed"
+                                    title="إزالة الجدولة" aria-label="إزالة الجدولة الدورية" disabled>
+                                <i class="fas fa-calendar-times" aria-hidden="true"></i>
+                                <span class="visually-hidden">إلغاء جدولة</span>
+                            </button>
+                        }
+                        @if (canSetExpiration)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-primary clients-bulk-action-btn" id="btnOpenBulkExpiration"
+                                    title="تعديل تاريخ الانتهاء" aria-label="تعديل تاريخ انتهاء الصلاحية" disabled>
+                                <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                                <span class="visually-hidden">الانتهاء</span>
+                            </button>
+                        }
+                    </div>
+                }
+            }
+            @if (canWalletTopUp)
+            {
+                <div class="clients-bulk-group" data-bulk-group="billing" role="group" aria-label="المالية">
+                    <button type="button" class="btn btn-sm btn-outline-success clients-bulk-action-btn" id="btnOpenBulkTopUp"
+                            title="شحن رصيد" aria-label="شحن رصيد" disabled>
+                        <i class="fas fa-wallet" aria-hidden="true"></i>
+                        <span class="visually-hidden">شحن</span>
+                    </button>
+                </div>
+            }
+            @if (canCopyToTower)
+            {
+                <div class="clients-bulk-group" data-bulk-group="tower" role="group" aria-label="نقل ونسخ">
+                    <button type="button" class="btn btn-sm btn-outline-info clients-bulk-action-btn" id="btnOpenCopyToTower"
+                            title="نقل إلى برج" aria-label="نقل المحدد إلى برج" disabled>
+                        <i class="fas fa-exchange-alt" aria-hidden="true"></i>
+                        <span class="visually-hidden">نقل</span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary clients-bulk-action-btn" id="btnOpenDuplicateToTower"
+                            title="نسخ إلى برج" aria-label="نسخ المحدد إلى برج" disabled>
+                        <i class="fas fa-copy" aria-hidden="true"></i>
+                        <span class="visually-hidden">نسخ</span>
+                    </button>
+                </div>
+            }
+            @if (canExportClients)
+            {
+                <div class="clients-bulk-group" data-bulk-group="export" role="group" aria-label="تصدير">
+                    <button type="button" class="btn btn-sm btn-outline-success clients-bulk-action-btn" id="btnExportSelectedExcel"
+                            title="تصدير Excel" aria-label="تصدير Excel للمحددين" disabled>
+                        <i class="fas fa-file-excel" aria-hidden="true"></i>
+                        <span class="visually-hidden">Excel</span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger clients-bulk-action-btn" id="btnExportSelectedPdf"
+                            title="تصدير PDF للمحددين (طباعة / حفظ)" aria-label="تصدير PDF للمحددين" disabled>
+                        <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                        <span class="visually-hidden">PDF</span>
+                    </button>
+                </div>
+            }
+            @if (canDeleteClients)
+            {
+                <div class="clients-bulk-group" data-bulk-group="danger" role="group" aria-label="حذف">
+                    <button type="button" class="btn btn-sm btn-outline-danger clients-bulk-action-btn" id="btnOpenBulkDeleteSelected"
+                            title="حذف المحدد" aria-label="حذف المحدد" disabled>
+                        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                        <span class="visually-hidden">حذف</span>
+                    </button>
+                </div>
+            }
+            
+        </div>
+        <p class="clients-bulk-confirm-hint">التجديد والشحن والتجميد والمزامنة والحذف تعرض المشترك والمبلغ وخادم MikroTik قبل التنفيذ. الحذف يتم من الزر فقط.</p>
+    </div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">
+        <i class="fas fa-check-circle alert-icon"></i>
+        <div class="alert-content">@TempData["Success"]</div>
+        <button class="alert-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button>
+    </div>
+}
+
+@if (TempData["Info"] != null)
+{
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle alert-icon"></i>
+        <div class="alert-content">@TempData["Info"]</div>
+        <button class="alert-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button>
+    </div>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">
+        <i class="fas fa-exclamation-triangle alert-icon"></i>
+        <div class="alert-content">@TempData["Error"]</div>
+        <button class="alert-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button>
+    </div>
+}
+
+@if (TempData["ClientInfoImportDetails"] is string importDetails && !string.IsNullOrWhiteSpace(importDetails))
+{
+    <div class="alert alert-warning">
+        <i class="fas fa-list alert-icon"></i>
+        <div class="alert-content">
+            <div class="fw-semibold mb-1">تفاصيل استيراد معلومات المشتركين من الملف:</div>
+            <div class="small">@importDetails</div>
+        </div>
+        <button class="alert-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button>
+    </div>
+}
+
+@if (TempData["ImportFailedUsersDetails"] is string failedUsersJson && !string.IsNullOrWhiteSpace(failedUsersJson))
+{
+    var failedUsers = System.Text.Json.JsonSerializer.Deserialize<List<string>>(failedUsersJson) ?? new List<string>();
+    if (failedUsers.Any())
+    {
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-circle alert-icon"></i>
+            <div class="alert-content">
+                <div class="fw-semibold mb-1">تعذر إنشاء حسابات لبعض المستخدمين:</div>
+                <ul class="mb-0 ps-3">
+                    @foreach (var item in failedUsers)
+                    {
+                        <li>@item</li>
+                    }
+                </ul>
+            </div>
+            <button class="alert-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button>
+        </div>
+    }
+}

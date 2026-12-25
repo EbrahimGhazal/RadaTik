@@ -45,3 +45,31 @@ public enum JournalEntryStatus
     Posted = 2,
     Cancelled = 3
 }
+
+/// <summary>مصدر القيد التلقائي. None للقيود اليدوية.</summary>
+public enum JournalSourceType
+{
+    None = 0,
+    MaterialPurchase = 1,
+    MaterialSales = 2,
+    MaterialPurchaseAccrual = 3,
+    MaterialSalesAccrual = 4,
+    MaterialSalesCogs = 5,
+    SubscriptionCollected = 6,
+    CollectionCommission = 7,
+    MaintenanceRevenue = 8,
+    InstallationRevenue = 9,
+    PayrollPayment = 10,
+    /// <summary>تسوية ذمم دائنة عند دفع فاتورة شراء كانت غير مدفوعة.</summary>
+    MaterialPurchasePayment = 11,
+    /// <summary>تسوية ذمم مدينة عند تحصيل فاتورة بيع كانت غير مدفوعة.</summary>
+    MaterialSalesPayment = 12,
+    /// <summary>تسوية مخزون من جرد أو حركة يدوية.</summary>
+    WarehouseAdjustment = 13,
+    /// <summary>مخصص زكاة عند إقفال الفترة.</summary>
+    ZakatProvision = 14,
+    /// <summary>قيد دفتر مال يدوي مزامَن مع الصندوق.</summary>
+    MoneyDiary = 15,
+    /// <summary>قيد افتتاحي لرأس مال الشركة عند التهيئة الأولى.</summary>
+    OpeningCapital = 16
+}

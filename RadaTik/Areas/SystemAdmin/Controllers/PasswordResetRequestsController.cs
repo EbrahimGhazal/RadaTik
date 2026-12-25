@@ -6,6 +6,7 @@ using global::RadaTik.Constants;
 using global::RadaTik.Data;
 using global::RadaTik.Models;
 using global::RadaTik.Security;
+using global::RadaTik.Services.Auth;
 
 namespace RadaTik.Areas.SystemAdmin.Controllers;
 
@@ -15,15 +16,18 @@ public class PasswordResetRequestsController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IPasswordResetAudienceDirectory _audienceDirectory;
     private readonly ILogger<PasswordResetRequestsController> _logger;
 
     public PasswordResetRequestsController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
+        IPasswordResetAudienceDirectory audienceDirectory,
         ILogger<PasswordResetRequestsController> logger)
     {
         _context = context;
         _userManager = userManager;
+        _audienceDirectory = audienceDirectory;
         _logger = logger;
     }
 
@@ -32,10 +36,15 @@ public class PasswordResetRequestsController : Controller
     {
         ViewData["Title"] = "طلبات إعادة تعيين كلمة المرور";
 
-        IQueryable<PasswordResetRequest> query = _context.PasswordResetRequests
-            .Include(p => p.User)
-            .Include(p => p.ProcessedByUser)
-            .Where(p => p.ResetMethod == PasswordResetMethod.AdminRequest);
+        HashSet<string> escalatedUserIds =
+            await _audienceDirectory.GetRequesterUserIdsAsync(PasswordResetAudience.SystemAdmin);
+
+        IQueryable<PasswordResetRequest> query = _audienceDirectory.FilterRequestsForAudience(
+            _context.PasswordResetRequests
+                .Include(p => p.User)
+                .Include(p => p.ProcessedByUser),
+            PasswordResetAudience.SystemAdmin,
+            escalatedUserIds);
 
         if (status.HasValue)
         {
@@ -60,8 +69,8 @@ public class PasswordResetRequestsController : Controller
             roleLabels[userId] =
                 roles.Contains(RoleNames.CollectionPoint) ? "نقطة تحصيل" :
                 roles.Contains(RoleNames.NetworkAdministrator) ? "مدير شركة" :
-                roles.Contains(RoleNames.CompanyEmployee) || roles.Contains(RoleNames.EmployeeLegacy) ? "موظف" :
                 roles.Contains(RoleNames.SystemEmployee) ? "موظف نظام" :
+                roles.Contains(RoleNames.CompanyEmployee) || roles.Contains(RoleNames.EmployeeLegacy) ? "موظف" :
                 "مستخدم";
         }
 
@@ -74,9 +83,14 @@ public class PasswordResetRequestsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ResetUserPassword(int requestId, string newPassword)
     {
-        PasswordResetRequest? request = await _context.PasswordResetRequests
-            .Include(p => p.User)
-            .FirstOrDefaultAsync(p => p.Id == requestId && p.ResetMethod == PasswordResetMethod.AdminRequest);
+        HashSet<string> escalatedUserIds =
+            await _audienceDirectory.GetRequesterUserIdsAsync(PasswordResetAudience.SystemAdmin);
+
+        PasswordResetRequest? request = await _audienceDirectory.FilterRequestsForAudience(
+                _context.PasswordResetRequests.Include(p => p.User),
+                PasswordResetAudience.SystemAdmin,
+                escalatedUserIds)
+            .FirstOrDefaultAsync(p => p.Id == requestId);
 
         if (request == null || request.User == null)
         {
@@ -118,6 +132,7 @@ public class PasswordResetRequestsController : Controller
         request.Status = PasswordResetStatus.Completed;
         request.ProcessedDate = DateTime.Now;
         request.ProcessedByUserId = currentUser?.Id;
+        request.VerificationCode = null;
         request.Notes = $"تم تغيير كلمة المرور بواسطة مدير النظام بتاريخ {DateTime.Now:yyyy/MM/dd HH:mm}.";
         await _context.SaveChangesAsync();
 
@@ -142,8 +157,14 @@ public class PasswordResetRequestsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reject(int requestId, string? notes)
     {
-        PasswordResetRequest? request = await _context.PasswordResetRequests
-            .FirstOrDefaultAsync(p => p.Id == requestId && p.ResetMethod == PasswordResetMethod.AdminRequest);
+        HashSet<string> escalatedUserIds =
+            await _audienceDirectory.GetRequesterUserIdsAsync(PasswordResetAudience.SystemAdmin);
+
+        PasswordResetRequest? request = await _audienceDirectory.FilterRequestsForAudience(
+                _context.PasswordResetRequests,
+                PasswordResetAudience.SystemAdmin,
+                escalatedUserIds)
+            .FirstOrDefaultAsync(p => p.Id == requestId);
 
         if (request == null)
         {
@@ -176,4 +197,3 @@ public class PasswordResetRequestsController : Controller
         return string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
     }
 }
-

@@ -33,18 +33,132 @@ namespace RadaTik.Controllers
             IReadOnlyList<string> userRoles = (await _userManager.GetRolesAsync(user)).ToList();
             int? selectedNetworkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
 
+            ClientIndexListQuery listQuery = ClientIndexListQuery.FromRequest(Request);
             ClientIndexPageModel page = await _app.ListQuery.BuildIndexPageAsync(
                 user,
                 User,
                 userRoles,
-                selectedNetworkId);
+                selectedNetworkId,
+                listQuery);
 
             return page.Access switch
             {
                 ClientListAccessOutcome.Forbidden => Forbid(),
                 ClientListAccessOutcome.RequiresNetworkSelection => RedirectToNetworkIndexWithError(),
-                _ => BindIndexView(page)
+                _ => await BindIndexViewAsync(page)
             };
+        }
+
+        /// <summary>
+        /// صفحة صفوف HTML مطابقة للبحث/الفلتر/الترتيب الحالي.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> IndexRowsPartial()
+        {
+            ApplicationUser? user = await _userManager.GetUserAsync(User);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            IReadOnlyList<string> userRoles = (await _userManager.GetRolesAsync(user)).ToList();
+            int? selectedNetworkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
+            ClientIndexListQuery listQuery = ClientIndexListQuery.FromRequest(Request, honorExplicitSkipTake: true);
+
+            ClientIndexPageModel page = await _app.ListQuery.BuildIndexRowsWindowAsync(
+                user,
+                User,
+                userRoles,
+                selectedNetworkId,
+                listQuery);
+
+            if (page.Access != ClientListAccessOutcome.Ok)
+            {
+                return page.Access == ClientListAccessOutcome.Forbidden
+                    ? Forbid()
+                    : BadRequest();
+            }
+
+            BindIndexViewBag(page);
+            Response.Headers["X-Clients-Total"] = page.TotalCount.ToString();
+            Response.Headers["X-Clients-Matched"] = page.MatchedCount.ToString();
+            Response.Headers["X-Clients-Skip"] = page.Skip.ToString();
+            Response.Headers["X-Clients-Count"] = page.Clients.Count.ToString();
+            Response.Headers["X-Clients-Page"] = page.Page.ToString();
+            Response.Headers["X-Clients-Page-Size"] = page.PageSize.ToString();
+            Response.Headers["X-Clients-Has-More"] = page.HasMore ? "1" : "0";
+            ViewData["ClientsWindowMeta"] = true;
+            ViewData["ClientsWindowTotal"] = page.TotalCount;
+            ViewData["ClientsWindowMatched"] = page.MatchedCount;
+            ViewData["ClientsWindowHasMore"] = page.HasMore ? "1" : "0";
+            ViewData["ClientsWindowCount"] = page.Clients.Count;
+            ViewData["ClientsWindowSkip"] = page.Skip;
+            ViewData["ClientsWindowPage"] = page.Page;
+            ViewData["ClientsWindowPageSize"] = page.PageSize;
+            return PartialView("~/Areas/CompanyAdmin/Views/Clients/_ClientsIndexTableRows.cshtml", page.Clients);
+        }
+
+        /// <summary>معرّفات كل المشتركين المطابقين للبحث والفلتر الحالي (تحديد الكل عبر الصفحات).</summary>
+        [HttpGet]
+        public async Task<IActionResult> IndexMatchingIdsJson()
+        {
+            ApplicationUser? user = await _userManager.GetUserAsync(User);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            IReadOnlyList<string> userRoles = (await _userManager.GetRolesAsync(user)).ToList();
+            int? selectedNetworkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
+            ClientIndexListQuery listQuery = ClientIndexListQuery.FromRequest(Request);
+            IReadOnlyList<ClientIndexMatchItem> items = await _app.ListQuery.GetMatchingClientsAsync(
+                user,
+                User,
+                userRoles,
+                selectedNetworkId,
+                listQuery);
+
+            return Json(new
+            {
+                success = true,
+                count = items.Count,
+                items = items.Select(i => new
+                {
+                    id = i.Id,
+                    name = i.Name,
+                    profilePrice = i.ProfilePrice,
+                    serverId = i.ServerId,
+                    servingServerId = i.ServingServerId,
+                    serverName = i.ServerName,
+                    connected = i.Connected
+                })
+            });
+        }
+
+        /// <summary>
+        /// سيرفرات حضور مشترك واحد (للوحة/نسخ) — لا تُضمَّن في HTML أول رسم.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> PresenceServersJson(int id)
+        {
+            if (id <= 0)
+            {
+                return BadRequest(new { success = false });
+            }
+
+            ApplicationUser? user = await _userManager.GetUserAsync(User);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            IReadOnlyList<ClientPresenceServerItem> servers =
+                await _app.ListQuery.GetPresenceServersAsync(id);
+            return Json(new
+            {
+                success = true,
+                servers = servers.Select(s => new { id = s.Id, name = s.Name })
+            });
         }
 
         /// <summary>
@@ -75,6 +189,9 @@ namespace RadaTik.Controllers
                     success = true,
                     ready = status.Ready,
                     connectedIds = status.ConnectedClientIds.ToArray(),
+                    connectedByClient = status.ConnectedClientServers.ToDictionary(
+                        kv => kv.Key.ToString(),
+                        kv => kv.Value),
                     connectedCount = status.ConnectedClientIds.Count,
                     capturedAt = status.CapturedAt
                 });
@@ -92,7 +209,17 @@ namespace RadaTik.Controllers
             return RedirectToAction("Index", "Network");
         }
 
-        private IActionResult BindIndexView(ClientIndexPageModel page)
+        /// <summary>مسار عرض قائمة المشتركين — يُخصَّص لمسار الموظف ليعيد استخدام نفس قالب المدير.</summary>
+        protected virtual string ClientsIndexViewName =>
+            "~/Areas/CompanyAdmin/Views/Clients/Index.cshtml";
+
+        protected virtual Task<IActionResult> BindIndexViewAsync(ClientIndexPageModel page)
+        {
+            BindIndexViewBag(page);
+            return Task.FromResult<IActionResult>(View(ClientsIndexViewName, page.Clients));
+        }
+
+        private void BindIndexViewBag(ClientIndexPageModel page)
         {
             ViewBag.DbAccountMap = page.DbAccountMap;
             ViewBag.PendingClientIds = page.PendingClientIds;
@@ -101,256 +228,17 @@ namespace RadaTik.Controllers
             ViewBag.Networks = page.AvailableNetworks;
             ViewBag.CurrentNetworkId = page.CurrentNetworkId;
             ViewBag.CopyTargetServers = page.CopyTargetServers;
-            return View(page.Clients);
-        }
-
-        // GET: Clients/Details/5
-        public async Task<IActionResult> Details(int? id)
-        {
-            if (id == null)
-            {
-                return NotFound();
-            }
-
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            if (user == null)
-            {
-                return RedirectToAction("Login", "Account");
-            }
-
-            IReadOnlyList<string> userRoles = (await _userManager.GetRolesAsync(user)).ToList();
-            bool canLoadMikroTik = User.IsInRole(RoleNames.NetworkAdministrator);
-
-            ClientDetailsPageModel page;
-            try
-            {
-                page = await _app.ListQuery.BuildDetailsPageAsync(
-                    id.Value,
-                    user,
-                    User,
-                    userRoles,
-                    canLoadMikroTik);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "فشل تحميل صفحة تفاصيل العميل {ClientId}", id);
-                page = await BuildDetailsFallbackAsync(id.Value, userRoles);
-            }
-
-            return page.Access switch
-            {
-                ClientListAccessOutcome.Forbidden => Forbid(),
-                ClientListAccessOutcome.NotFound => NotFound(),
-                _ => BindDetailsView(page)
-            };
-        }
-
-        private async Task<ClientDetailsPageModel> BuildDetailsFallbackAsync(
-            int clientId,
-            IReadOnlyList<string> userRoles)
-        {
-            Client? client = await _context.Clients
-                .Include(c => c.Receiver)
-                .Include(c => c.MikroTikServer)
-                .Include(c => c.ActiveServingServer)
-                .Include(c => c.ServerPresences)
-                    .ThenInclude(p => p.MikroTikServer)
-                .Include(c => c.Profile)
-                .FirstOrDefaultAsync(m => m.Id == clientId);
-
-            if (client == null)
-            {
-                return new ClientDetailsPageModel { Access = ClientListAccessOutcome.NotFound };
-            }
-
-            bool isEmployee = userRoles.Contains(RoleNames.CompanyEmployee) ||
-                              userRoles.Contains(RoleNames.EmployeeLegacy);
-            bool isClientOnly = userRoles.Contains(RoleNames.Client) && !isEmployee &&
-                                !userRoles.Contains(RoleNames.NetworkAdministrator);
-
-            return new ClientDetailsPageModel
-            {
-                Access = ClientListAccessOutcome.Ok,
-                Client = client,
-                IsClientOnly = isClientOnly,
-                CanEditClient = !isClientOnly,
-                MikroTikError = "تعذر تحميل بعض البيانات الإضافية. يتم عرض بيانات المشترك المحفوظة."
-            };
-        }
-
-        private IActionResult BindDetailsView(ClientDetailsPageModel page)
-        {
-            ViewBag.IsPendingClientApproval = page.IsPendingClientApproval;
-            ViewBag.RenewalBlockedMessage = page.RenewalBlockedMessage;
-            ViewBag.MikroTikInfo = page.MikroTikInfo;
-            ViewBag.MikroTikError = page.MikroTikError;
-            ViewBag.IsClientView = page.IsClientView;
-            ViewBag.IsClientOnly = page.IsClientOnly;
-            ViewBag.CanEditClient = page.CanEditClient;
-            ViewBag.RecentTopUps = page.RecentTopUps;
-            return View(page.Client);
-        }
-
-        /// <summary>
-        /// نقطة توافق قديمة: موعد التركيب أصبح مرتبطاً تلقائياً بتاريخ إضافة العميل (CreatedDate).
-        /// هذه العملية لا تحفظ أي قيمة جديدة وتعيد رسالة توضيحية فقط.
-        /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
-        [RequirePermission("Clients.Edit")]
-        public async Task<IActionResult> SetScheduledInstallationDate(int id, DateTime? scheduledInstallationDate)
-        {
-            _ = scheduledInstallationDate;
-            var currentUser = await _userManager.GetUserAsync(User);
-            var networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, currentUser);
-            if (!networkId.HasValue)
-            {
-                TempData["Error"] = "يرجى تحديد شبكة أولاً";
-                return RedirectToAction("Index", "Network");
-            }
-
-            var client = await _context.Clients
-                .FirstOrDefaultAsync(c => c.Id == id && c.NetworkId == networkId.Value);
-            if (client == null)
-            {
-                return NotFound();
-            }
-
-            TempData["Info"] = $"موعد التركيب للعميل «{client.Name ?? client.UserName ?? client.Id.ToString()}» مرتبط تلقائياً بتاريخ الإضافة: {client.CreatedDate:yyyy/MM/dd HH:mm}.";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        /// <summary>تغذية رصيد العميل - من مدير النظام أو مدير الشبكة</summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Authorize(Roles = $"{RoleNames.SystemAdministrator},{RoleNames.NetworkAdministrator}")]
-        public async Task<IActionResult> TopUpBalance(int id, decimal amount, string? notes)
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            if (user == null)
-            {
-                return RedirectToAction("Login", "Account");
-            }
-
-            bool isSystemAdmin = User.IsInRole(RoleNames.SystemAdministrator);
-            bool isNetworkManager = User.IsInRole(RoleNames.NetworkAdministrator);
-            if (!isSystemAdmin && !isNetworkManager)
-            {
-                TempData["Error"] = "غير مصرح بتغذية الرصيد.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            ClientTopUpSource sourceType = isSystemAdmin
-                ? ClientTopUpSource.SystemAdmin
-                : ClientTopUpSource.NetworkManager;
-            int? actorNetworkId = isNetworkManager
-                ? NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user)
-                : null;
-
-            try
-            {
-                ClientWalletTopUpOutcome outcome = await _app.WalletTopUp.TopUpAsync(new ClientWalletTopUpCommand
-                {
-                    ClientId = id,
-                    Amount = amount,
-                    ActorUserId = user.Id,
-                    SourceType = sourceType,
-                    ActorNetworkId = actorNetworkId,
-                    Notes = notes,
-                    ActorDisplayName = user.FullName ?? user.UserName
-                });
-                return ApplyWalletTopUpOutcome(outcome, id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "خطأ في تغذية رصيد العميل {ClientId}", id);
-                TempData["Error"] = "حدث خطأ أثناء تغذية الرصيد.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Authorize(Roles = $"{RoleNames.SystemAdministrator},{RoleNames.NetworkAdministrator}")]
-        public async Task<IActionResult> GiftVipBalance(int id, decimal amount, string? notes)
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            if (user == null)
-            {
-                return RedirectToAction("Login", "Account");
-            }
-
-            Client? client = await _context.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
-            if (client == null)
-            {
-                return NotFound();
-            }
-
-            if (!client.IsVip)
-            {
-                TempData["Error"] = "الهدية المالية متاحة للمشتركين المميزين فقط. فعّل VIP أولاً.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            bool isSystemAdmin = User.IsInRole(RoleNames.SystemAdministrator);
-            ClientTopUpSource sourceType = isSystemAdmin
-                ? ClientTopUpSource.SystemAdmin
-                : ClientTopUpSource.NetworkManager;
-            int? actorNetworkId = isSystemAdmin
-                ? null
-                : NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
-
-            string giftNotes = string.IsNullOrWhiteSpace(notes)
-                ? "هدية VIP"
-                : $"هدية VIP: {notes.Trim()}";
-
-            try
-            {
-                ClientWalletTopUpOutcome outcome = await _app.WalletTopUp.TopUpAsync(new ClientWalletTopUpCommand
-                {
-                    ClientId = id,
-                    Amount = amount,
-                    ActorUserId = user.Id,
-                    SourceType = sourceType,
-                    ActorNetworkId = actorNetworkId,
-                    Notes = giftNotes,
-                    ActorDisplayName = user.FullName ?? user.UserName
-                });
-                return ApplyWalletTopUpOutcome(outcome, id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "خطأ في هدية VIP للعميل {ClientId}", id);
-                TempData["Error"] = "حدث خطأ أثناء منح هدية VIP.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-        }
-
-        /// <summary>تجديد الاشتراك ذاتياً من قبل المشترك: حسم سعر الباقة من رصيد محفظته وتمديد شهر</summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Authorize(Roles = RoleNames.Client)]
-        public async Task<IActionResult> SelfRenewSubscription(int id)
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            if (user == null || user.ClientId != id)
-            {
-                TempData["Error"] = "غير مصرح بتجديد هذا الحساب.";
-                return RedirectToAction("Index", "Home");
-            }
-
-            try
-            {
-                ClientOperationOutcome outcome = await _app.SelfRenewal.RenewFromWalletAsync(id);
-                return ApplyClientOperationOutcome(outcome, nameof(Details), new { id });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "خطأ في التجديد الذاتي للعميل {ClientId}", id);
-                TempData["Error"] = "حدث خطأ أثناء التجديد. يرجى المحاولة لاحقاً أو التواصل مع الإدارة.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
+            ViewBag.MultiPresenceClientIds = page.MultiPresenceClientIds;
+            ViewBag.OverdueInstallationClientIds = page.OverdueInstallationClientIds;
+            ViewBag.ClientIndexStats = page.Stats;
+            ViewBag.ClientIndexTotalCount = page.TotalCount;
+            ViewBag.ClientIndexMatchedCount = page.MatchedCount;
+            ViewBag.ClientIndexSkip = page.Skip;
+            ViewBag.ClientIndexTake = page.Take;
+            ViewBag.ClientIndexPage = page.Page;
+            ViewBag.ClientIndexPageSize = page.PageSize;
+            ViewBag.ClientIndexHasMore = page.HasMore;
+            ViewBag.ClientPagePermissions = page.PagePermissions;
         }
     }
 }

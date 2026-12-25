@@ -14,7 +14,15 @@
 <div class="client-portal client-portal-renew-page">
     <div class="page-header mb-3">
         <h2><i class="fas fa-sync-alt text-primary"></i> جدّد اشتراكي</h2>
-        <p class="text-muted mb-0">إذا كان رصيدك كافياً اضغط جدّد. إذا لم يكفِ، أضف رصيداً أولاً.</p>
+        <p class="text-muted mb-0">جدّد من المحفظة فوراً، أو ادفع دورة عبر شام كاش ثم يُعتمد التجديد مع مزامنة مايكروتيك.</p>
+        @if (Model.IsRenewedThisMonth)
+        {
+            <span class="badge bg-success mt-2"><i class="fas fa-check"></i> مجدّد هذا الشهر</span>
+            @if (Model.LastRenewalDate.HasValue)
+            {
+                <span class="text-muted small ms-2">آخر تجديد: @Model.LastRenewalDate.Value.ToString("yyyy/MM/dd")</span>
+            }
+        }
     </div>
 
     @if (TempData["Success"] != null)
@@ -107,22 +115,44 @@
                                         </span>
                                     </td>
                                     <td class="radtk-col-actions renew-cell-actions" data-label="الإجراء">
+                                        <div class="d-flex flex-wrap gap-1 justify-content-center">
                                         @if (subscription.CanRenewFromWallet && subscription.IsPrimaryInternetSubscription && !Model.HasBlockingInvoices)
                                         {
                                             <form method="post" action="@Url.Action("SelfRenewSubscription")" class="d-inline">
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit" class="btn btn-success btn-sm">
-                                                    <i class="fas fa-sync-alt"></i> تجديد الآن
+                                                    <i class="fas fa-wallet"></i> من المحفظة
                                                 </button>
                                             </form>
                                         }
-                                        else
+                                        else if (Model.HasBlockingInvoices)
                                         {
-                                            <a href="@(Model.HasBlockingInvoices ? Url.Action("MaintenanceInvoices") : Url.Action("RequestTopUp"))" class="btn btn-outline-primary btn-sm">
-                                                <i class="fas @(Model.HasBlockingInvoices ? "fa-file-invoice-dollar" : "fa-wallet")"></i>
-                                                @(Model.HasBlockingInvoices ? "عرض الفواتير" : "تغذية الرصيد")
+                                            <a href="@Url.Action("MaintenanceInvoices")" class="btn btn-outline-primary btn-sm">
+                                                <i class="fas fa-file-invoice-dollar"></i> عرض الفواتير
                                             </a>
                                         }
+                                        else
+                                        {
+                                            <a href="@Url.Action("RequestTopUp")" class="btn btn-outline-secondary btn-sm">
+                                                <i class="fas fa-wallet"></i> تغذية الرصيد
+                                            </a>
+                                        }
+                                        @if (subscription.IsPrimaryInternetSubscription && !Model.HasBlockingInvoices && subscription.AmountDue > 0)
+                                        {
+                                            @if (Model.ShamCashApiPayEnabled)
+                                            {
+                                                <a class="btn btn-primary btn-sm" href="/clientPortal/sham-cash/electronic" title="دفع إلكتروني عبر شام كاش (فاتورة ديناميكية)">
+                                                    <i class="fas fa-mobile-alt"></i> ادفع شام كاش
+                                                </a>
+                                            }
+                                            @if (Model.SmartPayEnabled)
+                                            {
+                                                <a class="btn btn-outline-primary btn-sm" href="/clientPortal/sham-cash" title="تحويل يدوي عبر QR مع اعتماد لاحق">
+                                                    <i class="fas fa-qrcode"></i> تحويل يدوي
+                                                </a>
+                                            }
+                                        }
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -142,15 +172,32 @@
             <h5 class="mb-0"><i class="fas fa-info-circle"></i> ملاحظات التجديد</h5>
         </div>
         <div class="card-body">
-            @if (canRenewFromWallet)
+            @if (priceWithVat > 0)
             {
-                <p class="mb-1">رصيدك الحالي كافٍ للتجديد الشهري مباشرة.</p>
-                <p class="mb-0">سيتم خصم <strong>@(priceWithVat.ToString("N0")) ل.س</strong> = الأساسي <strong>@basePrice.ToString("N0")</strong> + الضريبة <strong>@vatPercentage.ToString("N2")%</strong> بقيمة <strong>@vatAmount.ToString("N0")</strong>.</p>
-            }
-            else if (priceWithVat > 0)
-            {
-                <p class="mb-2">لتجديد الاشتراك يلزم رصيد لا يقل عن <strong>@(priceWithVat.ToString("N0")) ل.س</strong> = الأساسي <strong>@basePrice.ToString("N0")</strong> + الضريبة <strong>@vatPercentage.ToString("N2")%</strong> بقيمة <strong>@vatAmount.ToString("N0")</strong>.</p>
-                <p class="mb-0 text-muted">رصيدك الحالي: <strong>@(Model.WalletBalance.ToString("N0")) ل.س</strong>. يمكنك طلب تغذية الرصيد ثم العودة لإتمام التجديد.</p>
+                <p class="mb-2">المبلغ المستحق حسب سياسة الشركة: <strong>@(priceWithVat.ToString("N0")) ل.س</strong> (الأساسي <strong>@basePrice.ToString("N0")</strong> + الضريبة <strong>@vatPercentage.ToString("N2")%</strong> = <strong>@vatAmount.ToString("N0")</strong>).</p>
+                <ul class="mb-2">
+                    <li><strong>المحفظة:</strong> تجديد فوري إن كفى الرصيد — يخصم ويجدّد ويزامن مايكروتيك.</li>
+                    <li><strong>شام كاش الإلكتروني:</strong> فاتورة بالمبلغ حسب الأشهر المستحقة + عمولة رادتك إن وُجدت، ثم تسوية تلقائية بعد نجاح الدفع.</li>
+                    <li><strong>تحويل يدوي:</strong> QR + كود ثابت ثم اعتماد لاحق من الشركة/نقطة التحصيل.</li>
+                </ul>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (canRenewFromWallet && !Model.HasBlockingInvoices)
+                    {
+                        <form method="post" action="@Url.Action("SelfRenewSubscription")" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-wallet"></i> جدّد من المحفظة</button>
+                        </form>
+                    }
+                    @if (Model.ShamCashApiPayEnabled && !Model.HasBlockingInvoices)
+                    {
+                        <a class="btn btn-primary btn-sm" href="/clientPortal/sham-cash/electronic"><i class="fas fa-mobile-alt"></i> ادفع شام كاش</a>
+                    }
+                    @if (Model.SmartPayEnabled && !Model.HasBlockingInvoices)
+                    {
+                        <a class="btn btn-outline-primary btn-sm" href="/clientPortal/sham-cash"><i class="fas fa-qrcode"></i> تحويل يدوي</a>
+                    }
+                    <a class="btn btn-outline-secondary btn-sm" href="@Url.Action("RequestTopUp")">تغذية الرصيد</a>
+                </div>
             }
             else
             {

@@ -259,7 +259,26 @@ public static class ClientServerPresenceHelper
             serverIds = [only];
         }
 
+        if (serverIds.Count == 0)
+        {
+            if (client.MikroTikServerId is > 0 || client.ActiveServingServerId is > 0)
+            {
+                throw new InvalidOperationException(
+                    "تعذر تحديد سيرفر MikroTik لتفعيل الحساب بعد التجديد.");
+            }
+
+            return;
+        }
+
+        // يجب أن ينجح التفعيل على البرج الفعّال حالياً (أو البرج الأساسي إن لم يُحدد فعّال).
+        int criticalServerId = client.ActiveServingServerId is int active && active > 0
+            ? active
+            : client.MikroTikServerId is int home && home > 0
+                ? home
+                : serverIds[0];
+
         List<string> errors = [];
+        HashSet<int> failedServerIds = [];
         foreach (int serverId in serverIds)
         {
             try
@@ -268,13 +287,17 @@ public static class ClientServerPresenceHelper
             }
             catch (Exception ex)
             {
+                failedServerIds.Add(serverId);
                 errors.Add($"سيرفر {serverId}: {ex.Message}");
             }
         }
 
-        if (serverIds.Count > 0 && errors.Count == serverIds.Count)
+        if (failedServerIds.Contains(criticalServerId)
+            || errors.Count == serverIds.Count)
         {
-            throw new InvalidOperationException(string.Join("؛ ", errors.Take(3)));
+            throw new InvalidOperationException(
+                "فشل تفعيل الحساب على MikroTik بعد التجديد. "
+                + string.Join("؛ ", errors.Take(3)));
         }
     }
 }

@@ -18,6 +18,8 @@ public interface IMikroTikPppoeUserService
 
     Task<bool> AddPPPoEUser(Client client);
 
+    Task<bool> AddPPPoEUser(Client client, CancellationToken ct);
+
     /// <summary>
     /// إضافة حسابات PPPoE دفعة واحدة إلى سيرفر محدد (اتصال واحد).
     /// الحساب الموجود مسبقاً يُتخطى، والفشل في سجل واحد لا يوقف الباقي.
@@ -52,10 +54,12 @@ public interface IMikroTikPppoeUserService
 
     /// <summary>
     /// قراءة سريعة لجلسات /ppp/active مع تمييز النجاح/الفشل لكل راوتر.
+    /// يُستدعى <paramref name="onServerCompleted"/> فور انتهاء كل راوتر (للتحديث التدريجي).
     /// </summary>
     Task<IReadOnlyList<PppActiveSessionQueryResult>> QueryActivePppSessionNamesByServerAsync(
         IReadOnlyCollection<int> serverIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        Func<PppActiveSessionQueryResult, CancellationToken, Task>? onServerCompleted = null);
 
     Task<List<Client>> GetAllPPPoEUsers(int serverId);
 

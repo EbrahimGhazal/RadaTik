@@ -1,148 +1,406 @@
 @model RadaTik.ViewModels.Account.LoginViewModel
 @{
     ViewData["Title"] = "تسجيل الدخول";
+    ViewData["RtChrome"] = "auth";
     var returnUrl = ViewData["ReturnUrl"] as string ?? "/RadaTik";
+    var contactUrl = Url.Action("Contact", "Public", new { area = "RadaTik" });
 }
 
 @section Styles {
-<link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
 <style>
-    .rt-login-wrap {
-        min-height: calc(100vh - 80px);
+    .rt-auth {
+        min-height: calc(100vh - 72px);
+        display: grid;
+        grid-template-columns: minmax(280px, 0.95fr) minmax(320px, 1.05fr);
+        background: #f5f3f0;
+    }
+
+    .rt-auth-brand {
+        position: relative;
+        overflow: hidden;
+        padding: clamp(88px, 12vh, 120px) clamp(28px, 4vw, 56px) 40px;
+        color: #fff;
+        background:
+            radial-gradient(ellipse 70% 50% at 20% 15%, rgba(6, 182, 212, 0.28), transparent 55%),
+            radial-gradient(ellipse 55% 45% at 90% 85%, rgba(15, 118, 110, 0.35), transparent 50%),
+            linear-gradient(155deg, #07101f 0%, #0b1733 42%, #123a7a 100%);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 40px;
+    }
+
+    .rt-auth-brand::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image:
+            linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+        background-size: 48px 48px;
+        mask-image: radial-gradient(ellipse 80% 70% at 40% 30%, #000 10%, transparent 75%);
+        pointer-events: none;
+    }
+
+    .rt-auth-brand-inner,
+    .rt-auth-stats {
+        position: relative;
+        z-index: 1;
+    }
+
+    .rt-auth-mark {
+        display: block;
+        margin: 0 0 18px;
+        font-family: 'Poppins', 'Tajawal', sans-serif;
+        font-size: clamp(2rem, 4vw, 2.75rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        background: linear-gradient(100deg, #67e8f9 0%, #5EEAD4 50%, #fff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    .rt-auth-brand h2 {
+        margin: 0 0 12px;
+        font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+        font-weight: 800;
+        line-height: 1.35;
+    }
+
+    .rt-auth-brand p {
+        margin: 0;
+        max-width: 28rem;
+        color: rgba(226, 232, 240, 0.86);
+        font-size: 1rem;
+        line-height: 1.75;
+    }
+
+    .rt-auth-stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .rt-auth-stats strong {
+        display: block;
+        font-family: 'Poppins', 'Tajawal', sans-serif;
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+    }
+
+    .rt-auth-stats span {
+        color: rgba(186, 230, 253, 0.85);
+        font-size: 0.88rem;
+        font-weight: 600;
+    }
+
+    .rt-auth-panel {
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 120px 24px 60px;
-        background:
-            radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.08), transparent 35%),
-            radial-gradient(circle at 90% 80%, rgba(6, 182, 212, 0.08), transparent 30%),
-            var(--rt-bg);
+        padding: clamp(96px, 12vh, 120px) clamp(20px, 4vw, 48px) 48px;
     }
 
-    .rt-login-card {
+    .rt-auth-card {
         width: 100%;
-        max-width: 460px;
-        background: #fff;
-        border: 1px solid var(--rt-border);
-        border-radius: 20px;
-        padding: 36px;
-        box-shadow: var(--rt-shadow);
+        max-width: 440px;
     }
 
-    .rt-login-head {
-        text-align: center;
+    .rt-auth-card-head {
         margin-bottom: 28px;
     }
 
-    .rt-login-head p {
-        color: var(--rt-muted);
-        margin-top: 10px;
+    .rt-auth-card-head h1 {
+        margin: 0 0 8px;
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .rt-auth-card-head p {
+        margin: 0;
+        color: #64748b;
         font-size: 0.95rem;
+        line-height: 1.6;
     }
 
-    .rt-login-card .form-group { margin-bottom: 18px; }
-    .rt-login-card .form-label { display: block; margin-bottom: 8px; font-weight: 600; }
-    .rt-login-card .form-control {
+    .rt-auth-roles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .rt-auth-roles span {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #0B5C56;
+        background: #eef4ff;
+        border-radius: 999px;
+        padding: 5px 10px;
+    }
+
+    .rt-auth-card .form-group { margin-bottom: 18px; }
+    .rt-auth-card .form-label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .rt-auth-card .form-control {
         width: 100%;
-        border: 1px solid var(--rt-border);
+        border: 1px solid rgba(148, 163, 184, 0.35);
         border-radius: 12px;
-        padding: 12px 14px;
+        padding: 13px 14px;
+        background: #fff;
+        font: inherit;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .rt-login-submit {
+    .rt-auth-card .form-control:focus {
+        outline: none;
+        border-color: rgba(15, 118, 110, 0.55);
+        box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
+    }
+
+    .rt-auth-card .form-text {
+        margin-top: 8px;
+        font-size: 0.82rem;
+        color: #64748b;
+        line-height: 1.55;
+    }
+
+    .rt-auth-password {
+        position: relative;
+    }
+
+    .rt-auth-password .form-control {
+        padding-inline-end: 52px;
+    }
+
+    .rt-auth-toggle {
+        position: absolute;
+        inset-inline-end: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 38px;
+        height: 38px;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        border-radius: 10px;
+        background: #f8fafc;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .rt-auth-toggle:hover {
+        color: #0F766E;
+        border-color: rgba(15, 118, 110, 0.35);
+    }
+
+    .rt-auth-submit {
         width: 100%;
         border: none;
         cursor: pointer;
         padding: 14px;
         border-radius: 12px;
-        background: var(--rt-gradient-accent);
+        background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
         color: #fff;
-        font-weight: 700;
+        font-weight: 800;
         font-family: inherit;
-        margin-top: 8px;
+        font-size: 1rem;
+        margin-top: 6px;
+        box-shadow: 0 12px 28px rgba(15, 118, 110, 0.28);
     }
 
-    .rt-login-links {
-        margin-top: 20px;
+    .rt-auth-submit:hover { filter: brightness(1.04); }
+
+    .rt-auth-links {
+        margin-top: 22px;
         display: flex;
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
-        font-size: 14px;
+        font-size: 0.92rem;
     }
 
-    .rt-login-links a {
-        color: var(--rt-primary);
+    .rt-auth-links a {
+        color: #0F766E;
         text-decoration: none;
-        font-weight: 600;
+        font-weight: 700;
+    }
+
+    .rt-auth-help {
+        margin-top: 28px;
+        padding-top: 18px;
+        border-top: 1px solid rgba(148, 163, 184, 0.25);
+        font-size: 0.9rem;
+        color: #64748b;
+    }
+
+    .rt-auth-help a {
+        color: #0B5C56;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .rt-auth-alert {
+        margin-bottom: 16px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        font-size: 0.92rem;
+    }
+
+    @@media (max-width: 900px) {
+        .rt-auth {
+            grid-template-columns: 1fr;
+        }
+
+        .rt-auth-brand {
+            padding: 96px 24px 28px;
+            min-height: auto;
+        }
+
+        .rt-auth-stats {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .rt-auth-panel {
+            padding: 36px 20px 48px;
+        }
     }
 </style>
 }
 
-<div class="rt-login-wrap">
-    <div class="rt-login-card">
-        <div class="rt-login-head">
-            @{ ViewData["RtBrandVariant"] = "hero"; }
-            <partial name="~/Views/Shared/_RadaTikBrandLogo.cshtml" />
-            <p>تسجيل دخول مدير شركة، موظف، أو مدير نظام</p>
+<div class="rt-auth">
+    <aside class="rt-auth-brand" aria-label="عن المنصة">
+        <div class="rt-auth-brand-inner">
+            <span class="rt-auth-mark">RadaTik</span>
+            <h2>منصة إدارة مزودي الإنترنت</h2>
+            <p>المشتركون، MikroTik، التحصيل، المخازن، والتقارير — في مكان واحد مع عزل بيانات لكل شركة.</p>
         </div>
-
-        @if (TempData["Error"] != null)
-        {
-            <div class="alert alert-danger" style="margin-bottom: 16px;">@TempData["Error"]</div>
-        }
-
-        <form asp-route="reglog-login" method="post">
-            <input type="hidden" name="returnUrl" value="@returnUrl" />
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-            <div class="form-group">
-                <label asp-for="UserName" class="form-label">اسم المستخدم أو رقم الجوال</label>
-                <input asp-for="UserName"
-                       class="form-control"
-                       placeholder="اسم النظام / MikroTik / رقم الجوال"
-                       autocomplete="username"
-                       autocapitalize="none"
-                       autocorrect="on"
-                       spellcheck="true"
-                       inputmode="text"
-                       enterkeyhint="next"
-                       dir="ltr" />
-                <div class="form-text">يمكن الدخول باسم مستخدم النظام، أو اسم مستخدم MikroTik، أو رقم الجوال المسجّل — مع كلمة مرور الحساب.</div>
-                <span asp-validation-for="UserName" class="text-danger"></span>
+        <div class="rt-auth-stats">
+            <div>
+                <strong>MikroTik</strong>
+                <span>مزامنة وتفعيل</span>
             </div>
-
-            <div class="form-group">
-                <label asp-for="Password" class="form-label">كلمة المرور</label>
-                <input asp-for="Password"
-                       class="form-control"
-                       autocomplete="current-password"
-                       autocapitalize="none"
-                       spellcheck="false"
-                       enterkeyhint="go"
-                       dir="ltr" />
-                <span asp-validation-for="Password" class="text-danger"></span>
+            <div>
+                <strong>عزل آمن</strong>
+                <span>لكل شركة على حدة</span>
             </div>
-
-            <div class="form-group">
-                <label style="display:flex;align-items:center;gap:8px;">
-                    <input asp-for="RememberMe" />
-                    <span>تذكرني</span>
-                </label>
-            </div>
-
-            <button type="submit" class="rt-login-submit">
-                <i class="fas fa-sign-in-alt"></i> دخول
-            </button>
-        </form>
-
-        <div class="rt-login-links">
-            <a href="@Url.Action("ForgotPassword", "Account")">نسيت كلمة المرور؟</a>
-            <a href="/Account/RegisterNetworkAdmin">سجّل شركتك</a>
         </div>
-    </div>
+    </aside>
+
+    <section class="rt-auth-panel">
+        <div class="rt-auth-card">
+            <div class="rt-auth-card-head">
+                <h1>تسجيل الدخول</h1>
+                <p>ادخل بحسابك حسب دورك في الشركة أو النظام.</p>
+                <div class="rt-auth-roles" aria-label="الأدوار المدعومة">
+                    <span>مدير شركة</span>
+                    <span>موظف</span>
+                    <span>مدير نظام</span>
+                </div>
+            </div>
+
+            @if (TempData["Error"] != null)
+            {
+                <div class="rt-auth-alert">@TempData["Error"]</div>
+            }
+
+            <form asp-route="reglog-login" method="post">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+                <div class="form-group">
+                    <label asp-for="UserName" class="form-label">اسم المستخدم أو رقم الجوال</label>
+                    <input asp-for="UserName"
+                           class="form-control"
+                           placeholder="اسم النظام / MikroTik / رقم الجوال"
+                           autocomplete="username"
+                           autocapitalize="none"
+                           autocorrect="on"
+                           spellcheck="true"
+                           inputmode="text"
+                           enterkeyhint="next"
+                           dir="ltr" />
+                    <div class="form-text">يمكن الدخول باسم مستخدم النظام، أو MikroTik، أو رقم الجوال المسجّل.</div>
+                    <span asp-validation-for="UserName" class="text-danger"></span>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="Password" class="form-label">كلمة المرور</label>
+                    <div class="rt-auth-password">
+                        <input asp-for="Password"
+                               class="form-control"
+                               id="rtAuthPassword"
+                               autocomplete="current-password"
+                               autocapitalize="none"
+                               spellcheck="false"
+                               enterkeyhint="go"
+                               dir="ltr" />
+                        <button type="button"
+                                class="rt-auth-toggle"
+                                id="rtAuthTogglePassword"
+                                aria-label="إظهار كلمة المرور"
+                                aria-pressed="false"
+                                aria-controls="rtAuthPassword">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
+
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:8px;font-weight:600;">
+                        <input asp-for="RememberMe" />
+                        <span>تذكرني</span>
+                    </label>
+                </div>
+
+                <button type="submit" class="rt-auth-submit">
+                    <i class="fas fa-right-to-bracket"></i> دخول
+                </button>
+            </form>
+
+            <div class="rt-auth-links">
+                <a href="@Url.Action("ForgotPassword", "Account")">نسيت كلمة المرور؟</a>
+                <a href="/Account/RegisterNetworkAdmin">سجّل شركتك</a>
+            </div>
+
+            <div class="rt-auth-help">
+                مشكلة بالدخول؟ <a href="@contactUrl">تواصل مع الدعم</a>
+            </div>
+        </div>
+    </section>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const input = document.getElementById('rtAuthPassword');
+            const toggle = document.getElementById('rtAuthTogglePassword');
+            if (!input || !toggle) return;
+            toggle.addEventListener('click', function () {
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+                toggle.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
+                const icon = toggle.querySelector('i');
+                if (icon) icon.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+            });
+        })();
+    </script>
 }

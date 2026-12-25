@@ -32,9 +32,19 @@ public sealed class ClientPortalAppShellTests
         Assert.Contains("employee/notifications/UnreadCount", js);
         Assert.Contains("networkManager/notifications/UnreadCount", js);
         Assert.Contains("ic_notification", js);
+        Assert.Contains("StatusBar", js);
+        Assert.Contains("setOverlaysWebView", js);
+        Assert.Contains("rt-pin-app-bar", js);
+        Assert.Contains("PushNotifications", js);
+        Assert.Contains("/api/native/push/register", js);
 
         string shell = File.ReadAllText(FindFile("RadaTik", "Views", "Shared", "_Shell.cshtml"));
         Assert.Contains("native-app-shell.js", shell);
+        Assert.Contains("native-app.css", shell);
+
+        string css = File.ReadAllText(FindFile("RadaTik", "wwwroot", "css", "native-app.css"));
+        Assert.Contains("rt-pin-app-bar", css);
+        Assert.Contains("position: fixed", css);
 
         string auth = File.ReadAllText(FindFile("RadaTik", "Views", "Shared", "_AuthLayout.cshtml"));
         Assert.Contains("native-app-shell.js", auth);
@@ -49,6 +59,14 @@ public sealed class ClientPortalAppShellTests
         Assert.Contains("RadaTikNative/client/2", config);
         Assert.Contains("radatik.com", config);
         Assert.Contains("\"captureInput\": false", config);
+        Assert.Contains("overlaysWebView\": false", config);
+        Assert.Contains("PushNotifications", config);
+
+        string activity = File.ReadAllText(FindFile(
+            "apps", "radatik-client", "android", "app", "src", "main", "java", "com", "radatik", "client", "MainActivity.java"));
+        Assert.Contains("setDecorFitsSystemWindows", activity);
+        Assert.Contains("statusBars()", activity);
+        Assert.Contains("radatik_alerts", activity);
     }
 
     [Fact]

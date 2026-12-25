@@ -38,7 +38,7 @@ dotnet run --project RadaTik/RadaTik.csproj -- --ensure-default-admin-sql
 dotnet run --project RadaTik/RadaTik.csproj -- --ensure-default-admin-sql --reset-password
 ```
 
-المصدر: `Data/Sql/usp_EnsureDefaultSystemAdministrator.sql` — الافتراضيات في `SystemAdminBootstrapDefaults` (`admin` / `admin@123`).
+المصدر: `Data/Sql/usp_EnsureDefaultSystemAdministrator.sql`. حساب مدير النظام يُنشأ بأمر التهيئة وكلمة مرور يحددها المشغّل.
 
 ## قبل الإنتاج
 

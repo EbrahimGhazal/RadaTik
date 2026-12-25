@@ -75,7 +75,11 @@ public class CollectionCommissionChargeServiceTests
     {
         CollectionCommissionPricingResolver resolver = new CollectionCommissionPricingResolver(
             new ICollectionCommissionPricingStrategy[] { new PercentageCollectionCommissionPricingStrategy() });
-        return new CollectionCommissionChargeService(db, NullLogger<CollectionCommissionChargeService>.Instance, resolver);
+        return new CollectionCommissionChargeService(
+            db,
+            NullLogger<CollectionCommissionChargeService>.Instance,
+            resolver,
+            new FinancialPostingService(new CompanyAccountingService(db, new AccountingPeriodCloseService(db))));
     }
 
     private static ApplicationDbContext CreateDb()

@@ -1,8 +1,25 @@
 @model IEnumerable<int>?
 @using RadaTik.ViewModels.Admin
+@using RadaTik.Helpers
 @{
     var selected = (Model ?? Enumerable.Empty<int>()).ToHashSet();
     var rows = ViewBag.EmployeeServicePermissionRows as List<EmployeeServicePermissionUiRow> ?? new List<EmployeeServicePermissionUiRow>();
+    var pageRows = rows.Where(r => !r.IsFeatureToggle).ToList();
+    var toggleGroups = rows
+        .Where(r => r.IsFeatureToggle)
+        .GroupBy(r => r.Group)
+        .OrderBy(g => g.Min(x => pageRows.FindIndex(p => p.Group == g.Key) >= 0 ? 0 : 1))
+        .ThenBy(g => g.Key)
+        .ToList();
+    // ترتيب أقسام إظهار/إخفاء: شريط جماعي → مزايا الصفحة → لوحة التفاصيل → الباقي
+    toggleGroups = toggleGroups
+        .OrderBy(g =>
+            string.Equals(g.Key, EmployeeServicePermissionMatrix.ClientsToolbarGroup, StringComparison.Ordinal) ? 0
+            : string.Equals(g.Key, EmployeeServicePermissionMatrix.ClientsPageFeaturesGroup, StringComparison.Ordinal) ? 1
+            : string.Equals(g.Key, "لوحة التفاصيل", StringComparison.Ordinal) ? 2
+            : 9)
+        .ThenBy(g => g.Key)
+        .ToList();
 }
 
 @if (rows.Count == 0)
@@ -13,48 +30,90 @@
 }
 else
 {
-    <div class="row g-3 employee-perm-matrix">
-        @foreach (var row in rows)
+    <div class="employee-perm-matrix" data-employee-perm-matrix="1">
+        <div class="employee-perm-matrix-toolbar mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <p class="small text-muted mb-0">
+                الأعمدة: عرض / إضافة / تعديل / حذف. الأقسام أعلاه للمزايا والأزرار: التحديد يعني ظاهر للموظف.
+            </p>
+            <input type="search" class="form-control form-control-sm employee-perm-search" placeholder="بحث عن صفحة أو زر أو ميزة" aria-label="بحث في الصلاحيات" />
+        </div>
+
+        @foreach (var group in toggleGroups)
         {
-            <div class="col-12 col-lg-6">
-                <div class="employee-perm-service-card h-100 p-3">
-                    <div class="employee-perm-service-title mb-2">
-                        <i class="fas fa-puzzle-piece text-primary"></i>
-                        @row.Title
-                    </div>
-                    <div class="row g-2">
-                        @foreach (var slot in row.Slots)
+            var isToolbarGroup = string.Equals(group.Key, EmployeeServicePermissionMatrix.ClientsToolbarGroup, StringComparison.Ordinal);
+            <div class="employee-perm-feature-panel mb-3 @(isToolbarGroup ? "employee-perm-feature-panel--toolbar" : null)" data-feature-panel="1" data-group="@group.Key">
+                <div class="employee-perm-feature-panel__head">
+                    <div>
+                        @if (isToolbarGroup)
                         {
-                            var allOn = slot.PermissionIds.Count > 0 && slot.PermissionIds.All(id => selected.Contains(id));
-                            <div class="col-6 col-md-3">
-                                @if (slot.PermissionIds.Count == 1)
+                            <div class="employee-perm-feature-panel__badge">قسم إظهار / إخفاء</div>
+                        }
+                        <h5 class="mb-0">
+                            <i class="fas @(isToolbarGroup ? "fa-toolbox" : "fa-sliders-h") me-1"></i>
+                            @group.Key
+                        </h5>
+                        <p class="small text-muted mb-0 mt-1">
+                            @(isToolbarGroup
+                                ? "كل زر في شريط الإجراءات الجماعية (قائمة المشتركين) له مفتاح إظهار أو إخفاء بجانبه. المخفي لا يظهر للموظف."
+                                : "لكل عنصر مفتاح إظهار/إخفاء مستقل. المخفي لا يظهر للموظف.")
+                        </p>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-success employee-perm-show-all" data-panel-scope="1">إظهار الكل</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary employee-perm-hide-all" data-panel-scope="1">إخفاء الكل</button>
+                    </div>
+                </div>
+                <div class="employee-perm-feature-list">
+                    @foreach (var row in group)
+                    {
+                        var viewCell = row.CrudCells.FirstOrDefault(c => c.Action == EmployeePermissionCrudAction.View);
+                        if (viewCell == null || !viewCell.IsAvailable)
+                        {
+                            continue;
+                        }
+                        var allOn = viewCell.PermissionIds.All(id => selected.Contains(id));
+                        <div class="employee-perm-feature-row employee-perm-row"
+                             data-feature="@row.FeatureKey"
+                             data-group="@row.Group"
+                             data-title="@row.Title"
+                             data-crud-action="0">
+                            <div class="employee-perm-feature-row__meta">
+                                <span class="employee-perm-service-icon" aria-hidden="true">
+                                    <i class="fas fa-@row.Icon"></i>
+                                </span>
+                                <div>
+                                    <div class="employee-perm-feature-row__title">@row.Title</div>
+                                    @if (!string.IsNullOrWhiteSpace(viewCell.Hint))
+                                    {
+                                        <div class="employee-perm-feature-row__hint">@viewCell.Hint</div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="employee-perm-visibility" title="@(viewCell.Hint ?? row.Title)">
+                                @if (viewCell.PermissionIds.Count == 1)
                                 {
-                                    var pid = slot.PermissionIds[0];
-                                    <label class="employee-perm-slot w-100 mb-0">
+                                    var pid = viewCell.PermissionIds[0];
+                                    <label class="employee-perm-check mb-0">
                                         <input type="checkbox"
-                                               class="form-check-input perm-any"
+                                               class="form-check-input perm-any perm-crud perm-feature-toggle"
                                                name="SelectedPermissionIds"
                                                value="@pid"
+                                               data-crud-action="0"
                                                @(selected.Contains(pid) ? "checked" : null) />
-                                        <span class="employee-perm-slot-label">@slot.Label</span>
-                                        @if (!string.IsNullOrEmpty(slot.Hint))
-                                        {
-                                            <span class="employee-perm-hint d-block" title="@slot.Hint">@slot.Hint</span>
-                                        }
+                                        <span class="visually-hidden">@row.Title</span>
                                     </label>
                                 }
                                 else
                                 {
-                                    <div class="employee-perm-slot w-100 perm-slot-multi" data-perm-multi="1">
-                                        <label class="mb-0 w-100">
-                                            <input type="checkbox" class="form-check-input perm-master perm-any" @(allOn ? "checked" : null) />
-                                            <span class="employee-perm-slot-label">@slot.Label</span>
+                                    <span class="perm-slot-multi d-inline-block" data-perm-multi="1">
+                                        <label class="employee-perm-check mb-0">
+                                            <input type="checkbox"
+                                                   class="form-check-input perm-master perm-any perm-crud perm-feature-toggle"
+                                                   data-crud-action="0"
+                                                   @(allOn ? "checked" : null) />
+                                            <span class="visually-hidden">@row.Title</span>
                                         </label>
-                                        @if (!string.IsNullOrEmpty(slot.Hint))
-                                        {
-                                            <span class="employee-perm-hint d-block" title="@slot.Hint">@slot.Hint</span>
-                                        }
-                                        @foreach (var pid in slot.PermissionIds)
+                                        @foreach (var pid in viewCell.PermissionIds)
                                         {
                                             <input type="checkbox"
                                                    name="SelectedPermissionIds"
@@ -62,56 +121,398 @@ else
                                                    class="perm-value perm-any visually-hidden-position"
                                                    @(selected.Contains(pid) ? "checked" : null) />
                                         }
-                                    </div>
+                                    </span>
                                 }
                             </div>
-                        }
-                    </div>
+                        </div>
+                    }
                 </div>
             </div>
         }
+
+        <div class="table-responsive employee-perm-table-wrap">
+            <table class="table employee-perm-table mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col" class="employee-perm-col-service">الصفحة / الخدمة</th>
+                        <th scope="col" class="text-center employee-perm-col-crud">عرض</th>
+                        <th scope="col" class="text-center employee-perm-col-crud">إضافة</th>
+                        <th scope="col" class="text-center employee-perm-col-crud">تعديل</th>
+                        <th scope="col" class="text-center employee-perm-col-crud">حذف</th>
+                        <th scope="col" class="employee-perm-col-specials">مزايا الصفحة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        string? lastGroup = null;
+                    }
+                    @foreach (var row in pageRows)
+                    {
+                        if (!string.Equals(lastGroup, row.Group, StringComparison.Ordinal))
+                        {
+                            lastGroup = row.Group;
+                            <tr class="employee-perm-group" data-group="@row.Group">
+                                <th colspan="6">@row.Group</th>
+                            </tr>
+                        }
+                        <tr class="employee-perm-row" data-feature="@row.FeatureKey" data-group="@row.Group" data-title="@row.Title">
+                            <th scope="row" class="employee-perm-service-cell">
+                                <span class="employee-perm-service-icon" aria-hidden="true">
+                                    <i class="fas fa-@row.Icon"></i>
+                                </span>
+                                <span class="employee-perm-service-title">@row.Title</span>
+                            </th>
+                            @foreach (var cell in row.CrudCells)
+                            {
+                                <td class="text-center employee-perm-crud-cell"
+                                    data-crud-action="@((int)cell.Action)"
+                                    title="@(cell.Hint ?? cell.Label)">
+                                    @if (cell.IsAvailable)
+                                    {
+                                        var allOn = cell.PermissionIds.All(id => selected.Contains(id));
+                                        <label class="employee-perm-check mb-0">
+                                            @if (cell.PermissionIds.Count == 1)
+                                            {
+                                                var pid = cell.PermissionIds[0];
+                                                <input type="checkbox"
+                                                       class="form-check-input perm-any perm-crud"
+                                                       name="SelectedPermissionIds"
+                                                       value="@pid"
+                                                       data-crud-action="@((int)cell.Action)"
+                                                       @(selected.Contains(pid) ? "checked" : null) />
+                                            }
+                                            else
+                                            {
+                                                <span class="perm-slot-multi d-inline-block" data-perm-multi="1">
+                                                    <input type="checkbox"
+                                                           class="form-check-input perm-master perm-any perm-crud"
+                                                           data-crud-action="@((int)cell.Action)"
+                                                           @(allOn ? "checked" : null) />
+                                                    @foreach (var pid in cell.PermissionIds)
+                                                    {
+                                                        <input type="checkbox"
+                                                               name="SelectedPermissionIds"
+                                                               value="@pid"
+                                                               class="perm-value perm-any visually-hidden-position"
+                                                               @(selected.Contains(pid) ? "checked" : null) />
+                                                    }
+                                                </span>
+                                            }
+                                            <span class="visually-hidden">@cell.Label — @row.Title</span>
+                                        </label>
+                                    }
+                                    else
+                                    {
+                                        <span class="employee-perm-na" title="غير متاح لهذه الخدمة" aria-label="غير متاح">
+                                            <i class="fas fa-minus"></i>
+                                        </span>
+                                    }
+                                </td>
+                            }
+                            <td class="employee-perm-specials-cell">
+                                @if (row.SpecialSlots.Count == 0)
+                                {
+                                    <span class="text-muted small">—</span>
+                                }
+                                else
+                                {
+                                    <div class="employee-perm-specials d-flex flex-column gap-1">
+                                        @foreach (var slot in row.SpecialSlots)
+                                        {
+                                            var allOn = slot.PermissionIds.Count > 0 && slot.PermissionIds.All(id => selected.Contains(id));
+                                            if (slot.PermissionIds.Count == 1)
+                                            {
+                                                var pid = slot.PermissionIds[0];
+                                                <label class="employee-perm-feature-inline @(selected.Contains(pid) ? "is-on" : "is-off")"
+                                                       title="@(slot.Hint ?? slot.Label)">
+                                                    <input type="checkbox"
+                                                           class="form-check-input perm-any perm-special"
+                                                           name="SelectedPermissionIds"
+                                                           value="@pid"
+                                                           @(selected.Contains(pid) ? "checked" : null) />
+                                                    <span class="employee-perm-feature-inline__label">@slot.Label</span>
+                                                </label>
+                                            }
+                                            else
+                                            {
+                                                <div class="employee-perm-feature-inline perm-slot-multi @(allOn ? "is-on" : "is-off")"
+                                                     data-perm-multi="1"
+                                                     title="@(slot.Hint ?? slot.Label)">
+                                                    <label class="employee-perm-check mb-0">
+                                                        <input type="checkbox" class="form-check-input perm-master perm-any perm-special" @(allOn ? "checked" : null) />
+                                                    </label>
+                                                    <span class="employee-perm-feature-inline__label">@slot.Label</span>
+                                                    @foreach (var pid in slot.PermissionIds)
+                                                    {
+                                                        <input type="checkbox"
+                                                               name="SelectedPermissionIds"
+                                                               value="@pid"
+                                                               class="perm-value perm-any visually-hidden-position"
+                                                               @(selected.Contains(pid) ? "checked" : null) />
+                                                    }
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 
 <style>
-    .employee-perm-service-card {
-        border: 1px solid rgba(37, 99, 235, 0.18);
-        border-radius: 14px;
-        background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-        box-shadow: 0 10px 26px -22px rgba(15, 23, 42, 0.45);
+    .employee-perm-matrix { display: flex; flex-direction: column; gap: .85rem; }
+    .employee-perm-matrix-toolbar {
+        gap: .75rem;
+        padding: .65rem .75rem;
+        border: 1px solid rgba(15, 118, 110, 0.14);
+        border-radius: 12px;
+        background: #fff;
     }
-    .employee-perm-service-title {
+    .employee-perm-feature-panel {
+        border: 1px solid rgba(15, 118, 110, 0.2);
+        border-radius: 14px;
+        background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 55%);
+        box-shadow: 0 10px 24px -22px rgba(15, 23, 42, 0.55);
+        overflow: hidden;
+    }
+    .employee-perm-feature-panel--toolbar {
+        border-color: rgba(180, 83, 9, 0.35);
+        background: linear-gradient(180deg, #fff7ed 0%, #ffffff 52%);
+        box-shadow: 0 12px 28px -20px rgba(154, 52, 18, 0.45);
+    }
+    .employee-perm-feature-panel__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .75rem;
+        padding: .85rem 1rem;
+        border-bottom: 1px solid rgba(15, 118, 110, 0.12);
+        background: rgba(15, 118, 110, 0.06);
+    }
+    .employee-perm-feature-panel--toolbar .employee-perm-feature-panel__head {
+        border-bottom-color: rgba(180, 83, 9, 0.18);
+        background: rgba(251, 146, 60, 0.14);
+    }
+    .employee-perm-feature-panel__head h5,
+    .employee-perm-feature-panel__head h6 {
+        font-weight: 800;
+        color: #0f766e;
+    }
+    .employee-perm-feature-panel--toolbar .employee-perm-feature-panel__head h5 {
+        color: #9a3412;
+        font-size: 1.05rem;
+    }
+    .employee-perm-feature-panel__badge {
+        display: inline-block;
+        margin-bottom: .35rem;
+        padding: .15rem .55rem;
+        border-radius: 999px;
+        background: #9a3412;
+        color: #fff;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .02em;
+    }
+    .employee-perm-feature-list { padding: .35rem .55rem .65rem; }
+    .employee-perm-feature-row {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        padding: .55rem .65rem;
+        border-radius: 12px;
+        border: 1px solid transparent;
+    }
+    .employee-perm-feature-row:hover {
+        background: #f8fffd;
+        border-color: rgba(45, 212, 191, 0.35);
+    }
+    .employee-perm-feature-row__meta {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .employee-perm-feature-row__title {
         font-weight: 800;
         color: #0f172a;
-        font-size: 0.95rem;
-    }
-    .employee-perm-slot {
-        display: block;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 0.45rem 0.5rem;
-        background: #fff;
-        cursor: pointer;
-        transition: border-color .15s ease, background .15s ease;
-    }
-    .employee-perm-slot:hover {
-        border-color: #93c5fd;
-        background: #f8fbff;
-    }
-    .employee-perm-slot-label {
-        display: block;
-        font-weight: 700;
-        font-size: 0.82rem;
-        color: #334155;
-        margin-top: 0.15rem;
-    }
-    .employee-perm-hint {
-        font-size: 0.68rem;
-        color: #64748b;
-        line-height: 1.25;
-        margin-top: 0.15rem;
-        max-height: 2.5rem;
+        font-size: .92rem;
+        white-space: nowrap;
         overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .employee-perm-feature-row__hint {
+        font-size: .75rem;
+        color: #64748b;
+        margin-top: .1rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 42rem;
+    }
+    .employee-perm-visibility { flex: 0 0 auto; white-space: nowrap; }
+    .employee-perm-feature-inline {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: .45rem;
+        width: max-content;
+        min-width: 100%;
+        padding: .28rem .45rem;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        margin: 0;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .employee-perm-feature-inline__label {
+        font-size: .76rem;
+        font-weight: 700;
+        color: #334155;
+        white-space: nowrap;
+    }
+    .employee-perm-feature-inline .form-check-input {
+        width: 1.1rem;
+        height: 1.1rem;
+        margin: 0;
+        flex: 0 0 auto;
+        cursor: pointer;
+    }
+    .employee-perm-feature-inline.is-on {
+        border-color: rgba(15, 118, 110, 0.35);
+        background: #f0fdfa;
+    }
+    .employee-perm-table-wrap {
+        border: 1px solid rgba(15, 118, 110, 0.16);
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 12px 28px -24px rgba(15, 23, 42, 0.5);
+        overflow: auto;
+        max-height: min(72vh, 900px);
+        -webkit-overflow-scrolling: touch;
+    }
+    .employee-perm-table {
+        --emp-perm-border: #e2e8f0;
+        margin: 0;
+        width: max-content;
+        min-width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        table-layout: auto;
+    }
+    .employee-perm-search { max-width: 260px; }
+    .employee-perm-group th {
+        background: #ecfdf5;
+        color: #0B5C56;
+        font-size: .78rem;
+        font-weight: 800;
+        padding: .5rem .75rem;
+        position: sticky;
+        top: 2.55rem;
+        z-index: 2;
+        border-bottom: 1px solid #d1fae5;
+        white-space: nowrap;
+    }
+    .employee-perm-table thead th {
+        background: #0f172a;
+        color: #f8fafc;
+        font-size: .78rem;
+        font-weight: 700;
+        letter-spacing: .02em;
+        border: 0;
+        padding: .7rem .65rem;
+        white-space: nowrap;
+        position: sticky;
+        top: 0;
+        z-index: 3;
+    }
+    .employee-perm-table tbody tr {
+        border-color: var(--emp-perm-border);
+        transition: background .12s ease;
+    }
+    .employee-perm-table tbody tr:nth-child(even):not(.employee-perm-group) { background: #fafcff; }
+    .employee-perm-table tbody tr:hover { background: #f0fdfa; }
+    .employee-perm-table td,
+    .employee-perm-table th.employee-perm-service-cell {
+        padding: .5rem .6rem;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--emp-perm-border);
+        white-space: nowrap;
+    }
+    .employee-perm-col-service { min-width: 11.5rem; }
+    .employee-perm-col-crud { width: 4.2rem; min-width: 4.2rem; }
+    .employee-perm-col-specials { min-width: 18rem; }
+    .employee-perm-specials {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .35rem;
+        width: max-content;
+        min-width: 100%;
+    }
+    .employee-perm-specials-cell {
+        white-space: nowrap !important;
+    }
+    .employee-perm-service-cell {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: .55rem;
+        font-weight: 800;
+        color: #0f172a;
+        font-size: .9rem;
+        position: sticky;
+        inset-inline-start: 0;
+        background: inherit;
+        z-index: 1;
+        white-space: nowrap;
+    }
+    .employee-perm-service-title {
+        white-space: nowrap;
+    }
+    .employee-perm-table thead .employee-perm-col-service {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 4;
+        background: #0f172a;
+    }
+    .employee-perm-service-icon {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #F0FDFA;
+        color: #0F766E;
+        flex: 0 0 auto;
+    }
+    .employee-perm-check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: .2rem;
+    }
+    .employee-perm-check .form-check-input {
+        width: 1.15rem;
+        height: 1.15rem;
+        margin: 0;
+        cursor: pointer;
+    }
+    .employee-perm-na {
+        color: #94a3b8;
+        font-size: .75rem;
+        opacity: .85;
     }
     .visually-hidden-position {
         position: absolute !important;
@@ -124,40 +525,176 @@ else
         white-space: nowrap !important;
         border: 0 !important;
     }
-    .perm-slot-multi {
-        position: relative;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 0.45rem 0.5rem;
-        background: #fff;
+    .perm-slot-multi { position: relative; white-space: nowrap; }
+    .employee-perm-crud-cell { white-space: nowrap !important; }
+    @@media (max-width: 991.98px) {
+        .employee-perm-feature-row__hint { display: none; }
     }
 </style>
 
 <script>
     (function () {
-        function initMultiSlots(root) {
-            root = root || document;
-            root.querySelectorAll('.perm-slot-multi').forEach(function (slot) {
-                var master = slot.querySelector('.perm-master');
-                var values = slot.querySelectorAll('.perm-value');
-                if (!master || !values.length) return;
+        var root = document.querySelector('[data-employee-perm-matrix="1"]');
+        if (!root) return;
 
-                function syncMaster() {
-                    master.checked = Array.prototype.every.call(values, function (v) { return v.checked; });
-                }
+        function refreshVisToggle(el) {
+            if (!el) return;
+            var input = el.matches('.form-check-input') ? el : el.querySelector('.form-check-input, .perm-master, .perm-special, .perm-feature-toggle');
+            var shell = el.classList && (el.classList.contains('employee-perm-vis-toggle') || el.classList.contains('employee-perm-feature-inline'))
+                ? el
+                : (el.closest('.employee-perm-vis-toggle, .employee-perm-feature-inline'));
+            if (!shell) return;
+            var on = !!(input && input.checked);
+            shell.classList.toggle('is-on', on);
+            shell.classList.toggle('is-off', !on);
+        }
 
-                master.addEventListener('change', function () {
-                    Array.prototype.forEach.call(values, function (v) { v.checked = master.checked; });
-                    document.dispatchEvent(new Event('employeePermChanged'));
+        var search = root.querySelector('.employee-perm-search');
+        if (search) {
+            search.addEventListener('input', function () {
+                var q = (search.value || '').trim().toLowerCase();
+                root.querySelectorAll('.employee-perm-row').forEach(function (row) {
+                    var title = (row.getAttribute('data-title') || '').toLowerCase();
+                    var group = (row.getAttribute('data-group') || '').toLowerCase();
+                    row.hidden = q.length > 0 && title.indexOf(q) < 0 && group.indexOf(q) < 0;
                 });
-                Array.prototype.forEach.call(values, function (v) {
-                    v.addEventListener('change', function () { syncMaster(); document.dispatchEvent(new Event('employeePermChanged')); });
+                root.querySelectorAll('.employee-perm-group').forEach(function (header) {
+                    var name = header.getAttribute('data-group');
+                    var visible = false;
+                    root.querySelectorAll('tr.employee-perm-row').forEach(function (row) {
+                        if (!row.hidden && row.getAttribute('data-group') === name) visible = true;
+                    });
+                    header.hidden = !visible;
                 });
-                syncMaster();
+                root.querySelectorAll('[data-feature-panel="1"]').forEach(function (panel) {
+                    var name = panel.getAttribute('data-group');
+                    var any = false;
+                    panel.querySelectorAll('.employee-perm-row').forEach(function (row) {
+                        if (!row.hidden) any = true;
+                    });
+                    panel.hidden = q.length > 0 && !any && (name || '').toLowerCase().indexOf(q) < 0;
+                    if (q.length > 0 && (name || '').toLowerCase().indexOf(q) >= 0) {
+                        panel.hidden = false;
+                        panel.querySelectorAll('.employee-perm-row').forEach(function (row) { row.hidden = false; });
+                    }
+                });
             });
         }
 
-        initMultiSlots(document);
+        function syncMaster(slot) {
+            var master = slot.querySelector('.perm-master');
+            var values = slot.querySelectorAll('.perm-value');
+            if (!master || !values.length) return;
+            master.checked = Array.prototype.every.call(values, function (v) { return v.checked; });
+            refreshVisToggle(slot);
+        }
+
+        function setChecked(input, on) {
+            if (!input || input.checked === on) return;
+            input.checked = on;
+            if (input.classList.contains('perm-master')) {
+                var slot = input.closest('.perm-slot-multi');
+                if (slot) {
+                    slot.querySelectorAll('.perm-value').forEach(function (v) { v.checked = on; });
+                }
+            }
+            refreshVisToggle(input.closest('.employee-perm-vis-toggle, .employee-perm-feature-inline, .employee-perm-feature-row') || input);
+        }
+
+        function ensureViewForRow(row) {
+            if (!row || row.classList.contains('employee-perm-feature-row')) return;
+            var needsView = false;
+            row.querySelectorAll('.perm-crud, .perm-special').forEach(function (el) {
+                var action = parseInt(el.getAttribute('data-crud-action') || '-1', 10);
+                if (action === 0) return;
+                if (el.checked) needsView = true;
+            });
+            row.querySelectorAll('.perm-value').forEach(function (v) {
+                if (v.checked) {
+                    var cell = v.closest('td');
+                    var action = cell ? parseInt(cell.getAttribute('data-crud-action') || '-1', 10) : -1;
+                    if (action !== 0) needsView = true;
+                }
+            });
+            if (!needsView) return;
+            var viewCell = row.querySelector('[data-crud-action="0"]');
+            if (!viewCell) return;
+            viewCell.querySelectorAll('.perm-crud, .perm-value').forEach(function (el) {
+                setChecked(el, true);
+            });
+            var multi = viewCell.querySelector('.perm-slot-multi');
+            if (multi) syncMaster(multi);
+        }
+
+        function clearDependentsIfViewOff(row) {
+            if (!row || row.classList.contains('employee-perm-feature-row')) return;
+            var viewInput = row.querySelector('[data-crud-action="0"] .perm-crud, [data-crud-action="0"] .perm-master');
+            if (!viewInput || viewInput.checked) return;
+            row.querySelectorAll('.perm-crud, .perm-special, .perm-value').forEach(function (el) {
+                var action = parseInt(el.getAttribute('data-crud-action') || '-1', 10);
+                if (action === 0) return;
+                if (el.classList.contains('perm-value')) {
+                    var cell = el.closest('td');
+                    var cellAction = cell ? parseInt(cell.getAttribute('data-crud-action') || '-1', 10) : -1;
+                    if (cellAction === 0) return;
+                }
+                setChecked(el, false);
+            });
+            row.querySelectorAll('.perm-slot-multi').forEach(syncMaster);
+            row.querySelectorAll('.employee-perm-vis-toggle, .employee-perm-feature-inline').forEach(refreshVisToggle);
+        }
+
+        root.querySelectorAll('.perm-slot-multi').forEach(function (slot) {
+            var master = slot.querySelector('.perm-master');
+            var values = slot.querySelectorAll('.perm-value');
+            if (!master || !values.length) return;
+
+            master.addEventListener('change', function () {
+                Array.prototype.forEach.call(values, function (v) { v.checked = master.checked; });
+                var row = slot.closest('.employee-perm-row');
+                if (master.checked) ensureViewForRow(row);
+                else if (parseInt(master.getAttribute('data-crud-action') || '-1', 10) === 0) clearDependentsIfViewOff(row);
+                refreshVisToggle(slot);
+                document.dispatchEvent(new Event('employeePermChanged'));
+            });
+            Array.prototype.forEach.call(values, function (v) {
+                v.addEventListener('change', function () {
+                    syncMaster(slot);
+                    var row = slot.closest('.employee-perm-row');
+                    if (v.checked) ensureViewForRow(row);
+                    document.dispatchEvent(new Event('employeePermChanged'));
+                });
+            });
+            syncMaster(slot);
+        });
+
+        root.querySelectorAll('.employee-perm-show-all, .employee-perm-hide-all').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var panel = btn.closest('[data-feature-panel="1"]');
+                if (!panel) return;
+                var on = btn.classList.contains('employee-perm-show-all');
+                panel.querySelectorAll('.perm-feature-toggle, .perm-value').forEach(function (input) {
+                    setChecked(input, on);
+                });
+                panel.querySelectorAll('.employee-perm-feature-inline').forEach(refreshVisToggle);
+                document.dispatchEvent(new Event('employeePermChanged'));
+            });
+        });
+
+        root.addEventListener('change', function (e) {
+            var t = e.target;
+            if (!t || !t.classList || !t.classList.contains('perm-any')) return;
+            if (t.classList.contains('perm-master')) return;
+
+            var row = t.closest('.employee-perm-row');
+            var action = parseInt(t.getAttribute('data-crud-action') || '-1', 10);
+            if (t.checked && action !== 0) ensureViewForRow(row);
+            if (!t.checked && action === 0) clearDependentsIfViewOff(row);
+            refreshVisToggle(t.closest('.employee-perm-feature-inline') || t);
+            document.dispatchEvent(new Event('employeePermChanged'));
+        });
+
+        root.querySelectorAll('.employee-perm-feature-inline').forEach(refreshVisToggle);
 
         document.addEventListener('employeePermChanged', function () {
             var el = document.getElementById('permSelectedCount');
@@ -165,6 +702,7 @@ else
             var set = new Set();
             document.querySelectorAll('input[name="SelectedPermissionIds"]:checked').forEach(function (i) { set.add(i.value); });
             el.textContent = set.size.toString();
+            root.querySelectorAll('.employee-perm-feature-inline').forEach(refreshVisToggle);
         });
     })();
 </script>

@@ -1,0 +1,91 @@
+@model List<RadaTik.Areas.CompanyAdmin.ViewModels.CompanySettingsChangeRequestListItem>
+@using RadaTik.Models.Business
+@{
+    ViewData["Title"] = ViewData["Title"] ?? "موافقات إعدادات الشركة";
+    bool setupCompleted = ViewBag.SetupCompleted == true;
+}
+
+<div class="container-fluid py-3 company-settings-hub company-business-page" dir="rtl">
+    @{
+        ViewBag.HubActiveSection = "approvals";
+    }
+    <partial name="_HubNav" />
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h4 mb-0"><i class="fas fa-clipboard-check me-2"></i>@ViewData["Title"]</h1>
+        <div class="d-flex gap-2">
+            @if (setupCompleted)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Index">مركز الإعدادات</a>
+                <a class="btn btn-outline-primary btn-sm" asp-action="Policy">الملكية والشركاء</a>
+            }
+            else
+            {
+                <a class="btn btn-outline-primary btn-sm" asp-action="Setup">متابعة التهيئة</a>
+            }
+        </div>
+    </div>
+
+    <partial name="_TempDataAlerts" />
+
+    <div class="alert alert-light border small mb-3">
+        هذه الطلبات تخص <strong>سياسة الشركة المالية</strong> فقط.
+        لا تظهر هنا تعديلات المشتركين أو الفواتير أو بقية العمليات اليومية.
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-light border">لا توجد طلبات بعد.</div>
+    }
+    else
+    {
+        <div class="vstack gap-3">
+            @foreach (var item in Model)
+            {
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                            <div>
+                                <div class="fw-semibold">#@item.Id — @item.Summary</div>
+                                <div class="small text-muted">
+                                    بواسطة @item.RequestedBy · @item.CreatedAtUtc.ToDamascusTime().ToString("yyyy-MM-dd HH:mm")
+                                    @if (item.IsInitialSetup)
+                                    {
+                                        <span class="badge text-bg-info ms-1">تهيئة أولية</span>
+                                    }
+                                </div>
+                            </div>
+                            <span class="badge @(item.Status == CompanySettingsChangeStatus.Pending ? "text-bg-warning" :
+                                item.Status == CompanySettingsChangeStatus.Approved ? "text-bg-success" : "text-bg-secondary")">
+                                @item.StatusLabel
+                            </span>
+                        </div>
+                        <ul class="small mb-3">
+                            @foreach (var line in item.ApprovalLines)
+                            {
+                                <li>@line</li>
+                            }
+                        </ul>
+                        @if (item.CanDecide)
+                        {
+                            <div class="d-flex flex-wrap gap-2">
+                                <form method="post" asp-action="Decide" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <input type="hidden" name="approve" value="true" />
+                                    <button type="submit" class="btn btn-success btn-sm">موافقة</button>
+                                </form>
+                                <form method="post" asp-action="Decide" class="d-inline-flex gap-2 align-items-center">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <input type="hidden" name="approve" value="false" />
+                                    <input type="text" name="note" class="form-control form-control-sm" placeholder="سبب الرفض (اختياري)" style="min-width:12rem" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">رفض</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

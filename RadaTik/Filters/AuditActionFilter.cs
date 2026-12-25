@@ -40,8 +40,7 @@ namespace RadaTik.Filters
                 var action = context.ActionDescriptor.RouteValues.TryGetValue("action", out var a) ? a : null;
 
                 // تجاهل بعض العمليات الحساسة/الضجيج
-                if (string.Equals(controller, "Account", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(controller, "SpaAuth", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(controller, "Account", StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
@@ -99,6 +98,8 @@ namespace RadaTik.Filters
                     Summary = $"{method} {controller}/{action}"
                 };
 
+                // لا تُرحّل تعديلات كيانات العمل المتبقية بعد Rollback لمعاملة فاشلة.
+                _db.ChangeTracker.Clear();
                 _db.AuditLogs.Add(log);
                 await _db.SaveChangesAsync();
             }

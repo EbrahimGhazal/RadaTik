@@ -52,15 +52,13 @@ namespace RadaTik.Controllers
 
 
         private void ApplyEditFormViewData(ClientEditFormViewData data)
-
         {
-
             ViewData["ReceiverId"] = data.ReceiverId;
-
             ViewData["MikroTikServerId"] = data.MikroTikServerId;
-
             ViewData["ProfileId"] = data.ProfileId;
-
+            ViewData["SectorId"] = data.SectorId;
+            ViewBag.EditReceivers = data.Receivers;
+            ViewBag.SelectedSectorId = data.SelectedSectorId;
         }
 
 

@@ -1,0 +1,160 @@
+@model RadaTik.Services.Payments.SmartPayIntentDetailsViewModel
+@using RadaTik.Models
+@{
+    ViewData["Title"] = $"دفع {Model.PublicCode}";
+    string statusLabel = Model.Status switch
+    {
+        ClientPaymentIntentStatus.PendingCheckout => "بانتظار التحويل",
+        ClientPaymentIntentStatus.AwaitingReview => "بانتظار المراجعة",
+        ClientPaymentIntentStatus.Settled => "تم الاعتماد",
+        ClientPaymentIntentStatus.Rejected => "مرفوض",
+        ClientPaymentIntentStatus.Expired => "منتهٍ",
+        ClientPaymentIntentStatus.Cancelled => "ملغى",
+        _ => Model.Status.ToString()
+    };
+}
+
+<div class="client-portal">
+    <div class="page-header mb-4">
+        <h2><i class="fas fa-receipt text-primary"></i> @Model.FlowLabel</h2>
+        <p class="text-muted mb-0">
+            <span class="badge @(Model.Flow == RadaTik.Services.Payments.SmartPayFlow.WalletTopUp ? "bg-success" : "bg-primary")">@Model.FlowLabel</span>
+            — الحالة: <strong>@statusLabel</strong> — الجهة: @(Model.RecipientDisplayName ?? "—")
+        </p>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success"><i class="fas fa-check-circle"></i> @TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> @TempData["Error"]</div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-body text-center">
+            <div class="text-muted mb-1">ضع كودك الثابت في ملاحظة تحويل شام كاش</div>
+            <div class="display-6 font-monospace fw-bold user-select-all" id="smartPayCode">@Model.PublicCode</div>
+            <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="copySmartPayCode">نسخ الكود</button>
+            <div class="mt-3 fs-4">@Model.ExpectedAmount.ToString("N0") <span class="fs-6 text-muted">ل.س</span></div>
+            <div class="form-text">صلاحية الطلب حتى @Model.ExpiresAt.ToString("yyyy/MM/dd HH:mm")</div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-5">
+            <div class="card h-100">
+                <div class="card-header">QR شام كاش</div>
+                <div class="card-body text-center">
+                    @if (!string.IsNullOrWhiteSpace(Model.ShamCashQrCodePath))
+                    {
+                        <img src="@Model.ShamCashQrCodePath" alt="QR شام كاش" class="img-fluid" style="max-height:240px;" />
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">لم يُرفع QR بعد. استخدم حساب شام كاش المعتمد لدى الجهة المختارة.</p>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-7">
+            <div class="card h-100">
+                <div class="card-header">تعليمات</div>
+                <div class="card-body">
+                    <ol class="mb-0">
+                        <li>حوّل المبلغ بالضبط عبر شام كاش.</li>
+                        <li>ضع الكود <strong class="font-monospace">@Model.PublicCode</strong> في ملاحظة التحويل (أرقام فقط).</li>
+                        <li>يمكن الدفع من أي حساب شام كاش.</li>
+                        <li>أدخل رقم العملية وارفع صورة الإيصال أدناه.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Status == ClientPaymentIntentStatus.Settled)
+    {
+        <div class="alert alert-success mt-3">
+            <strong>نتيجة الاعتماد</strong>
+            <ul class="mb-0 mt-2">
+                <li>المبلغ المعتمد: @((Model.ConfirmedAmount ?? Model.ExpectedAmount).ToString("N0")) ل.س</li>
+                @if (Model.Flow == RadaTik.Services.Payments.SmartPayFlow.WalletTopUp || Model.Purpose == ClientPaymentIntentPurpose.WalletOnly)
+                {
+                    <li>أُضيف إلى المحفظة: @Model.AllocatedToWallet.ToString("N0") ل.س</li>
+                }
+                else
+                {
+                    <li>دورات التجديد: @Model.CyclesApplied (@Model.AllocatedToSubscription.ToString("N0") ل.س)</li>
+                    <li>المتبقي في المحفظة: @Model.AllocatedToWallet.ToString("N0") ل.س</li>
+                    <li>تاريخ الانتهاء: @(Model.NewExpirationDate?.ToString("yyyy/MM/dd") ?? "—")</li>
+                    @if (Model.CyclesApplied > 0)
+                    {
+                        <li>تمت مزامنة/تفعيل مايكروتيك ضمن التجديد.</li>
+                        <li><strong>مجدّد هذا الشهر</strong></li>
+                    }
+                    else
+                    {
+                        <li class="text-warning">شُحن الرصيد ولم يُطبَّق تجديد — تحقق من كفاية الرصيد أو حالة مايكروتيك.</li>
+                    }
+                }
+            </ul>
+        </div>
+    }
+    else if (Model.Status == ClientPaymentIntentStatus.Rejected)
+    {
+        <div class="alert alert-warning mt-3">
+            تم رفض الطلب. @(Model.AdminNotes ?? "")
+        </div>
+    }
+
+    @if (Model.CanSubmitProof)
+    {
+        <div class="card mt-3">
+            <div class="card-header">إثبات التحويل</div>
+            <div class="card-body">
+                <form asp-action="SmartPaySubmitProof" asp-route-id="@Model.IntentId" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label" for="providerTxnId">رقم عملية شام كاش</label>
+                        <input class="form-control" id="providerTxnId" name="providerTxnId" value="@Model.ProviderTxnId" required maxlength="120" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="receiptImage">صورة الإيصال</label>
+                        <input class="form-control" type="file" id="receiptImage" name="receiptImage" accept="image/*" @(string.IsNullOrWhiteSpace(Model.ReceiptImagePath) ? "required" : null) />
+                        @if (!string.IsNullOrWhiteSpace(Model.ReceiptImagePath))
+                        {
+                            <div class="form-text">تم رفع إيصال سابقاً. ارفع ملفاً جديداً للاستبدال إن رغبت.</div>
+                            <a href="@Model.ReceiptImagePath" target="_blank" rel="noopener">عرض الإيصال الحالي</a>
+                        }
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="payerNote">ملاحظة (اختياري)</label>
+                        <input class="form-control" id="payerNote" name="payerNote" value="@Model.PayerNote" maxlength="500" placeholder="مثال: التحويل من حساب والدي" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">إرسال للمراجعة</button>
+                </form>
+            </div>
+        </div>
+    }
+
+    <div class="mt-3">
+        <a class="btn btn-outline-secondary" href="/clientPortal/sham-cash">طلب جديد</a>
+        <a class="btn btn-link" asp-route="clientPortal-actions" asp-route-action="RequestTopUp">تغذية الرصيد العادية</a>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('copySmartPayCode')?.addEventListener('click', async function () {
+            var code = document.getElementById('smartPayCode')?.textContent?.trim();
+            if (!code) return;
+            try {
+                await navigator.clipboard.writeText(code);
+                this.textContent = 'تم النسخ';
+            } catch {
+                this.textContent = 'انسخ يدوياً';
+            }
+        });
+    </script>
+}

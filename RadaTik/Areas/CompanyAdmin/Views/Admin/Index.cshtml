@@ -1,5 +1,3 @@
-<div class="radtk-page-admin-index">
-<div class="radtk-page-admin-index">
 @model List<RadaTik.Controllers.AdminUserListItem>
 @using RadaTik.Models
 
@@ -22,22 +20,38 @@
     var activeUsers = Model?.Count(u => u.IsActive) ?? 0;
     var inactiveUsers = totalUsers - activeUsers;
     var isNetworkAdmin = User.IsInRole("NetworkAdministrator");
+    var departments = (Model ?? [])
+        .Where(u => u.EmployeeDepartment != EmployeeDepartment.None)
+        .Select(u => u.EmployeeDepartmentName)
+        .Where(n => !string.IsNullOrWhiteSpace(n))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(n => n)
+        .ToList();
 }
+
+<div class="radtk-page-admin-index @(isEmployeesView ? "radtk-page-admin-index--employees" : null)">
 
 <div class="users-hero card border-0 shadow-sm mb-3 @(isEmployeesView ? "users-hero-employees" : "")">
     <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div>
             <h1 class="mb-1 users-title">
-            <i class="fas fa-users-cog"></i>
-                @ViewData["Title"] - @filterTitle
+                <i class="fas @(isEmployeesView ? "fa-user-tie" : "fa-users-cog")"></i>
+                @(isEmployeesView ? "الموظفون" : $"{ViewData["Title"]} - {filterTitle}")
             </h1>
             <p class="text-muted mb-0">
-                عرض منظم ومُوحّد للمستخدمين المرتبطين بالشبكة الحالية.
+                @(isEmployeesView
+                    ? "إدارة حسابات الموظفين، الصلاحيات، والتجميد من مكان واحد."
+                    : "عرض منظم للمستخدمين المرتبطين بالشبكة الحالية.")
             </p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
             @if (isEmployeesView)
             {
+                <a class="btn btn-outline-secondary users-secondary-btn"
+                   href="#usersTableCard"
+                   data-users-focus-search="1">
+                    <i class="fas fa-search"></i> بحث سريع
+                </a>
                 <a class="btn btn-primary users-primary-btn"
                    asp-route="networkManager-addnewEmployee"
                    asp-route-returnUrl="@Url.RouteUrl("networkManager-users-employees")">
@@ -48,68 +62,128 @@
     </div>
 </div>
 
-<div class="row g-2 mb-3">
+<div class="row g-2 mb-3 users-stats" data-users-stats="1">
     <div class="col-md-4">
-        <div class="card users-stat-card total h-100">
+        <button type="button" class="card users-stat-card total h-100 w-100 text-start is-active" data-users-filter-status="all" aria-pressed="true">
             <div class="card-body">
                 <div class="users-stat-label">إجمالي @filterTitle</div>
                 <div class="users-stat-value">@totalUsers</div>
             </div>
-        </div>
+        </button>
     </div>
     <div class="col-md-4">
-        <div class="card users-stat-card active h-100">
+        <button type="button" class="card users-stat-card active h-100 w-100 text-start" data-users-filter-status="active" aria-pressed="false">
             <div class="card-body">
                 <div class="users-stat-label">الحسابات النشطة</div>
                 <div class="users-stat-value">@activeUsers</div>
             </div>
-        </div>
+        </button>
     </div>
     <div class="col-md-4">
-        <div class="card users-stat-card inactive h-100">
+        <button type="button" class="card users-stat-card inactive h-100 w-100 text-start" data-users-filter-status="frozen" aria-pressed="false">
             <div class="card-body">
                 <div class="users-stat-label">الحسابات المجمّدة</div>
                 <div class="users-stat-value">@inactiveUsers</div>
             </div>
-        </div>
+        </button>
     </div>
 </div>
 
-<div class="card mb-3 border-0 shadow-sm">
-    <div class="card-body">
-        <form method="get" asp-route="@listRouteName" class="row g-2 align-items-end">
-            <div class="col-lg-7">
-                <label class="form-label">بحث سريع</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="fas fa-search"></i></span>
-                    <input type="text" name="q" value="@searchValue" class="form-control"
-                           placeholder="الاسم، اسم المستخدم، البريد الإلكتروني، رقم الجوال..." />
+<div class="card mb-3 border-0 shadow-sm users-toolbar-card @(isEmployeesView ? "users-toolbar-card--employees" : "")">
+    <div class="card-body @(isEmployeesView ? "users-toolbar-body" : "")">
+        @if (isEmployeesView)
+        {
+            <form method="get" asp-route="@listRouteName" id="usersSearchForm" class="users-search-shell" role="search" aria-label="بحث الموظفين">
+                <div class="users-search-main">
+                    <label class="visually-hidden" for="usersSearchInput">بحث سريع</label>
+                    <div class="users-search-field">
+                        <i class="fas fa-search users-search-icon" aria-hidden="true"></i>
+                        <input type="search" name="q" id="usersSearchInput" value="@searchValue"
+                               class="users-search-input"
+                               placeholder="ابحث بالاسم، اسم المستخدم، الجوال أو البريد..."
+                               autocomplete="off"
+                               data-users-live-search="1" />
+                        <button type="button" class="users-search-clear" data-users-clear-search="1" hidden title="مسح البحث" aria-label="مسح البحث">
+                            <i class="fas fa-times"></i>
+                        </button>
+                        <kbd class="users-search-kbd" title="اختصار التركيز على البحث">/</kbd>
+                    </div>
+                    <div class="users-search-side">
+                        <label class="visually-hidden" for="usersDeptFilter">القسم</label>
+                        <div class="users-dept-wrap">
+                            <i class="fas fa-sitemap users-dept-icon" aria-hidden="true"></i>
+                            <select id="usersDeptFilter" class="users-dept-select" data-users-filter-dept="1">
+                                <option value="">كل الأقسام</option>
+                                @foreach (var dept in departments)
+                                {
+                                    <option value="@dept">@dept</option>
+                                }
+                            </select>
+                        </div>
+                        <button type="button" class="users-reset-btn" data-users-reset-filters="1" title="إعادة تعيين الفلاتر">
+                            <i class="fas fa-undo"></i>
+                            <span>إعادة</span>
+                        </button>
+                    </div>
                 </div>
+                <div class="users-search-meta">
+                    <div class="users-quick-chips" role="group" aria-label="فلاتر الحالة">
+                        <button type="button" class="users-chip is-active" data-users-filter-status="all">الكل</button>
+                        <button type="button" class="users-chip" data-users-filter-status="active">نشط</button>
+                        <button type="button" class="users-chip" data-users-filter-status="frozen">مجمّد</button>
+                    </div>
+                    <div class="users-search-result" aria-live="polite">
+                        <span class="users-search-result-count"><strong data-users-visible-count>@Model.Count</strong> نتيجة</span>
+                        <span class="users-search-hint">
+                            <i class="fas fa-bolt"></i>
+                            فوري · بدون إعادة تحميل
+                        </span>
+                    </div>
+                </div>
+            </form>
+        }
+        else
+        {
+            <form method="get" asp-route="@listRouteName" class="row g-2 align-items-end" id="usersSearchForm">
+                <div class="col-lg-7">
+                    <label class="form-label" for="usersSearchInput">بحث سريع</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" name="q" id="usersSearchInput" value="@searchValue" class="form-control"
+                               placeholder="الاسم، اسم المستخدم، البريد، رقم الجوال..."
+                               autocomplete="off"
+                               data-users-live-search="1" />
+                    </div>
+                </div>
+                <div class="col-lg-5 d-flex gap-2 flex-wrap">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-filter"></i> تطبيق
+                    </button>
+                    <a asp-route="@listRouteName" class="btn btn-outline-secondary">
+                        <i class="fas fa-undo"></i> إعادة تعيين
+                    </a>
+                </div>
+            </form>
+            <div class="alert alert-info border-0 shadow-sm mb-0 mt-3 users-db-note" role="alert">
+                <i class="fas fa-database me-2"></i>
+                العمليات في هذا الجدول تتم على قاعدة البيانات فقط ولا تنفذ أي إجراء مباشر على سيرفر MikroTik.
             </div>
-            <div class="col-lg-5 d-flex gap-2">
-                <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-filter"></i> تطبيق
-                </button>
-                <a asp-route="@listRouteName" class="btn btn-outline-secondary">
-                    <i class="fas fa-undo"></i> إعادة تعيين
-                </a>
-            </div>
-        </form>
+        }
     </div>
 </div>
 
-<div class="alert alert-info border-0 shadow-sm mb-3 users-db-note @(isEmployeesView ? "users-db-note-employees" : "")" role="alert">
-    <i class="fas fa-database me-2"></i>
-    ملاحظة: العمليات في هذا الجدول تتم على قاعدة البيانات فقط ولا تنفذ أي إجراء مباشر على سيرفر MikroTik. مدير الشركة يملك كامل الصلاحيات، بينما الموظف يملك فقط الصلاحيات التي يحددها له مدير الشركة.
-</div>
-
-<div class="card users-table-card border-0 shadow-sm @(isEmployeesView ? "users-table-card-employees" : "")">
+<div class="card users-table-card border-0 shadow-sm @(isEmployeesView ? "users-table-card-employees" : "")" id="usersTableCard">
     <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div class="small text-muted">
+                ظاهر: <strong data-users-visible-count>@totalUsers</strong> / @totalUsers
+            </div>
+        </div>
         <div class="table-responsive users-table-wrap">
-            <table class="table table-hover align-middle users-table radtk-data-table radtk-data-table--cards">
+            <table class="table table-hover align-middle users-table radtk-data-table" data-users-table="1">
                 <thead class="table-light">
                     <tr>
-                        <th>الاسم الكامل</th>
+                        <th>@(isEmployeesView ? "الموظف" : "الاسم الكامل")</th>
                         <th>رقم الجوال</th>
                         <th>الدور</th>
                         @if (isEmployeesView)
@@ -117,7 +191,7 @@
                             <th>القسم</th>
                         }
                         <th>الحالة</th>
-                        <th class="text-nowrap">الإجراء</th>
+                        <th class="text-nowrap">إجراءات سريعة</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -130,10 +204,47 @@
                                 : u.Roles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                             var canManageEmployee = roles.Contains("CompanyEmployee") || roles.Contains("EmployeeLegacy");
                             var canManageRow = isNetworkAdmin || canManageEmployee;
+                            var displayName = string.IsNullOrWhiteSpace(u.FullName) ? (u.UserName ?? "-") : u.FullName;
+                            var initials = GetInitials(displayName);
+                            var searchBlob = string.Join(' ', new[] { u.FullName, u.UserName, u.Email, u.PhoneNumber, u.EmployeeDepartmentName, u.Roles })
+                                .ToLowerInvariant();
 
-                            <tr>
-                                <td class="fw-semibold">@(string.IsNullOrWhiteSpace(u.FullName) ? "-" : u.FullName)</td>
-                                <td>@(string.IsNullOrWhiteSpace(u.PhoneNumber) ? "-" : u.PhoneNumber)</td>
+                            <tr class="users-row"
+                                data-users-row="1"
+                                data-status="@(u.IsActive ? "active" : "frozen")"
+                                data-dept="@(u.EmployeeDepartment == EmployeeDepartment.None ? "" : u.EmployeeDepartmentName)"
+                                data-search="@searchBlob">
+                                <td>
+                                    <div class="users-person">
+                                        <span class="users-avatar" aria-hidden="true">@initials</span>
+                                        <div class="users-person-meta">
+                                            <div class="users-person-name">@displayName</div>
+                                            @if (!string.IsNullOrWhiteSpace(u.UserName))
+                                            {
+                                                <div class="users-person-sub">@@@u.UserName</div>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(u.PhoneNumber))
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                    else
+                                    {
+                                        <div class="users-phone">
+                                            <a class="users-phone-link" href="tel:@u.PhoneNumber" title="اتصال">@u.PhoneNumber</a>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary users-copy-btn"
+                                                    data-copy="@u.PhoneNumber"
+                                                    title="نسخ الرقم"
+                                                    aria-label="نسخ الرقم">
+                                                <i class="fas fa-copy"></i>
+                                            </button>
+                                        </div>
+                                    }
+                                </td>
                                 <td>
                                     @if (roles.Length == 0)
                                     {
@@ -150,7 +261,15 @@
                                                 "Client" => "text-bg-info",
                                                 _ => "text-bg-secondary"
                                             };
-                                            <span class="badge user-role-badge @roleClass">@role</span>
+                                            var roleLabel = role switch
+                                            {
+                                                "CompanyEmployee" or "EmployeeLegacy" => "موظف",
+                                                "CollectionPoint" => "نقطة تحصيل",
+                                                "Client" => "مشترك",
+                                                "NetworkAdministrator" => "مدير شركة",
+                                                _ => role
+                                            };
+                                            <span class="badge user-role-badge @roleClass">@roleLabel</span>
                                         }
                                     }
                                 </td>
@@ -181,25 +300,25 @@
                                     }
                                 </td>
                                 <td class="text-nowrap">
-                                    <div class="d-flex gap-2 flex-wrap users-actions">
-                                        <a class="btn btn-sm btn-outline-info users-action-btn users-action-icon-btn users-action-btn-info"
+                                    <div class="users-actions" role="group" aria-label="إجراءات @displayName">
+                                        <a class="btn btn-sm btn-outline-info users-action-btn"
                                            asp-route="networkManager-employee-details"
                                            asp-route-id="@u.Id"
                                            asp-route-returnUrl="@returnUrl"
-                                           title="تفاصيل"
-                                           aria-label="تفاصيل">
+                                           title="تفاصيل">
                                             <i class="fas fa-eye"></i>
+                                            <span class="users-action-label">تفاصيل</span>
                                         </a>
 
                                         @if (canManageRow)
                                         {
-                                            <a class="btn btn-sm btn-outline-primary users-action-btn users-action-icon-btn users-action-btn-primary"
+                                            <a class="btn btn-sm btn-outline-primary users-action-btn"
                                                asp-route="networkManager-employee-edit"
                                                asp-route-id="@u.Id"
                                                asp-route-returnUrl="@returnUrl"
-                                               title="تعديل"
-                                               aria-label="تعديل">
-                                                <i class="fas fa-edit"></i>
+                                               title="تعديل والصلاحيات">
+                                                <i class="fas fa-key"></i>
+                                                <span class="users-action-label">صلاحيات</span>
                                             </a>
 
                                             <form asp-area="CompanyAdmin" asp-controller="Admin" asp-action="ToggleEmployeeStatus" method="post" class="d-inline">
@@ -208,27 +327,27 @@
                                                 <input type="hidden" name="returnUrl" value="@returnUrl" />
                                                 @if (u.IsActive)
                                                 {
-                                                    <button type="submit" class="btn btn-sm btn-outline-secondary users-action-btn users-action-icon-btn users-action-btn-neutral"
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary users-action-btn"
                                                             onclick="return confirm('هل تريد تجميد حساب الموظف؟');"
-                                                            title="تجميد"
-                                                            aria-label="تجميد">
+                                                            title="تجميد">
                                                         <i class="fas fa-user-slash"></i>
+                                                        <span class="users-action-label">تجميد</span>
                                                     </button>
                                                 }
                                                 else
                                                 {
-                                                    <button type="submit" class="btn btn-sm btn-success users-action-btn users-action-icon-btn users-action-btn-success"
+                                                    <button type="submit" class="btn btn-sm btn-success users-action-btn"
                                                             onclick="return confirm('هل تريد تفعيل حساب الموظف؟');"
-                                                            title="تفعيل"
-                                                            aria-label="تفعيل">
+                                                            title="تفعيل">
                                                         <i class="fas fa-user-check"></i>
+                                                        <span class="users-action-label">تفعيل</span>
                                                     </button>
                                                 }
                                             </form>
                                         }
                                         else
                                         {
-                                            <span class="badge text-bg-light border align-self-center">التعديل/التجميد غير متاح لهذا الدور</span>
+                                            <span class="badge text-bg-light border align-self-center">غير متاح</span>
                                         }
                                     </div>
                                 </td>
@@ -238,17 +357,32 @@
                     else
                     {
                         <tr>
-                            <td colspan="@(isEmployeesView ? 6 : 5)" class="text-center text-muted">
+                            <td colspan="@(isEmployeesView ? 6 : 5)" class="text-center text-muted py-4">
                                 لا يوجد مستخدمون ضمن هذه الشبكة.
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
+            <div class="users-empty text-center text-muted py-4" data-users-empty hidden>
+                لا توجد نتائج مطابقة للفلاتر الحالية.
+            </div>
         </div>
     </div>
 </div>
+
+</div>
+
 @functions {
+    string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0) return "?";
+        if (parts.Length == 1) return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+        return (parts[0][0].ToString() + parts[^1][0]).ToUpperInvariant();
+    }
+
     string GetDepartmentBadgeClass(EmployeeDepartment department) => department switch
     {
         EmployeeDepartment.FieldTechnician => "users-dept-field",
@@ -278,5 +412,307 @@
     };
 }
 
+<style>
+    .radtk-page-admin-index--employees .users-hero-employees {
+        background: linear-gradient(135deg, #f0fdfa 0%, #ecfeff 48%, #f8fffd 100%);
+        border: 1px solid rgba(15, 118, 110, 0.12);
+    }
+    .radtk-page-admin-index--employees .users-title { color: #0f766e; font-weight: 800; }
+    .users-stat-card {
+        border: 1px solid #e9ecef;
+        border-radius: .9rem;
+        background: #fff;
+        cursor: pointer;
+        transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+    }
+    .users-stat-card:hover { border-color: #99f6e4; box-shadow: 0 8px 20px -16px rgba(15, 118, 110, .45); }
+    .users-stat-card.is-active {
+        border-color: #0f766e;
+        box-shadow: 0 0 0 2px rgba(15, 118, 110, .12);
+    }
+    .users-stat-label { color: #6c757d; font-size: .9rem; }
+    .users-stat-value { font-size: 1.55rem; font-weight: 800; margin-top: .2rem; }
+    .users-stat-card.total .users-stat-value { color: #0F766E; }
+    .users-stat-card.active .users-stat-value { color: #198754; }
+    .users-stat-card.inactive .users-stat-value { color: #6c757d; }
+    .users-toolbar-card--employees {
+        background: linear-gradient(180deg, #ffffff 0%, #f8fffc 100%);
+        border: 1px solid rgba(15, 118, 110, 0.1) !important;
+        border-radius: 1.1rem;
+        overflow: hidden;
+    }
+    .users-toolbar-body { padding: 1rem 1.1rem 0.95rem; }
+    .users-search-shell { display: flex; flex-direction: column; gap: .75rem; }
+    .users-search-main {
+        display: flex; flex-wrap: wrap; gap: .65rem; align-items: stretch;
+    }
+    .users-search-field {
+        position: relative;
+        flex: 1 1 18rem;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+    }
+    .users-search-icon {
+        position: absolute; inset-inline-start: .95rem; color: #0f766e;
+        font-size: .95rem; pointer-events: none; opacity: .85;
+    }
+    .users-search-input {
+        width: 100%;
+        border: 1.5px solid #d7ebe6;
+        background: #fff;
+        border-radius: 999px;
+        padding: .78rem 3.4rem .78rem 2.55rem;
+        font-size: .95rem;
+        color: #0f172a;
+        box-shadow: 0 1px 0 rgba(15, 118, 110, 0.03);
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    [dir="rtl"] .users-search-input { padding: .78rem 2.55rem .78rem 3.4rem; }
+    .users-search-input::placeholder { color: #94a3b8; }
+    .users-search-input:focus {
+        outline: none;
+        border-color: #0f766e;
+        box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
+    }
+    .users-search-clear {
+        position: absolute; inset-inline-end: 2.55rem;
+        width: 1.7rem; height: 1.7rem; border: 0; border-radius: 999px;
+        background: #e2e8f0; color: #475569;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-size: .72rem; line-height: 1;
+    }
+    .users-search-clear:hover { background: #cbd5e1; color: #0f172a; }
+    .users-search-kbd {
+        position: absolute; inset-inline-end: .7rem;
+        min-width: 1.45rem; height: 1.45rem; padding: 0 .3rem;
+        border: 1px solid #d1d5db; border-radius: .4rem;
+        background: #f8fafc; color: #64748b;
+        font-size: .7rem; font-weight: 700;
+        display: inline-flex; align-items: center; justify-content: center;
+        pointer-events: none;
+    }
+    .users-search-side {
+        display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch;
+        flex: 0 1 auto;
+    }
+    .users-dept-wrap {
+        position: relative;
+        min-width: 11.5rem;
+        flex: 1 1 11.5rem;
+    }
+    .users-dept-icon {
+        position: absolute; inset-inline-start: .8rem; top: 50%;
+        transform: translateY(-50%); color: #0f766e; font-size: .82rem;
+        pointer-events: none; opacity: .8;
+    }
+    .users-dept-select {
+        width: 100%; height: 100%; min-height: 2.85rem;
+        border: 1.5px solid #d7ebe6; border-radius: 999px;
+        background: #fff; color: #0f172a; font-weight: 600; font-size: .88rem;
+        padding-inline-start: 2.2rem; padding-inline-end: 1.8rem;
+        appearance: none; -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%230f766e' d='M1.4.8 6 5.4 10.6.8 12 2.2 6 8.2 0 2.2z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: left .85rem center;
+    }
+    [dir="rtl"] .users-dept-select { background-position: left .85rem center; }
+    .users-dept-select:focus {
+        outline: none;
+        border-color: #0f766e;
+        box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
+    }
+    .users-reset-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+        border: 1.5px solid #d7ebe6; border-radius: 999px;
+        background: #fff; color: #475569; font-weight: 700; font-size: .84rem;
+        padding: 0 .95rem; min-height: 2.85rem; white-space: nowrap;
+    }
+    .users-reset-btn:hover { border-color: #0f766e; color: #0f766e; background: #f0fdfa; }
+    .users-search-meta {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: .55rem .85rem;
+        padding-top: .15rem;
+        border-top: 1px dashed rgba(15, 118, 110, 0.14);
+        padding-top: .7rem;
+    }
+    .users-search-result {
+        display: inline-flex; flex-wrap: wrap; align-items: center; gap: .55rem .85rem;
+        color: #64748b; font-size: .82rem;
+    }
+    .users-search-result-count strong { color: #0f766e; font-weight: 800; }
+    .users-search-hint {
+        display: inline-flex; align-items: center; gap: .3rem;
+        color: #0f766e; background: #ecfdf5; border-radius: 999px;
+        padding: .18rem .55rem; font-weight: 700; font-size: .75rem;
+    }
+    .users-quick-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .users-chip {
+        border: 1px solid #d1d5db;
+        background: #fff;
+        color: #334155;
+        border-radius: 999px;
+        padding: .32rem .8rem;
+        font-size: .82rem;
+        font-weight: 700;
+        transition: background .12s ease, border-color .12s ease, color .12s ease;
+    }
+    .users-chip:hover { border-color: #99f6e4; color: #0f766e; }
+    .users-chip.is-active {
+        background: #0f766e;
+        border-color: #0f766e;
+        color: #fff;
+    }
+    @@media (max-width: 575.98px) {
+        .users-search-kbd { display: none; }
+        .users-search-clear { inset-inline-end: .65rem; }
+        .users-search-input,
+        [dir="rtl"] .users-search-input { padding-inline-end: 2.4rem; }
+        .users-reset-btn span { display: none; }
+        .users-reset-btn { width: 2.85rem; padding: 0; }
+    }
+    .users-person { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+    .users-avatar {
+        width: 2.35rem; height: 2.35rem; border-radius: 12px;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: #ecfdf5; color: #0f766e; font-weight: 800; font-size: .78rem; flex: 0 0 auto;
+    }
+    .users-person-name { font-weight: 800; color: #0f172a; white-space: nowrap; }
+    .users-person-sub { font-size: .75rem; color: #64748b; white-space: nowrap; }
+    .users-phone { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+    .users-phone-link { color: #0f766e; text-decoration: none; font-weight: 600; }
+    .users-copy-btn { width: 1.9rem; height: 1.9rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+    .users-actions { display: inline-flex; flex-wrap: nowrap; gap: .35rem; align-items: center; }
+    .users-action-btn {
+        display: inline-flex; align-items: center; gap: .35rem;
+        border-radius: .65rem; font-weight: 700; white-space: nowrap;
+    }
+    .users-action-label { font-size: .78rem; }
+    .users-table-wrap { overflow: auto; max-height: min(70vh, 820px); border-radius: .9rem; border: 1px solid #e6edf6; }
+    .users-table thead th { position: sticky; top: 0; z-index: 2; white-space: nowrap; }
+    .users-table td, .users-table th { white-space: nowrap; vertical-align: middle; }
+    .users-tip { line-height: 1.45; }
+    @@media (max-width: 767.98px) {
+        .users-action-label { display: none; }
+        .users-action-btn { width: 2.15rem; height: 2.15rem; justify-content: center; padding: 0; }
+    }
+</style>
 
-</div>
+<script>
+(function () {
+    var root = document.querySelector('.radtk-page-admin-index');
+    if (!root) return;
+    var status = 'all';
+    var rows = Array.prototype.slice.call(root.querySelectorAll('[data-users-row="1"]'));
+    var empty = root.querySelector('[data-users-empty]');
+    var countEls = Array.prototype.slice.call(root.querySelectorAll('[data-users-visible-count]'));
+    var searchInput = root.querySelector('[data-users-live-search="1"]');
+    var deptSelect = root.querySelector('[data-users-filter-dept="1"]');
+    var clearBtn = root.querySelector('[data-users-clear-search="1"]');
+    var resetBtn = root.querySelector('[data-users-reset-filters="1"]');
+
+    function syncClearButton() {
+        if (!clearBtn || !searchInput) return;
+        clearBtn.hidden = !searchInput.value;
+    }
+
+    function applyFilters() {
+        var q = ((searchInput && searchInput.value) || '').trim().toLowerCase();
+        var dept = (deptSelect && deptSelect.value) || '';
+        var visible = 0;
+        rows.forEach(function (row) {
+            var okStatus = status === 'all' || row.getAttribute('data-status') === status;
+            var okDept = !dept || row.getAttribute('data-dept') === dept;
+            var blob = (row.getAttribute('data-search') || '');
+            var okSearch = !q || blob.indexOf(q) >= 0;
+            var show = okStatus && okDept && okSearch;
+            row.hidden = !show;
+            if (show) visible += 1;
+        });
+        countEls.forEach(function (el) { el.textContent = String(visible); });
+        if (empty) empty.hidden = visible !== 0 || rows.length === 0;
+        syncClearButton();
+    }
+
+    function setStatus(next) {
+        status = next || 'all';
+        root.querySelectorAll('[data-users-filter-status]').forEach(function (btn) {
+            var on = btn.getAttribute('data-users-filter-status') === status;
+            btn.classList.toggle('is-active', on);
+            if (btn.hasAttribute('aria-pressed')) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        applyFilters();
+    }
+
+    function resetFilters() {
+        if (searchInput) searchInput.value = '';
+        if (deptSelect) deptSelect.value = '';
+        setStatus('all');
+        if (searchInput) searchInput.focus();
+    }
+
+    root.querySelectorAll('[data-users-filter-status]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            setStatus(btn.getAttribute('data-users-filter-status'));
+        });
+    });
+    var searchForm = root.querySelector('#usersSearchForm');
+    if (searchForm && root.classList.contains('radtk-page-admin-index--employees')) {
+        searchForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            applyFilters();
+        });
+    }
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+        searchInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                searchInput.value = '';
+                applyFilters();
+            }
+        });
+    }
+    if (deptSelect) deptSelect.addEventListener('change', applyFilters);
+    if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+            if (!searchInput) return;
+            searchInput.value = '';
+            applyFilters();
+            searchInput.focus();
+        });
+    }
+    if (resetBtn) resetBtn.addEventListener('click', resetFilters);
+
+    root.querySelectorAll('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var text = btn.getAttribute('data-copy') || '';
+            if (!text || !navigator.clipboard) return;
+            navigator.clipboard.writeText(text).then(function () {
+                btn.classList.add('btn-success');
+                setTimeout(function () { btn.classList.remove('btn-success'); }, 700);
+            });
+        });
+    });
+
+    root.querySelectorAll('[data-users-focus-search="1"]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            if (!searchInput) return;
+            e.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+        });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (!searchInput) return;
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+        var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+        e.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+    });
+
+    applyFilters();
+})();
+</script>

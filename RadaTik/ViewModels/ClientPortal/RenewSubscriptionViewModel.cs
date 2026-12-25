@@ -8,6 +8,14 @@ namespace RadaTik.ViewModels.ClientPortal
         public int BlockingInvoicesCount { get; set; }
         public decimal BlockingInvoicesTotal { get; set; }
         public List<RenewSubscriptionItemViewModel> DueSubscriptions { get; set; } = new();
+
+        public bool SmartPayEnabled { get; set; }
+
+        /// <summary>دفع إلكتروني API (createBill) مهيأ وجاهز للعرض.</summary>
+        public bool ShamCashApiPayEnabled { get; set; }
+
+        public DateTime? LastRenewalDate { get; set; }
+        public bool IsRenewedThisMonth { get; set; }
     }
 
     public class RenewSubscriptionItemViewModel

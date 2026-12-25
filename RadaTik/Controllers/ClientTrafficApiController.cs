@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
 using RadaTik.Dtos.Traffic;
 using RadaTik.Models;
 using RadaTik.Security;
+using RadaTik.Services.MikroTik;
 using RadaTik.Services.Traffic;
 using tik4net;
 
@@ -17,12 +19,14 @@ namespace RadaTik.Controllers;
 [ApiController]
 [Route("api/client/traffic")]
 [Authorize(Roles = RoleNames.Client)]
+[IgnoreAntiforgeryToken] // JSON live-traffic API; CSRF risk mitigated by SameSite cookies + auth roles
 public sealed class ClientTrafficApiController : ControllerBase
 {
     private static readonly ConcurrentDictionary<string, DateTime> LastRequestUtcByUser = new();
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly TrafficRateTracker _rateTracker;
+    private readonly MikroTikConnectionSupport _connectionSupport;
     private readonly int _minIntervalMs;
     private readonly int _testDurationSeconds;
     private readonly int _testCooldownHours;
@@ -32,11 +36,13 @@ public sealed class ClientTrafficApiController : ControllerBase
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         TrafficRateTracker rateTracker,
+        MikroTikConnectionSupport connectionSupport,
         IConfiguration configuration)
     {
         _context = context;
         _userManager = userManager;
         _rateTracker = rateTracker;
+        _connectionSupport = connectionSupport;
         _minIntervalMs = Math.Clamp(configuration.GetValue("Traffic:ClientLiveMinIntervalMs", 2000), 250, 60_000);
         _testDurationSeconds = Math.Clamp(configuration.GetValue("Traffic:ClientTestDurationSeconds", 10), 5, 120);
         _testCooldownHours = Math.Clamp(configuration.GetValue("Traffic:ClientTestCooldownHours", 4), 1, 168);
@@ -103,12 +109,7 @@ public sealed class ClientTrafficApiController : ControllerBase
             ServerName = server.Name,
         };
 
-        using var connection = ConnectionFactory.OpenConnection(
-            TikConnectionType.Api,
-            server.Host,
-            server.Port,
-            server.User,
-            server.Pass);
+        using var connection = _connectionSupport.CreateTrafficMonitoringConnection(server);
 
         var sessions = connection.CreateCommand("/ppp/active/print").ExecuteList();
         var row = sessions.FirstOrDefault(x =>
@@ -166,8 +167,14 @@ public sealed class ClientTrafficApiController : ControllerBase
     }
 
     [HttpPost("start-test")]
+    [EnableRateLimiting(AbuseProtectionExtensions.ApiWritePolicy)]
     public async Task<ActionResult<ClientTrafficTestStatusDto>> StartTest(CancellationToken cancellationToken)
     {
+        if (!SameOriginRequestGuard.IsSameOrigin(Request))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Forbidden origin." });
+        }
+
         var user = await _userManager.GetUserAsync(User);
         if (user?.ClientId is not int clientId)
         {

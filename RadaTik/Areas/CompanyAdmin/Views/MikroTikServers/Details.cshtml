@@ -10,6 +10,8 @@
     var renewalEstimate = (ViewBag.ServerRenewalEstimatedAmountSyp as decimal?) ?? 0m;
 }
 
+<div class="radtk-page-mikrotik-server-details mikrotik-server-details-page">
+
 @if (TempData["Success"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -26,12 +28,12 @@
     </div>
 }
 
-<div class="alert @(hasRenewalPricing ? "alert-info" : "alert-warning")">
+<div class="alert @(hasRenewalPricing ? "alert-info" : "alert-warning") mikrotik-server-details-renewal">
     <i class="fas fa-receipt me-1"></i>
     <strong>قراءة الفاتورة القادمة (سيرفرات الشركة)</strong>
     @if (hasRenewalPricing)
     {
-        <div class="small mt-2">
+        <div class="mikrotik-server-details-renewal__grid small mt-2">
             <div>زمن التجديد: <strong>@renewalPeriodLabel</strong></div>
             <div>سعر التجديد لكل سيرفر إضافي: <strong>@SyrianCurrencyHelper.FormatNew(renewalUnitPrice) ل.س.ج</strong></div>
             <div>إجمالي السيرفرات النشطة: <strong>@activeServers</strong> (الإضافية: <strong>@additionalServers</strong>)</div>
@@ -44,143 +46,159 @@
     }
 </div>
 
-<div class="row">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h3 class="mb-0">
-                    <i class="fas fa-server"></i>
-                    @ViewData["Title"] - @Model.Name
-                </h3>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <h5>معلومات الاتصال</h5>
-                        <table class="table table-borderless">
-                            <tr>
-                                <th width="40%">اسم الخادم:</th>
-                                <td>@Model.Name</td>
-                            </tr>
-                            <tr>
-                                <th>المضيف:</th>
-                                <td>@Model.Host</td>
-                            </tr>
-                            <tr>
-                                <th>المنفذ:</th>
-                                <td data-syp-skip-format="true" dir="ltr">@Model.Port</td>
-                            </tr>
-                            <tr>
-                                <th>اسم المستخدم:</th>
-                                <td>@Model.User</td>
-                            </tr>
-                            <tr>
-                                <th>حالة الخادم:</th>
-                                <td>
-                                    @if (Model.IsActive)
-                                    {
-                                        <span class="badge bg-success">نشط</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-danger">غير نشط</span>
-                                    }
-                                </td>
-                            </tr>
-                        </table>
+<div class="row g-3 mikrotik-server-details-layout">
+    <div class="col-12 col-xl-8">
+        <div class="card mikrotik-server-details-main border-0 shadow-sm">
+            <div class="card-header mikrotik-server-details-main__header">
+                <div class="mikrotik-server-details-title">
+                    <span class="mikrotik-server-details-title__icon"><i class="fas fa-server"></i></span>
+                    <div class="min-w-0">
+                        <h1 class="mikrotik-server-details-title__text mb-0">@ViewData["Title"]</h1>
+                        <div class="mikrotik-server-details-title__name text-truncate" title="@Model.Name">@Model.Name</div>
                     </div>
-
-                    <div class="col-md-6">
-                        <h5>معلومات إضافية</h5>
-                        <table class="table table-borderless">
-                            <tr>
-                                <th width="40%">معرف المستخدم:</th>
-                                <td>@(Model.UserID ?? "غير محدد")</td>
-                            </tr>
-                            <tr>
-                                <th>تاريخ الإنشاء:</th>
-                                <td>@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                            </tr>
-                            <tr>
-                                <th>آخر تحديث:</th>
-                                <td>@Model.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                            </tr>
-                            <tr>
-                                <th>الملاحظات:</th>
-                                <td>@(string.IsNullOrEmpty(Model.Notes) ? "لا توجد ملاحظات" : Model.Notes)</td>
-                            </tr>
-                        </table>
-                    </div>
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge bg-success ms-auto">نشط</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger ms-auto">غير نشط</span>
+                    }
                 </div>
             </div>
-            <div class="card-footer">
-                <div class="btn-group" role="group">
+            <div class="card-body">
+                <section class="mikrotik-server-details-block" aria-labelledby="mt-conn-heading">
+                    <h2 id="mt-conn-heading" class="mikrotik-server-details-block__title">معلومات الاتصال</h2>
+                    <div class="mikrotik-server-details-fields">
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">اسم الخادم</span>
+                            <span class="mikrotik-server-details-field__value">@Model.Name</span>
+                        </div>
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">المضيف</span>
+                            <span class="mikrotik-server-details-field__value" dir="ltr">@Model.Host</span>
+                        </div>
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">المنفذ</span>
+                            <span class="mikrotik-server-details-field__value" data-syp-skip-format="true" dir="ltr">@Model.Port</span>
+                        </div>
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">API-SSL</span>
+                            <span class="mikrotik-server-details-field__value">@(Model.UseApiSsl || Model.Port == 8729 ? "مفعّل" : "غير مفعّل")</span>
+                        </div>
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">اسم المستخدم</span>
+                            <span class="mikrotik-server-details-field__value" dir="ltr">@Model.User</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="mikrotik-server-details-block" aria-labelledby="mt-extra-heading">
+                    <h2 id="mt-extra-heading" class="mikrotik-server-details-block__title">معلومات إضافية</h2>
+                    <div class="mikrotik-server-details-fields">
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">معرف المستخدم</span>
+                            <span class="mikrotik-server-details-field__value">@(Model.UserID ?? "غير محدد")</span>
+                        </div>
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">تاريخ الإنشاء</span>
+                            <span class="mikrotik-server-details-field__value" dir="ltr">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</span>
+                        </div>
+                        <div class="mikrotik-server-details-field">
+                            <span class="mikrotik-server-details-field__label">آخر تحديث</span>
+                            <span class="mikrotik-server-details-field__value" dir="ltr">@Model.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</span>
+                        </div>
+                        <div class="mikrotik-server-details-field mikrotik-server-details-field--wide">
+                            <span class="mikrotik-server-details-field__label">الملاحظات</span>
+                            <span class="mikrotik-server-details-field__value">@(string.IsNullOrEmpty(Model.Notes) ? "لا توجد ملاحظات" : Model.Notes)</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <div class="card-footer mikrotik-server-details-footer">
+                <div class="mikrotik-server-details-actions" role="group" aria-label="إجراءات الخادم">
                     <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">
-                        <i class="fas fa-edit"></i> تعديل
+                        <i class="fas fa-edit"></i> <span>تعديل</span>
+                    </a>
+                    <a asp-action="TrafficAlertSettings" asp-route-id="@Model.Id" class="btn btn-outline-danger">
+                        <i class="fas fa-bell"></i> <span>تنبيه الترافك</span>
                     </a>
                     <a asp-action="TestConnection" asp-route-id="@Model.Id" class="btn btn-info">
-                        <i class="fas fa-wifi"></i> اختبار الاتصال
+                        <i class="fas fa-wifi"></i> <span>اختبار الاتصال</span>
                     </a>
                     <a asp-action="AllUsers" asp-route-id="@Model.Id" class="btn btn-primary">
-                        <i class="fas fa-users"></i> المستخدمين
+                        <i class="fas fa-users"></i> <span>المستخدمين</span>
                     </a>
                     <a asp-action="ActiveUsers" asp-route-id="@Model.Id" class="btn btn-success">
-                        <i class="fas fa-user-check"></i> المستخدمين النشطين
+                        <i class="fas fa-user-check"></i> <span>النشطين</span>
                     </a>
                     <a asp-action="Debug" asp-route-id="@Model.Id" class="btn btn-secondary">
-                        <i class="fas fa-bug"></i> تصحيح الأخطاء
+                        <i class="fas fa-bug"></i> <span>تصحيح</span>
                     </a>
-                    <a asp-action="Index" class="btn btn-light">
-                        <i class="fas fa-arrow-right"></i> العودة للقائمة
+                    <a asp-action="Index" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-right"></i> <span>القائمة</span>
                     </a>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0">
-                    <i class="fas fa-tasks"></i> إجراءات سريعة
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="d-grid gap-2">
-                    <a asp-action="AllUsers" asp-route-id="@Model.Id" class="btn btn-primary">
-                        <i class="fas fa-users"></i> عرض جميع المستخدمين
-                    </a>
-                    <a asp-action="ActiveUsers" asp-route-id="@Model.Id" class="btn btn-success">
-                        <i class="fas fa-user-check"></i> عرض المستخدمين النشطين
-                    </a>
-                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">
-                        <i class="fas fa-edit"></i> تعديل بيانات الخادم
-                    </a>
-                    <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-danger">
-                        <i class="fas fa-trash"></i> حذف الخادم
-                    </a>
+    <div class="col-12 col-xl-4">
+        <div class="row g-3 mikrotik-server-details-side">
+            <div class="col-12 col-md-6 col-xl-12">
+                <div class="card mikrotik-server-details-side-card border-0 shadow-sm h-100">
+                    <div class="card-header mikrotik-server-details-side-card__header mikrotik-server-details-side-card__header--info">
+                        <h2 class="mb-0"><i class="fas fa-tasks"></i> إجراءات سريعة</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="mikrotik-server-details-quick d-grid gap-2">
+                            <a asp-action="AllUsers" asp-route-id="@Model.Id" class="btn btn-primary">
+                                <i class="fas fa-users"></i> عرض جميع المستخدمين
+                            </a>
+                            <a asp-action="ActiveUsers" asp-route-id="@Model.Id" class="btn btn-success">
+                                <i class="fas fa-user-check"></i> عرض المستخدمين النشطين
+                            </a>
+                            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">
+                                <i class="fas fa-edit"></i> تعديل بيانات الخادم
+                            </a>
+                            <a asp-action="TrafficAlertSettings" asp-route-id="@Model.Id" class="btn btn-outline-danger">
+                                <i class="fas fa-bell"></i> عتبات تنبيه الترافك
+                            </a>
+                            <a asp-action="Backup" asp-route-id="@Model.Id" class="btn btn-outline-primary">
+                                <i class="fas fa-download"></i> نسخة احتياطية
+                            </a>
+                            <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-danger">
+                                <i class="fas fa-trash"></i> حذف الخادم
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
-
-        <div class="card mt-3">
-            <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0">
-                    <i class="fas fa-chart-bar"></i> إحصائيات
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="text-center">
-                    <div class="mb-3">
-                        <div class="fs-6">عدد القطاعات المرتبطة</div>
-                        <div class="fs-4 fw-bold">@Model.Sectors?.Count()</div>
+            <div class="col-12 col-md-6 col-xl-12">
+                <div class="card mikrotik-server-details-side-card border-0 shadow-sm h-100">
+                    <div class="card-header mikrotik-server-details-side-card__header mikrotik-server-details-side-card__header--stats">
+                        <h2 class="mb-0"><i class="fas fa-chart-bar"></i> إحصائيات</h2>
                     </div>
-                    <div class="mb-3">
-                        <div class="fs-6">تاريخ الإنشاء</div>
-                        <div class="fs-6">@Model.CreatedAt.ToString("yyyy-MM-dd")</div>
+                    <div class="card-body">
+                        <div class="mikrotik-server-details-stats">
+                            <div class="mikrotik-server-details-stat">
+                                <div class="mikrotik-server-details-stat__label">عدد القطاعات المرتبطة</div>
+                                <div class="mikrotik-server-details-stat__value">@Model.Sectors?.Count()</div>
+                            </div>
+                            <div class="mikrotik-server-details-stat">
+                                <div class="mikrotik-server-details-stat__label">تاريخ الإنشاء</div>
+                                <div class="mikrotik-server-details-stat__value mikrotik-server-details-stat__value--sm" dir="ltr">@Model.CreatedAt.ToString("yyyy-MM-dd")</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/mikrotik-server-details.css" asp-append-version="true" />
+}

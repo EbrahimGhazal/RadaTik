@@ -68,10 +68,19 @@ namespace RadaTik.ViewModels.Account
         [EmailAddress(ErrorMessage = "البريد الإلكتروني غير صالح")]
         [StringLength(256)]
         public string? Email { get; set; }
+        [Display(Name = "الاسم الكامل")]
+        [StringLength(100, ErrorMessage = "الاسم الكامل طويل جداً")]
         public string? FullName { get; set; }
         [Display(Name = "رقم الجوال")]
         [StringLength(20, ErrorMessage = "رقم الجوال طويل جداً")]
         public string? PhoneNumber { get; set; }
+        [Display(Name = "العنوان")]
+        [StringLength(500, ErrorMessage = "العنوان طويل جداً")]
+        public string? Address { get; set; }
+        [Display(Name = "خط العرض")]
+        public double? AddressLatitude { get; set; }
+        [Display(Name = "خط الطول")]
+        public double? AddressLongitude { get; set; }
         public List<string> Roles { get; set; } = new();
         public string? ShamCashQrCodePath { get; set; }
         [Display(Name = "صورة QR شام كاش")]
@@ -102,13 +111,23 @@ namespace RadaTik.ViewModels.Account
 
     public class ForgotPasswordViewModel
     {
-        [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
-        [EmailAddress(ErrorMessage = "البريد الإلكتروني غير صحيح")]
-        [Display(Name = "البريد الإلكتروني")]
-        public string Email { get; set; } = string.Empty;
+        [Required(ErrorMessage = "أدخل اسم المستخدم أو البريد أو رقم الجوال")]
+        [StringLength(100, MinimumLength = 3, ErrorMessage = "يجب إدخال 3 أحرف على الأقل")]
+        [Display(Name = "اسم المستخدم أو البريد أو الجوال")]
+        public string AccountLookup { get; set; } = string.Empty;
 
+        /// <summary>توافق مؤقت مع مسارات الاستعادة القديمة التي ما زالت تستخدم Email.</summary>
+        public string Email
+        {
+            get => AccountLookup;
+            set => AccountLookup = value;
+        }
+
+        /// <summary>
+        /// مسار الاستعادة اليدوي فقط حالياً (البريد مخفي). التوجيه لمدير الشركة/النظام تلقائي حسب الدور.
+        /// </summary>
         [Display(Name = "طريقة الاستعادة")]
-        public PasswordResetMethod ResetMethod { get; set; } = PasswordResetMethod.Email;
+        public PasswordResetMethod ResetMethod { get; set; } = PasswordResetMethod.AdminRequest;
 
         [Display(Name = "ملاحظات")]
         [StringLength(500)]

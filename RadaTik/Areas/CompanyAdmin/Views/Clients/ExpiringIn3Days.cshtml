@@ -109,7 +109,7 @@
                     <tbody>
                         @foreach (var client in Model)
                         {
-                            var daysRemaining = (client.AccountExpirationDate!.Value.Date - DateTime.Now.Date).Days;
+                            var daysRemaining = (client.AccountExpirationDate!.Value.Date - AppClock.Now.Date).Days;
                             var urgencyClass = daysRemaining <= 0 ? "urgency-critical" : 
                                               daysRemaining == 1 ? "urgency-high" : 
                                               daysRemaining == 2 ? "urgency-medium" : "urgency-low";
@@ -183,19 +183,27 @@
                                         </a>
                                         @if (User.IsInRole("SystemAdministrator"))
                                         {
-                                            <form asp-action="QuickExtend" method="post" style="display: inline;">
+                                            <form asp-action="QuickExtend" method="post" style="display: inline;"
+                                                  data-radatik-confirm
+                                                  data-confirm-title="تمديد 3 أيام"
+                                                  data-confirm-message="سيتم تمديد اشتراك العميل 3 أيام."
+                                                  data-confirm-client="@client.Name"
+                                                  data-confirm-label="تمديد">
                                                 <input type="hidden" name="id" value="@client.Id" />
                                                 <input type="hidden" name="days" value="3" />
-                                                <button type="submit" class="btn btn-sm btn-warning" title="تمديد 3 أيام"
-                                                        onclick="return confirm('تمديد 3 أيام للعميل @client.Name؟')">
+                                                <button type="submit" class="btn btn-sm btn-warning" title="تمديد 3 أيام">
                                                     <i class="fas fa-plus"></i> 3 أيام
                                                 </button>
                                             </form>
-                                            <form asp-action="RenewTo8thNextMonth" method="post" style="display: inline;">
+                                            <form asp-action="RenewTo8thNextMonth" method="post" style="display: inline;"
+                                                  data-radatik-confirm
+                                                  data-confirm-title="تمديد حتى 8 الشهر القادم"
+                                                  data-confirm-message="سيتم تمديد اشتراك العميل حتى يوم 8 من الشهر القادم."
+                                                  data-confirm-client="@client.Name"
+                                                  data-confirm-label="تمديد">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="id" value="@client.Id" />
-                                                <button type="submit" class="btn btn-sm btn-success" title="تمديد لـ 8 الشهر القادم"
-                                                        onclick="return confirm('تمديد للعميل @client.Name حتى 8 الشهر القادم؟')">
+                                                <button type="submit" class="btn btn-sm btn-success" title="تمديد لـ 8 الشهر القادم">
                                                     <i class="fas fa-calendar-check"></i> 8 الشهر
                                                 </button>
                                             </form>

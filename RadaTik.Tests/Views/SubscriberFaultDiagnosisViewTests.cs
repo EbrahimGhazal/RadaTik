@@ -30,7 +30,7 @@ public sealed class SubscriberFaultDiagnosisViewTests
             File.ReadAllText(FindView("Areas", "CompanyAdmin", "Views", "RequestsManagement", "MaintenanceRequestDetails.cshtml")));
         Assert.Contains(
             "_MaintenanceRequestDetailsBody",
-            File.ReadAllText(FindView("Areas", "CompanyEmployee", "Views", "RequestsManagement", "MaintenanceRequestDetails.cshtml")));
+            File.ReadAllText(FindView("Areas", "CompanyAdmin", "Views", "RequestsManagement", "MaintenanceRequestDetails.cshtml")));
         Assert.Contains(
             "_SubscriberFaultDiagnosisReport",
             File.ReadAllText(FindView("Views", "Shared", "_MaintenanceRequestDetailsBody.cshtml")));

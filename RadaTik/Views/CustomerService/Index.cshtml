@@ -1,0 +1,176 @@
+@model IReadOnlyList<RadaTik.Services.CustomerService.CustomerServiceInboxItem>
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = "مساعد خدمة العملاء";
+    var statusFilter = (ViewBag.StatusFilter as string) ?? "active";
+    var waitingCount = ViewBag.WaitingCount as int? ?? 0;
+    var summary = ViewBag.DailySummary as CustomerServiceDailySummary;
+    var aiKpi = ViewBag.AiKpi as CustomerServiceAiKpiStrip;
+    var area = ViewContext.RouteData.Values["area"]?.ToString();
+    var isAdmin = string.Equals(area, "CompanyAdmin", StringComparison.OrdinalIgnoreCase);
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-warning">@TempData["Error"]</div>
+}
+
+<section class="cs-assist">
+    <header class="cs-assist__head">
+        <div>
+            <h1 class="cs-assist__title"><i class="fas fa-headset" aria-hidden="true"></i> مساعد خدمة العملاء</h1>
+            <p class="cs-assist__subtitle">صندوق وارد داخلي — فحص الاشتراك والاتصال، صيانة، تغيير سرعة، وتحويل لموظف بشري</p>
+        </div>
+        <div class="cs-assist__head-actions">
+            @if (waitingCount > 0)
+            {
+                <a class="cs-assist__waiting-pill" asp-action="Index" asp-route-status="waiting">
+                    <i class="fas fa-user-clock"></i> بانتظار موظف: @waitingCount
+                </a>
+            }
+            <a class="btn btn-sm btn-outline-secondary" asp-action="SocialPosts">
+                <i class="fas fa-share-alt"></i> منشورات السوشال
+            </a>
+            @if (isAdmin)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-action="AiTeamReport">
+                    <i class="fas fa-chart-line"></i> تقرير فريق AI
+                </a>
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Settings">
+                    <i class="fas fa-sliders-h"></i> إعدادات
+                </a>
+            }
+        </div>
+    </header>
+
+    @if (summary != null)
+    {
+        <div class="cs-assist__summary" role="status">
+            <span><strong>@summary.OpenConversations</strong> مفتوحة</span>
+            <span><strong>@summary.WaitingHuman</strong> بانتظار</span>
+            <span><strong>@summary.ProactiveToday</strong> استباقي اليوم</span>
+            <span><strong>@summary.PendingMaintenance</strong> صيانة</span>
+            <span><strong>@summary.PendingSpeedChange</strong> سرعة</span>
+        </div>
+    }
+    @if (aiKpi != null && (aiKpi.AiRepliesToday > 0 || aiKpi.HandoffsToday > 0 || aiKpi.CopilotToday > 0))
+    {
+        <div class="cs-assist__summary cs-assist__summary--kpi" role="status">
+            <span><strong>@aiKpi.AiRepliesToday</strong> ردود AI</span>
+            <span><strong>@aiKpi.HandoffsToday</strong> تحويل</span>
+            <span><strong>@aiKpi.TicketsToday</strong> تذاكر AI</span>
+            <span><strong>@aiKpi.SelfServePercent%</strong> حل ذاتي</span>
+        </div>
+    }
+
+    <div class="cs-assist__start card">
+        <div class="card-body">
+            <h2 class="h6 mb-3">محادثة جديدة</h2>
+            <form asp-action="Start" method="post" class="cs-assist__start-form">
+                @Html.AntiForgeryToken()
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label" for="contact">جوال أو اسم مستخدم المشترك</label>
+                        <input class="form-control" id="contact" name="contact" placeholder="09xxxxxxxx أو username" autocomplete="off" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="subject">الموضوع</label>
+                        <input class="form-control" id="subject" name="subject" placeholder="انقطاع / تجديد / بطء…" />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label" for="note">ملاحظة أولى (اختياري)</label>
+                        <input class="form-control" id="note" name="note" placeholder="مثال: العميل يقول ما في نت من أمس" />
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> بدء المحادثة مع المساعد
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="cs-assist__filters">
+        <a class="cs-assist__chip @(statusFilter is "active" or "" ? "is-active" : null)"
+           asp-action="Index">النشطة</a>
+        <a class="cs-assist__chip @(statusFilter == "waiting" ? "is-active" : null)"
+           asp-action="Index" asp-route-status="waiting">
+            بانتظار موظف
+            @if (waitingCount > 0)
+            {
+                <span class="cs-assist__chip-count">@waitingCount</span>
+            }
+        </a>
+        <a class="cs-assist__chip @(statusFilter == "closed" ? "is-active" : null)"
+           asp-action="Index" asp-route-status="closed">مغلقة</a>
+    </div>
+
+    <div class="cs-assist__inbox">
+        @if (Model.Count == 0)
+        {
+            <div class="cs-assist__empty">
+                <i class="fas fa-inbox"></i>
+                <p>لا توجد محادثات في هذا التصفية.</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var item in Model)
+            {
+                <a class="cs-assist__row" asp-action="Conversation" asp-route-id="@item.Id">
+                    <div class="cs-assist__row-main">
+                        <strong>#@item.Id · @(item.ClientName ?? item.Subject ?? "بدون عنوان")</strong>
+                        <span class="cs-assist__meta">
+                            @(item.ClientUserName ?? item.ContactPhone ?? "—")
+                            · @item.UpdatedAtUtc.ToDamascusTime().ToString("g")
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(item.LastMessagePreview))
+                        {
+                            <span class="cs-assist__preview">@item.LastMessagePreview</span>
+                        }
+                    </div>
+                    <div class="cs-assist__row-side">
+                        <span class="cs-assist__status cs-assist__status--@item.Status.ToString().ToLowerInvariant()">
+                            @(item.Status switch
+                            {
+                                CustomerServiceConversationStatus.Open => "مفتوحة",
+                                CustomerServiceConversationStatus.WaitingHuman => "بانتظار موظف",
+                                _ => "مغلقة"
+                            })
+                        </span>
+                        @if (item.LinkedMaintenanceRequestId.HasValue)
+                        {
+                            <span class="cs-assist__ticket">صيانة #@item.LinkedMaintenanceRequestId</span>
+                        }
+                        @if (item.LinkedSpeedChangeRequestId.HasValue)
+                        {
+                            <span class="cs-assist__ticket cs-assist__ticket--speed">سرعة #@item.LinkedSpeedChangeRequestId</span>
+                        }
+                        @if (item.IsProactive)
+                        {
+                            <span class="cs-assist__ticket cs-assist__ticket--proactive">استباقي</span>
+                        }
+                        @if (item.Channel != CustomerServiceChannel.Internal)
+                        {
+                            <span class="cs-assist__ticket cs-assist__ticket--channel">
+                                @(item.Channel == CustomerServiceChannel.Telegram ? "تيليغرام" : "واتساب")
+                            </span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(item.ActiveAiAgentName))
+                        {
+                            <span class="cs-assist__ticket cs-assist__ticket--agent">@item.ActiveAiAgentName</span>
+                        }
+                    </div>
+                </a>
+            }
+        }
+    </div>
+</section>

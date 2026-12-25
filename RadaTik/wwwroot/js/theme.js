@@ -33,6 +33,7 @@
 
         applyTheme: function(theme) {
             this.html.setAttribute('data-theme', theme);
+            this.html.setAttribute('data-bs-theme', theme);
             localStorage.setItem('theme', theme);
             
             if (this.themeIcon) {

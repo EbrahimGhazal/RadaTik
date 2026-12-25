@@ -1,0 +1,132 @@
+@model IReadOnlyList<RadaTik.ViewModels.MikroTikServers.TrafficAlertServerListItemViewModel>
+@{
+    ViewData["Title"] = "العتبات";
+    var defaultRx = (ViewBag.DefaultRxWarnMbps as double?) ?? 150d;
+    var defaultTx = (ViewBag.DefaultTxWarnMbps as double?) ?? 100d;
+}
+
+<div class="traffic-alert-settings-page traffic-alerts-hub">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="tas-hero">
+        <div class="tas-hero__row">
+            <div class="tas-hero__copy">
+                <div class="tas-kicker">MikroTik</div>
+                <h1 class="tas-title mb-1">@ViewData["Title"]</h1>
+                <p class="tas-sub mb-0">
+                    اختر سيرفراً لضبط عتبات تنبيه الترافك.
+                    الافتراضي:
+                    <span dir="ltr">RX @defaultRx.ToString("0.##") · TX @defaultTx.ToString("0.##") Mbps</span>.
+                </p>
+            </div>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm tas-hero__action">
+                <i class="fas fa-server"></i> الخوادم
+            </a>
+        </div>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <section class="tas-card card border-0 shadow-sm mt-3">
+            <div class="card-body p-4 text-center text-muted">
+                <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                لا توجد سيرفرات في الشبكة الحالية.
+            </div>
+        </section>
+    }
+    else
+    {
+        <div class="tas-hub-list mt-3" role="list">
+            @foreach (var s in Model)
+            {
+                var rxText = s.ServerRxWarnMbps?.ToString("0.##") ?? defaultRx.ToString("0.##");
+                var txText = s.ServerTxWarnMbps?.ToString("0.##") ?? defaultTx.ToString("0.##");
+                var rxIsDefault = !s.ServerRxWarnMbps.HasValue;
+                var txIsDefault = !s.ServerTxWarnMbps.HasValue;
+                <article class="tas-hub-card @(s.ServerAlertEnabled ? "is-alert-on" : "is-alert-off")" role="listitem">
+                    <header class="tas-hub-card__head">
+                        <div class="tas-hub-card__identity">
+                            <div class="tas-hub-card__icon" aria-hidden="true">
+                                <i class="fas fa-server"></i>
+                            </div>
+                            <div class="tas-hub-card__titles">
+                                <h2 class="tas-hub-card__name">@s.ServerName</h2>
+                                <div class="tas-hub-card__host" dir="ltr">@s.Host</div>
+                            </div>
+                        </div>
+                        <div class="tas-hub-card__badges">
+                            @if (s.ServerAlertEnabled)
+                            {
+                                <span class="tas-pill tas-pill--ok">تنبيه مفعّل</span>
+                            }
+                            else
+                            {
+                                <span class="tas-pill tas-pill--off">تنبيه متوقف</span>
+                            }
+                            @if (!s.IsActive)
+                            {
+                                <span class="tas-pill tas-pill--muted">سيرفر موقوف</span>
+                            }
+                        </div>
+                    </header>
+
+                    <div class="tas-hub-metrics" aria-label="ملخص العتبات">
+                        <div class="tas-metric">
+                            <span class="tas-metric__label">عتبة RX</span>
+                            <strong class="tas-metric__value" dir="ltr">@rxText <small>Mbps</small></strong>
+                            @if (rxIsDefault)
+                            {
+                                <span class="tas-metric__hint">افتراضي</span>
+                            }
+                        </div>
+                        <div class="tas-metric">
+                            <span class="tas-metric__label">عتبة TX</span>
+                            <strong class="tas-metric__value" dir="ltr">@txText <small>Mbps</small></strong>
+                            @if (txIsDefault)
+                            {
+                                <span class="tas-metric__hint">افتراضي</span>
+                            }
+                        </div>
+                        <div class="tas-metric">
+                            <span class="tas-metric__label">منافذ مفعّلة للتنبيه</span>
+                            <strong class="tas-metric__value">
+                                <span dir="ltr">@s.EnabledInterfaceAlerts</span>
+                                <small>من</small>
+                                <span dir="ltr">@s.InterfaceCount</span>
+                            </strong>
+                        </div>
+                        <div class="tas-metric">
+                            <span class="tas-metric__label">تنبيه السيرفر</span>
+                            <strong class="tas-metric__value">@(s.ServerAlertEnabled ? "مفعّل" : "متوقف")</strong>
+                        </div>
+                    </div>
+
+                    <footer class="tas-hub-card__foot">
+                        <a asp-action="TrafficAlertSettings"
+                           asp-route-id="@s.ServerId"
+                           class="btn btn-outline-danger tas-hub-action">
+                            <i class="fas fa-sliders"></i>
+                            <span>ضبط العتبات</span>
+                        </a>
+                    </footer>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+<link rel="stylesheet" href="~/css/traffic-alert-settings.css" asp-append-version="true" />

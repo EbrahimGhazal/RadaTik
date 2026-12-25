@@ -18,8 +18,10 @@ public class NewSubscriberWizardController : CompanyAdmin.Controllers.NewSubscri
         Services.NewSubscriberWizard.NewSubscriberWizardOrchestrator orchestrator,
         ISubscriberInstallationInvoiceService invoiceService,
         SubscriberInstallationWarehouseLinkService warehouseLinkService,
-        Services.Clients.IClientFormLookupService formLookup)
-        : base(context, userManager, orchestrator, invoiceService, warehouseLinkService, formLookup)
+        Services.Clients.IClientFormLookupService formLookup,
+        Services.Payments.ISmartPaySettingsService smartPaySettings,
+        Services.Clients.IClientNationalIdImageService nationalIdImages)
+        : base(context, userManager, orchestrator, invoiceService, warehouseLinkService, formLookup, smartPaySettings, nationalIdImages)
     {
     }
 }

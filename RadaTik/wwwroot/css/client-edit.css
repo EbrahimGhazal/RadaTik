@@ -1,0 +1,324 @@
+/* Client Edit — identity, location, credentials, and save actions */
+.radtk-page-client-edit {
+    --ce-ink: var(--rt-ink, #10201c);
+    --ce-muted: #5b6b66;
+    --ce-line: var(--rtk-border, #d7e2de);
+    --ce-card: var(--rtk-card, #fff);
+    --ce-primary: var(--rt-primary, #0f766e);
+    --ce-paper: #f4f8f6;
+    --ce-field: #fff;
+}
+
+.radtk-page-client-edit .client-edit-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.15rem;
+    border-radius: 16px;
+    border: 1px solid var(--ce-line);
+    background:
+        radial-gradient(ellipse 80% 120% at 100% 0%, rgba(15, 118, 110, 0.12), transparent 55%),
+        linear-gradient(135deg, #ffffff 0%, var(--ce-paper) 100%);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.radtk-page-client-edit .client-edit-hero__title {
+    margin: 0 0 0.2rem;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--ce-ink);
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.radtk-page-client-edit .client-edit-hero__title i {
+    color: var(--ce-primary);
+}
+
+.radtk-page-client-edit .client-edit-hero__meta {
+    margin: 0;
+    color: var(--ce-muted);
+    font-size: 0.92rem;
+}
+
+.radtk-page-client-edit .client-edit-hero__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.55rem;
+}
+
+.radtk-page-client-edit .client-edit-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.radtk-page-client-edit .form-section {
+    background: var(--ce-card);
+    border: 1px solid var(--ce-line);
+    border-radius: 14px;
+    padding: 1.05rem 1.15rem 1.15rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.radtk-page-client-edit .form-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 1rem;
+    font-weight: 800;
+    margin: 0 0 0.95rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--ce-primary);
+    color: var(--ce-ink);
+}
+
+.radtk-page-client-edit .form-section-title i {
+    color: var(--ce-primary);
+}
+
+.radtk-page-client-edit .form-label {
+    font-weight: 700;
+    color: var(--ce-ink);
+    margin-bottom: 0.35rem;
+}
+
+.radtk-page-client-edit .form-control,
+.radtk-page-client-edit .form-select {
+    min-height: 2.65rem;
+    background: var(--ce-field);
+    border-color: var(--ce-line);
+    color: var(--ce-ink);
+}
+
+.radtk-page-client-edit textarea.form-control {
+    min-height: 4.6rem;
+}
+
+.radtk-page-client-edit .form-control:focus,
+.radtk-page-client-edit .form-select:focus {
+    border-color: var(--ce-primary);
+    box-shadow: 0 0 0 0.2rem rgba(15, 118, 110, 0.16);
+}
+
+.radtk-page-client-edit .client-edit-map {
+    height: 300px;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--ce-line);
+    overflow: hidden;
+    background: #e8eef3;
+}
+
+.radtk-page-client-edit .client-edit-map .leaflet-container {
+    height: 100%;
+    width: 100%;
+    font: inherit;
+}
+
+.radtk-page-client-edit .js-vip-fields {
+    background: var(--ce-card);
+    border: 1px solid var(--ce-line) !important;
+    border-radius: 14px !important;
+    padding: 1.05rem 1.15rem !important;
+    margin-bottom: 1rem !important;
+}
+
+.radtk-page-client-edit .cred-block {
+    padding: 0.85rem;
+    border-radius: 12px;
+    background: rgba(15, 118, 110, 0.06);
+    border: 1px solid rgba(15, 118, 110, 0.16);
+}
+
+.radtk-page-client-edit .cred-block__label {
+    font-weight: 800;
+    font-size: 0.86rem;
+    margin-bottom: 0.55rem;
+    color: var(--ce-primary);
+}
+
+.radtk-page-client-edit .cred-block__list,
+.radtk-page-client-edit .client-edit-summary {
+    display: grid;
+    grid-template-columns: minmax(7.2rem, 42%) 1fr;
+    gap: 0.45rem 0.75rem;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.radtk-page-client-edit .cred-block__list dt,
+.radtk-page-client-edit .client-edit-summary dt {
+    color: var(--ce-muted);
+    font-weight: 700;
+    margin: 0;
+}
+
+.radtk-page-client-edit .cred-block__list dd,
+.radtk-page-client-edit .client-edit-summary dd {
+    margin: 0;
+    font-weight: 700;
+    color: var(--ce-ink);
+    word-break: break-word;
+}
+
+.radtk-page-client-edit .client-edit-side {
+    position: sticky;
+    top: 0.75rem;
+}
+
+.radtk-page-client-edit .client-edit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin: 0.25rem 0 1.25rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--ce-line);
+    border-radius: 14px;
+    background: var(--ce-card);
+}
+
+.radtk-page-client-edit .client-edit-actions__hint {
+    margin: 0;
+    color: var(--ce-muted);
+    font-size: 0.86rem;
+}
+
+.radtk-page-client-edit .client-edit-actions__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-panel {
+    border-color: rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.07);
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-panel .form-section-title {
+    border-bottom-color: #d97706;
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-panel .form-section-title i {
+    color: #d97706;
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-optin {
+    margin-bottom: 1rem;
+    padding: 0.9rem 1rem;
+    border-radius: 14px;
+    border: 1px solid rgba(15, 118, 110, 0.22);
+    background: rgba(15, 118, 110, 0.08);
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-optin__toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-optin__toggle .form-check-input {
+    margin-top: 0.3rem;
+    flex: 0 0 auto;
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-optin__toggle strong {
+    display: block;
+    color: var(--ce-ink);
+    font-weight: 800;
+}
+
+.radtk-page-client-edit .client-edit-mikrotik-optin__hint {
+    display: block;
+    margin: 0.2rem 0 0;
+    color: var(--ce-muted);
+    font-size: 0.86rem;
+    font-weight: 500;
+}
+
+.radtk-page-client-edit .client-edit-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.radtk-page-client-edit .client-edit-status--on {
+    background: rgba(16, 185, 129, 0.14);
+    color: #047857;
+}
+
+.radtk-page-client-edit .client-edit-status--off {
+    background: rgba(239, 68, 68, 0.12);
+    color: #b91c1c;
+}
+
+[data-theme="dark"] .radtk-page-client-edit {
+    --ce-ink: #f4f8ff;
+    --ce-muted: #c5d0dc;
+    --ce-line: #334155;
+    --ce-card: #1e293b;
+    --ce-primary: #5eead4;
+    --ce-paper: #15241f;
+    --ce-field: #13211d;
+}
+
+[data-theme="dark"] .radtk-page-client-edit .client-edit-hero {
+    background:
+        radial-gradient(ellipse 80% 120% at 100% 0%, rgba(45, 212, 191, 0.12), transparent 55%),
+        linear-gradient(135deg, #1e293b 0%, #15241f 100%);
+}
+
+[data-theme="dark"] .radtk-page-client-edit .client-edit-status--on {
+    color: #6ee7b7;
+}
+
+[data-theme="dark"] .radtk-page-client-edit .client-edit-status--off {
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .radtk-page-client-edit .cred-block {
+    background: rgba(45, 212, 191, 0.08);
+    border-color: rgba(45, 212, 191, 0.2);
+}
+
+@media (max-width: 991.98px) {
+    .radtk-page-client-edit .client-edit-map {
+        height: 240px;
+    }
+
+    .radtk-page-client-edit .client-edit-side {
+        position: static;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .radtk-page-client-edit .client-edit-summary,
+    .radtk-page-client-edit .cred-block__list {
+        grid-template-columns: 1fr;
+        gap: 0.1rem 0;
+    }
+
+    .radtk-page-client-edit .client-edit-summary dd,
+    .radtk-page-client-edit .cred-block__list dd {
+        margin-bottom: 0.45rem;
+    }
+
+    .radtk-page-client-edit .client-edit-actions__buttons,
+    .radtk-page-client-edit .client-edit-actions__buttons .btn {
+        width: 100%;
+    }
+}

@@ -1,0 +1,31 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isHome = controller == "Dashboard" && action == "Index";
+    var isClients = controller == "Clients";
+    var isRequests = controller == "RequestsManagement";
+    var isOps = controller == "Dashboard" && action == "Operations";
+}
+
+<nav class="app-mobile-dock client-portal-dock" aria-label="وصول سريع لمدير الشركة">
+    <a class="client-portal-dock__item @(isHome ? "is-active" : "")"
+       asp-route="networkManager-dashboard">
+        <i class="fas fa-gauge-high" aria-hidden="true"></i>
+        <span>الرئيسية</span>
+    </a>
+    <a class="client-portal-dock__item @(isClients ? "is-active" : "")"
+       asp-route="networkManager-clients" asp-route-action="Index" asp-route-id="">
+        <i class="fas fa-users" aria-hidden="true"></i>
+        <span>مشتركون</span>
+    </a>
+    <a class="client-portal-dock__item @(isRequests ? "is-active" : "")"
+       asp-route="networkManager-requestsManagement" asp-route-action="Index" asp-route-id="">
+        <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+        <span>طلبات</span>
+    </a>
+    <a class="client-portal-dock__item @(isOps ? "is-active" : "")"
+       asp-route="networkManager-operations-hub">
+        <i class="fas fa-bolt" aria-hidden="true"></i>
+        <span>تشغيل</span>
+    </a>
+</nav>

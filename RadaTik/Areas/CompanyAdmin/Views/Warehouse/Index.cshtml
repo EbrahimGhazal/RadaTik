@@ -210,9 +210,17 @@
                                     <tr class="warehouse-item-row @(!i.IsActive ? "table-secondary" : i.OnHand <= 0 ? "table-warning" : "")"
                                         data-search="@searchText">
                                         <td>
-                                            <a asp-action="ItemHistory" asp-route-id="@i.Id" class="text-decoration-none fw-semibold">@i.Name</a>
-                                            @if (!string.IsNullOrWhiteSpace(i.ModelNumber)) { <small class="text-muted d-block">@i.ModelNumber</small> }
-                                            @if (!string.IsNullOrWhiteSpace(i.Sku)) { <small class="text-muted d-block">SKU: @i.Sku</small> }
+                                            <div class="d-flex align-items-center gap-2">
+                                                @if (!string.IsNullOrWhiteSpace(i.CoverImagePath))
+                                                {
+                                                    <img src="@i.CoverImagePath" alt="" width="40" height="40" class="rounded border warehouse-item-thumb" />
+                                                }
+                                                <div>
+                                                    <a asp-action="ItemHistory" asp-route-id="@i.Id" class="text-decoration-none fw-semibold">@i.Name</a>
+                                                    @if (!string.IsNullOrWhiteSpace(i.ModelNumber)) { <small class="text-muted d-block">@i.ModelNumber</small> }
+                                                    @if (!string.IsNullOrWhiteSpace(i.Sku)) { <small class="text-muted d-block">SKU: @i.Sku</small> }
+                                                </div>
+                                            </div>
                                         </td>
                                         <td>
                                             <span class="warehouse-qty @(i.OnHand <= 0 ? "text-danger" : "text-success")">
@@ -237,7 +245,7 @@
                                             }
                                         </td>
                                         <td class="text-nowrap">
-                                            <a class="btn btn-sm btn-outline-primary" asp-action="ItemHistory" asp-route-id="@i.Id" title="السجل"><i class="fas fa-history"></i></a>
+                                            <a class="btn btn-sm btn-outline-primary" asp-action="ItemHistory" asp-route-id="@i.Id" title="بطاقة المادة"><i class="fas fa-id-card"></i></a>
                                             <form asp-action="ToggleItem" method="post" class="d-inline">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="id" value="@i.Id" />

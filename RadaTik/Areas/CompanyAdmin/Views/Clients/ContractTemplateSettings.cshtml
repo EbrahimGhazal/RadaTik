@@ -8,345 +8,491 @@
     var contractBodyTemplate = (string?)ViewBag.ContractBodyTemplate ?? string.Empty;
     var defaultContractBodyTemplate = (string?)ViewBag.DefaultContractBodyTemplate ?? string.Empty;
     var previewHtml = (string?)ViewBag.PreviewHtml ?? string.Empty;
+
+    var samplePreviewMap = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["{{SubscriberName}}"] = "أحمد محمد العلي",
+        ["{{FatherName}}"] = "محمد",
+        ["{{NationalID}}"] = "01020304050",
+        ["{{PhoneNumber}}"] = "0944000000",
+        ["{{Address}}"] = "دمشق — المزة",
+        ["{{SubscriberNumber}}"] = "01020304050",
+        ["{{ClientUserName}}"] = "ahmad.ali",
+        ["{{ContractDate}}"] = AppClock.Now.ToString("yyyy/MM/dd"),
+        ["{{SignatureDate}}"] = AppClock.Now.ToString("yyyy/MM/dd"),
+        ["{{SubscriptionStartDate}}"] = AppClock.Now.ToString("yyyy/MM/dd"),
+        ["{{SubscriptionEndDate}}"] = AppClock.Now.AddMonths(1).ToString("yyyy/MM/dd"),
+        ["{{DueDate}}"] = AppClock.Now.AddMonths(1).ToString("yyyy/MM/dd"),
+        ["{{ProfileName}}"] = "باقة تجريبية",
+        ["{{Speed}}"] = "10 Mbps / رفع 5 Mbps",
+        ["{{MonthlyFee}}"] = "100,000 ل.س",
+        ["{{InstallationFee}}"] = "250,000 ل.س",
+        ["{{ProvidedDevices}}"] = "راوتر × 1، كيبل × 20م",
+        ["{{NetworkName}}"] = "شبكة تجريبية",
+        ["{{AuthorizedSignatory}}"] = "مدير الشبكة"
+    };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="mb-0">
-        <i class="fas fa-file-signature text-primary"></i>
-        إعدادات عقد الانضمام
-    </h2>
-    <div class="d-flex gap-2">
-        <a asp-route="networkManager-clients" asp-route-action="Index" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-right"></i> العودة للعملاء
-        </a>
-        <a asp-area="CompanyAdmin" asp-controller="Reports" asp-action="DocumentAppearance" class="btn btn-outline-primary">
-            <i class="fas fa-stamp"></i> هوية المستندات
-        </a>
+<div class="contract-template-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h2 class="mb-0">
+            <i class="fas fa-file-signature text-primary"></i>
+            إعدادات عقد الانضمام
+        </h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-route="networkManager-clients" asp-route-action="Index" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-right"></i> العودة للعملاء
+            </a>
+            <a asp-area="CompanyAdmin" asp-controller="Reports" asp-action="DocumentAppearance" class="btn btn-outline-primary">
+                <i class="fas fa-stamp"></i> هوية المستندات
+            </a>
+        </div>
     </div>
-</div>
 
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success">@TempData["Success"]</div>
-}
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger">@TempData["Error"]</div>
-}
-@if (!ViewData.ModelState.IsValid)
-{
-    <div class="alert alert-warning">
-        <div class="fw-bold mb-1">يرجى تصحيح الأخطاء قبل الحفظ:</div>
-        <div asp-validation-summary="All"></div>
-    </div>
-}
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-warning">
+            <div class="fw-bold mb-1">يرجى تصحيح الأخطاء قبل الحفظ:</div>
+            <div asp-validation-summary="All"></div>
+        </div>
+    }
 
-<div class="row">
-    <div class="col-lg-8">
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <i class="fas fa-pen"></i> تحرير القالب
-            </div>
-            <div class="card-body">
-                <form method="post" asp-route="networkManager-clients" asp-route-action="ContractTemplateSettings">
-                    @Html.AntiForgeryToken()
-                    <div class="mb-3">
-                        <label class="form-label">عنوان العقد</label>
-                        <input type="text" class="form-control" name="contractTitle" value="@contractTitle" required />
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">رقم السجل</label>
-                            <input type="text" class="form-control" name="recordNumber" value="@recordNumber" />
+    <div class="row g-3">
+        <div class="col-xl-8">
+            <div class="card contract-editor-card mb-3">
+                <div class="card-header bg-primary text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="fas fa-pen"></i> تحرير القالب</span>
+                    <span class="small opacity-75">محرر تفاعلي مع تنسيق غني وإدراج متغيرات</span>
+                </div>
+                <div class="card-body">
+                    <form method="post" id="contractTemplateForm" asp-route="networkManager-clients" asp-route-action="ContractTemplateSettings">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">عنوان العقد</label>
+                            <input type="text" class="form-control" name="contractTitle" value="@contractTitle" required />
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">رقم الترخيص</label>
-                            <input type="text" class="form-control" name="licenseNumber" value="@licenseNumber" />
-                        </div>
-                    </div>
 
-                    <div class="mb-2">
-                        <label class="form-label">نص العقد (محرر بصري WYSIWYG)</label>
-                        <div class="editor-toolbar border rounded-top p-2 bg-light d-flex flex-wrap gap-1">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('bold')"><b>B</b></button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('italic')"><i>I</i></button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('underline')"><u>U</u></button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('insertUnorderedList')"><i class="fas fa-list-ul"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('insertOrderedList')"><i class="fas fa-list-ol"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('formatBlock','<p>')">فقرة</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('formatBlock','<h3>')">عنوان</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="execCmd('removeFormat')">إزالة تنسيق</button>
-                            <select id="variableSelect" class="form-select form-select-sm ms-2" style="width: 240px;" onchange="insertSelectedVariable()">
-                                <option value="">إدراج متغير...</option>
-                                @foreach (var item in availableVariables)
-                                {
-                                    <option value="@item.Key">@item.Key - @item.Value</option>
-                                }
-                            </select>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-semibold">رقم السجل</label>
+                                <input type="text" class="form-control" name="recordNumber" value="@recordNumber" />
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-semibold">رقم الترخيص</label>
+                                <input type="text" class="form-control" name="licenseNumber" value="@licenseNumber" />
+                            </div>
                         </div>
-                        <div id="contractEditor" class="form-control rounded-0 rounded-bottom" contenteditable="true" style="min-height:360px; overflow:auto;">@Html.Raw(contractBodyTemplate)</div>
-                        <textarea id="contractBodyTemplate" class="form-control d-none" name="contractBodyTemplate" rows="16" required>@contractBodyTemplate</textarea>
-                        <small class="text-muted">@variableSyntaxHint</small>
-                        <div id="templateVariableWarning" class="alert alert-warning mt-2 d-none mb-0"></div>
-                    </div>
 
-                    <div class="d-flex gap-2 mt-3">
-                        <button type="submit" class="btn btn-success">
-                            <i class="fas fa-save"></i> حفظ الإعدادات
+                        <div class="mb-2">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <label class="form-label fw-semibold mb-0">نص العقد</label>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnInsertVariableMenu" title="إدراج متغير عند المؤشر">
+                                        <i class="fas fa-code"></i> إدراج متغير
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleSource" title="عرض/إخفاء المصدر HTML">
+                                        <i class="fas fa-code-branch"></i> مصدر
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnFocusPreview" title="الانتقال للمعاينة">
+                                        <i class="fas fa-eye"></i> معاينة
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="variableQuickBar" class="contract-var-quickbar mb-2" hidden>
+                                <div class="small text-muted mb-1">انقر لإدراج المتغير عند موضع المؤشر:</div>
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var item in availableVariables)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm contract-var-chip-btn"
+                                                data-var="@item.Key"
+                                                title="@item.Value">
+                                            @item.Key
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+
+                            <textarea id="contractBodyTemplate"
+                                      class="form-control"
+                                      name="contractBodyTemplate"
+                                      rows="18"
+                                      required>@contractBodyTemplate</textarea>
+                            <small class="text-muted d-block mt-2">@variableSyntaxHint — يمكنك أيضاً النقر على المتغيرات من العمود الجانبي.</small>
+                            <div id="templateVariableWarning" class="alert alert-warning mt-2 d-none mb-0"></div>
+                            <div class="contract-editor-meta mt-2 small text-muted d-flex flex-wrap gap-3">
+                                <span><i class="fas fa-font"></i> كلمات: <strong id="editorWordCount">0</strong></span>
+                                <span><i class="fas fa-code"></i> متغيرات مستخدمة: <strong id="editorVarCount">0</strong></span>
+                                <span id="editorSaveHint" class="text-success d-none"><i class="fas fa-check-circle"></i> جاهز للحفظ</span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save"></i> حفظ الإعدادات
+                            </button>
+                            <button type="button" class="btn btn-outline-dark" id="btnRefreshPreview">
+                                <i class="fas fa-sync"></i> تحديث المعاينة
+                            </button>
+                        </div>
+                    </form>
+                    <form method="post" asp-route="networkManager-clients" asp-route-action="ResetContractTemplateToDefault" class="mt-2" data-radatik-confirm data-confirm-title="إعادة ضبط القالب" data-confirm-message="سيتم استبدال نص القالب الحالي بالنص الافتراضي. متابعة؟">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-danger">
+                            <i class="fas fa-undo"></i> إعادة الضبط للنص الافتراضي
                         </button>
-                        <button type="button" class="btn btn-outline-dark" onclick="syncEditorToTextarea()">
-                            <i class="fas fa-sync"></i> مزامنة النص
-                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card mb-3 contract-vars-card">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-list"></i> المتغيرات</span>
+                    <input type="search" id="varSearch" class="form-control form-control-sm" style="max-width: 9rem;" placeholder="بحث..." />
+                </div>
+                <div class="card-body p-0">
+                    <p class="small text-muted px-3 pt-3 mb-2">انقر على أي متغير لإدراجه في المحرر:</p>
+                    <div id="varsList" class="list-group list-group-flush contract-vars-list">
+                        @foreach (var item in availableVariables)
+                        {
+                            <button type="button"
+                                    class="list-group-item list-group-item-action contract-var-item"
+                                    data-var="@item.Key"
+                                    data-label="@item.Value">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <code>@item.Key</code>
+                                    <span class="badge text-bg-light border">إدراج</span>
+                                </div>
+                                <div class="small text-muted mt-1">@item.Value</div>
+                            </button>
+                        }
                     </div>
-                </form>
-                <form method="post" asp-route="networkManager-clients" asp-route-action="ResetContractTemplateToDefault" class="mt-2">
-                    @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-outline-danger" onclick="return confirm('سيتم استبدال نص القالب الحالي بالنص الافتراضي. متابعة؟');">
-                        <i class="fas fa-undo"></i> إعادة الضبط للنص الافتراضي
-                    </button>
-                </form>
+                </div>
+            </div>
+
+            <div class="card contract-tips-card">
+                <div class="card-header bg-light">
+                    <i class="fas fa-lightbulb text-warning"></i> اختصارات سريعة
+                </div>
+                <div class="card-body small">
+                    <ul class="mb-0 pe-3">
+                        <li><kbd>Ctrl</kbd>+<kbd>B</kbd> غامق</li>
+                        <li><kbd>Ctrl</kbd>+<kbd>I</kbd> مائل</li>
+                        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> تراجع</li>
+                        <li>من شريط الأدوات: جداول، ألوان، محاذاة، قوائم، روابط</li>
+                        <li>المتغيرات تظهر بلون مميز داخل النص</li>
+                    </ul>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="col-lg-4">
-        <div class="card mb-4">
-            <div class="card-header bg-info text-white">
-                <i class="fas fa-list"></i> المتغيرات المتاحة
-            </div>
-            <div class="card-body">
-                <p class="small text-muted mb-2">استخدم أي متغير داخل النص كما هو مكتوب:</p>
-                <ul class="list-group">
-                    @foreach (var item in availableVariables)
-                    {
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <code>@item.Key</code>
-                            <span class="small">@item.Value</span>
-                        </li>
-                    }
-                </ul>
+    <div class="card mt-3" id="livePreviewCard">
+        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="fas fa-eye"></i> معاينة مباشرة (بيانات تجريبية)</span>
+            <span class="small text-muted">تتحدّث أثناء الكتابة</span>
+        </div>
+        <div class="card-body">
+            <div id="livePreview" class="contract-live-preview border rounded p-3">
+                @Html.Raw(previewHtml)
             </div>
         </div>
     </div>
 </div>
 
-<div class="card">
-    <div class="card-header bg-light">
-        <i class="fas fa-eye"></i> معاينة تجريبية
-    </div>
-    <div class="card-body">
-        <div class="border rounded p-3" style="background:#fafafa;">
-            @Html.Raw(previewHtml)
-        </div>
-    </div>
-</div>
+<script type="application/json" id="contractTemplateInitialJson">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(contractBodyTemplate))</script>
+<script type="application/json" id="contractTemplateDefaultJson">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(defaultContractBodyTemplate))</script>
+<script type="application/json" id="contractAllowedVarsJson">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(availableVariables.Keys.ToArray()))</script>
+<script type="application/json" id="contractVarLabelsJson">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(availableVariables))</script>
+<script type="application/json" id="contractSampleMapJson">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(samplePreviewMap))</script>
 
 @section Scripts {
     <style>
-        .template-var-chip {
-            background: #e0f2fe;
+        .contract-template-page .contract-editor-card,
+        .contract-template-page .contract-vars-card,
+        .contract-template-page .contract-tips-card {
+            border: 0;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+
+        .contract-template-page .tox-tinymce {
+            border-radius: 0.85rem !important;
+            border-color: #dbe4f0 !important;
+        }
+
+        .contract-template-page .tox .tox-toolbar,
+        .contract-template-page .tox .tox-toolbar__primary {
+            background: linear-gradient(180deg, #f8fbff, #eef4fb) !important;
+        }
+
+        .contract-var-quickbar {
+            border: 1px dashed #94a3b8;
+            border-radius: 0.75rem;
+            padding: 0.65rem 0.75rem;
+            background: #f8fafc;
+        }
+
+        .contract-var-chip-btn,
+        .contract-var-item code {
+            font-family: Consolas, "Courier New", monospace;
+            direction: ltr;
+            unicode-bidi: isolate;
+        }
+
+        .contract-var-chip-btn {
+            background: #ecfeff;
+            border: 1px solid #67e8f9;
+            color: #0e7490;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            padding: 0.2rem 0.55rem;
+        }
+
+        .contract-var-chip-btn:hover {
+            background: #cffafe;
+            color: #155e75;
+        }
+
+        .contract-vars-list {
+            max-height: 28rem;
+            overflow: auto;
+        }
+
+        .contract-var-item:hover {
+            background: #f0f9ff;
+        }
+
+        .contract-live-preview {
+            background:
+                linear-gradient(180deg, rgba(255,255,255,0.92), rgba(248,250,252,0.96)),
+                repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(148,163,184,0.12) 28px);
+            min-height: 12rem;
+            line-height: 1.75;
+        }
+
+        .contract-live-preview .template-var-chip,
+        .tox-edit-area .template-var-chip {
+            background: #ccfbf1;
             color: #075985;
-            border: 1px solid #7dd3fc;
+            border: 1px solid #5eead4;
             border-radius: 4px;
             padding: 0 4px;
             font-family: Consolas, "Courier New", monospace;
-            cursor: help;
+        }
+
+        kbd {
+            background: #e2e8f0;
+            border-radius: 0.3rem;
+            padding: 0.05rem 0.35rem;
+            font-size: 0.78em;
         }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/tinymce@7.6.1/tinymce.min.js" referrerpolicy="origin"></script>
     <script>
-        const allowedVars = [
-            "@string.Join("|", availableVariables.Keys)"
-        ].join("").split("|").filter(Boolean);
-        const variableDescriptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(availableVariables));
-
-        const defaultTemplateHtml = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(defaultContractBodyTemplate));
-
-        function execCmd(command, value) {
-            document.execCommand(command, false, value || null);
-            highlightVariablesInEditor();
-            syncEditorToTextarea();
-        }
-
-        function syncEditorToTextarea() {
-            const editor = document.getElementById("contractEditor");
-            const textarea = document.getElementById("contractBodyTemplate");
-            if (!editor || !textarea) return;
-            const clone = editor.cloneNode(true);
-            clone.querySelectorAll("span.template-var-chip").forEach(function (chip) {
-                chip.replaceWith(document.createTextNode(chip.textContent || ""));
-            });
-            textarea.value = clone.innerHTML;
-        }
-
-        function extractVariables(text) {
-            const matches = text.match(/\{\{[^{}]+\}\}/g) || [];
-            return Array.from(new Set(matches));
-        }
-
-        function validateTemplateVariables() {
-            syncEditorToTextarea();
-            const textarea = document.getElementById("contractBodyTemplate");
-            const warning = document.getElementById("templateVariableWarning");
-            if (!textarea || !warning) return true;
-
-            const vars = extractVariables(textarea.value || "");
-            const unknown = vars.filter(v => !allowedVars.includes(v));
-            if (unknown.length > 0) {
-                warning.classList.remove("d-none");
-                warning.innerHTML = "تحذير: يوجد متغيرات غير معرفة: <code>" + unknown.join("</code>, <code>") + "</code>";
-                return false;
+        (function () {
+            function readJson(id, fallback) {
+                var el = document.getElementById(id);
+                if (!el) return fallback;
+                try { return JSON.parse(el.textContent || "null"); }
+                catch (e) { return fallback; }
             }
 
-            warning.classList.add("d-none");
-            warning.innerHTML = "";
-            return true;
-        }
+            var initialHtml = readJson("contractTemplateInitialJson", "") || "";
+            var defaultHtml = readJson("contractTemplateDefaultJson", "") || "";
+            var allowedVars = readJson("contractAllowedVarsJson", []) || [];
+            var varLabels = readJson("contractVarLabelsJson", {}) || {};
+            var sampleMap = readJson("contractSampleMapJson", {}) || {};
+            var previewTimer = null;
+            var sourceMode = false;
 
-        function insertVariableAtCursor(selected) {
-            if (!selected) return;
-            const editor = document.getElementById("contractEditor");
-            if (!editor) return;
-            editor.focus();
-            document.execCommand("insertText", false, selected);
-            highlightVariablesInEditor();
-            syncEditorToTextarea();
-            validateTemplateVariables();
-        }
+            function extractVariables(text) {
+                return Array.from(new Set((text || "").match(/\{\{[^{}]+\}\}/g) || []));
+            }
 
-        function insertSelectedVariable() {
-            const select = document.getElementById("variableSelect");
-            if (!select) return;
-            const selected = select.value;
-            if (!selected) return;
-            insertVariableAtCursor(selected);
-            select.value = "";
-        }
+            function countWords(html) {
+                var tmp = document.createElement("div");
+                tmp.innerHTML = html || "";
+                var text = (tmp.textContent || "").trim();
+                if (!text) return 0;
+                return text.split(/\s+/).filter(Boolean).length;
+            }
 
-        function getCaretTextOffset(root) {
-            const sel = window.getSelection();
-            if (!sel || sel.rangeCount === 0) return null;
-            const range = sel.getRangeAt(0);
-            const pre = range.cloneRange();
-            pre.selectNodeContents(root);
-            pre.setEnd(range.endContainer, range.endOffset);
-            return pre.toString().length;
-        }
+            function validateTemplateVariables(html) {
+                var warning = document.getElementById("templateVariableWarning");
+                var hint = document.getElementById("editorSaveHint");
+                var vars = extractVariables(html || "");
+                var unknown = vars.filter(function (v) { return allowedVars.indexOf(v) < 0; });
+                document.getElementById("editorVarCount").textContent = String(vars.length);
+                document.getElementById("editorWordCount").textContent = String(countWords(html));
 
-        function setCaretTextOffset(root, targetOffset) {
-            if (targetOffset == null) return;
-            const sel = window.getSelection();
-            if (!sel) return;
-            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-            let count = 0;
-            let node;
-            while ((node = walker.nextNode())) {
-                const len = (node.textContent || "").length;
-                if (count + len >= targetOffset) {
-                    const r = document.createRange();
-                    r.setStart(node, Math.max(0, targetOffset - count));
-                    r.collapse(true);
-                    sel.removeAllRanges();
-                    sel.addRange(r);
-                    return;
+                if (!warning) return unknown.length === 0;
+                if (unknown.length > 0) {
+                    warning.classList.remove("d-none");
+                    warning.innerHTML = "تحذير: يوجد متغيرات غير معرفة: <code>" + unknown.join("</code>, <code>") + "</code>";
+                    if (hint) hint.classList.add("d-none");
+                    return false;
                 }
-                count += len;
-            }
-            const r = document.createRange();
-            r.selectNodeContents(root);
-            r.collapse(false);
-            sel.removeAllRanges();
-            sel.addRange(r);
-        }
-
-        function unwrapHighlightedVariables(editor) {
-            editor.querySelectorAll("span.template-var-chip").forEach(function (chip) {
-                chip.replaceWith(document.createTextNode(chip.textContent || ""));
-            });
-        }
-
-        function highlightVariablesInEditor() {
-            const editor = document.getElementById("contractEditor");
-            if (!editor) return;
-
-            const caretOffset = getCaretTextOffset(editor);
-            unwrapHighlightedVariables(editor);
-
-            const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
-            const nodes = [];
-            let n;
-            while ((n = walker.nextNode())) {
-                nodes.push(n);
+                warning.classList.add("d-none");
+                warning.innerHTML = "";
+                if (hint) hint.classList.remove("d-none");
+                return true;
             }
 
-            const regex = /\{\{[^{}]+\}\}/g;
-            nodes.forEach(function (textNode) {
-                const text = textNode.textContent || "";
-                regex.lastIndex = 0;
-                let m;
-                let last = 0;
-                let found = false;
-                const frag = document.createDocumentFragment();
-                while ((m = regex.exec(text)) !== null) {
-                    found = true;
-                    if (m.index > last) {
-                        frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-                    }
-                    const token = m[0];
-                    const span = document.createElement("span");
-                    span.className = "template-var-chip";
-                    const description = variableDescriptions[token];
-                    const isKnown = allowedVars.includes(token);
-                    span.title = description
-                        ? (token + " - " + description)
-                        : (token + " - متغير غير معروف");
-                    if (!allowedVars.includes(token)) {
-                        span.style.background = "#fee2e2";
-                        span.style.color = "#991b1b";
-                        span.style.borderColor = "#fecaca";
-                        span.title = token + " - هذا متغير غير مدعوم وسيمنع الحفظ";
-                    }
-                    span.setAttribute("aria-label", span.title);
-                    span.textContent = token;
-                    frag.appendChild(span);
-                    last = m.index + token.length;
-                }
-                if (!found) return;
-                if (last < text.length) {
-                    frag.appendChild(document.createTextNode(text.slice(last)));
-                }
-                textNode.parentNode.replaceChild(frag, textNode);
-            });
-
-            setCaretTextOffset(editor, caretOffset);
-        }
-
-        document.addEventListener("DOMContentLoaded", function () {
-            const form = document.querySelector('form[asp-route-action="ContractTemplateSettings"]') || document.querySelector("form[action*='ContractTemplateSettings']");
-            const editor = document.getElementById("contractEditor");
-
-            if (editor && !editor.innerHTML.trim()) {
-                editor.innerHTML = defaultTemplateHtml || "";
+            function applySamplePreview(html) {
+                var out = html || "";
+                Object.keys(sampleMap).forEach(function (key) {
+                    out = out.split(key).join(sampleMap[key]);
+                });
+                return out;
             }
 
-            if (editor) {
-                highlightVariablesInEditor();
-                editor.addEventListener("input", function () {
-                    highlightVariablesInEditor();
-                    validateTemplateVariables();
+            function refreshLivePreview() {
+                var ed = tinymce.get("contractBodyTemplate");
+                var html = ed ? ed.getContent() : (document.getElementById("contractBodyTemplate")?.value || "");
+                var preview = document.getElementById("livePreview");
+                if (preview) preview.innerHTML = applySamplePreview(html);
+                validateTemplateVariables(html);
+            }
+
+            function schedulePreview() {
+                clearTimeout(previewTimer);
+                previewTimer = setTimeout(refreshLivePreview, 220);
+            }
+
+            function insertVariable(token) {
+                if (!token) return;
+                var ed = tinymce.get("contractBodyTemplate");
+                if (!ed) return;
+                ed.focus();
+                ed.insertContent(
+                    '<span class="template-var-chip" contenteditable="false" data-var="' +
+                    token.replace(/"/g, "&quot;") + '">' + token + "</span>&nbsp;"
+                );
+                schedulePreview();
+            }
+
+            function buildVariableMenuItems() {
+                return allowedVars.map(function (token) {
+                    return {
+                        type: "menuitem",
+                        text: token + " — " + (varLabels[token] || ""),
+                        onAction: function () { insertVariable(token); }
+                    };
                 });
             }
 
-            if (form) {
-                form.addEventListener("submit", function (e) {
-                    const isValid = validateTemplateVariables();
-                    if (!isValid) {
-                        e.preventDefault();
-                    }
-                });
+            tinymce.init({
+                selector: "#contractBodyTemplate",
+                height: 520,
+                menubar: "edit insert format table tools",
+                branding: false,
+                promotion: false,
+                license_key: "gpl",
+                directionality: "rtl",
+                language: "ar",
+                language_url: "https://cdn.jsdelivr.net/npm/tinymce-i18n@25.11.17/langs7/ar.js",
+                plugins: "lists link table autoresize wordcount code fullscreen searchreplace visualblocks charmap directionality",
+                toolbar: [
+                    "undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor",
+                    "alignright aligncenter alignleft alignjustify | bullist numlist outdent indent | link table hr charmap",
+                    "ltr rtl | searchreplace visualblocks code fullscreen | contractvars removeformat"
+                ].join(" | "),
+                font_family_formats:
+                    "Tahoma=tahoma,arial,helvetica,sans-serif;" +
+                    "Arial=arial,helvetica,sans-serif;" +
+                    "Segoe UI='Segoe UI',tahoma,sans-serif;" +
+                    "Courier New=courier new,courier,monospace;" +
+                    "Traditional Arabic='Traditional Arabic',tahoma,serif",
+                font_size_formats: "12px 14px 15px 16px 18px 20px 24px 28px 32px",
+                content_style:
+                    'body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; font-size: 15px; direction: rtl; line-height: 1.7; color: #0f172a; }' +
+                    "p { margin: 0.45em 0; }" +
+                    ".template-var-chip { background:#ccfbf1; color:#075985; border:1px solid #5eead4; border-radius:4px; padding:0 4px; font-family:Consolas,'Courier New',monospace; }",
+                convert_urls: false,
+                paste_data_images: false,
+                autoresize_bottom_margin: 20,
+                setup: function (editor) {
+                    editor.ui.registry.addMenuButton("contractvars", {
+                        text: "متغيرات",
+                        tooltip: "إدراج متغير عقد",
+                        fetch: function (callback) {
+                            callback(buildVariableMenuItems());
+                        }
+                    });
+
+                    editor.on("init", function () {
+                        var html = (initialHtml && initialHtml.trim()) ? initialHtml : (defaultHtml || "");
+                        editor.setContent(html);
+                        refreshLivePreview();
+                    });
+
+                    editor.on("input change SetContent Undo Redo keyup", schedulePreview);
+                }
+            });
+
+            function flattenVariableChips(html) {
+                return (html || "").replace(
+                    /<span[^>]*class="[^"]*template-var-chip[^"]*"[^>]*>(\{\{[^{}]+\}\})<\/span>/gi,
+                    "$1"
+                );
             }
 
-            validateTemplateVariables();
-        });
+            document.getElementById("contractTemplateForm")?.addEventListener("submit", function (e) {
+                var ed = tinymce.get("contractBodyTemplate");
+                var textarea = document.getElementById("contractBodyTemplate");
+                var html = ed ? flattenVariableChips(ed.getContent({ format: "html" })) : (textarea?.value || "");
+                if (textarea) textarea.value = html;
+                if (!validateTemplateVariables(html)) {
+                    e.preventDefault();
+                    alert("يوجد متغيرات غير معروفة. صحّحها قبل الحفظ.");
+                }
+            });
+
+            document.getElementById("btnRefreshPreview")?.addEventListener("click", refreshLivePreview);
+            document.getElementById("btnFocusPreview")?.addEventListener("click", function () {
+                refreshLivePreview();
+                document.getElementById("livePreviewCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+
+            document.getElementById("btnInsertVariableMenu")?.addEventListener("click", function () {
+                var bar = document.getElementById("variableQuickBar");
+                if (!bar) return;
+                bar.hidden = !bar.hidden;
+            });
+
+            document.getElementById("btnToggleSource")?.addEventListener("click", function () {
+                var ed = tinymce.get("contractBodyTemplate");
+                if (!ed) return;
+                ed.execCommand("mceCodeEditor");
+            });
+
+            document.querySelectorAll("[data-var]").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    insertVariable(btn.getAttribute("data-var"));
+                });
+            });
+
+            document.getElementById("varSearch")?.addEventListener("input", function (e) {
+                var q = (e.target.value || "").trim().toLowerCase();
+                document.querySelectorAll(".contract-var-item").forEach(function (item) {
+                    var token = (item.getAttribute("data-var") || "").toLowerCase();
+                    var label = (item.getAttribute("data-label") || "").toLowerCase();
+                    item.style.display = (!q || token.indexOf(q) >= 0 || label.indexOf(q) >= 0) ? "" : "none";
+                });
+            });
+        })();
     </script>
 }

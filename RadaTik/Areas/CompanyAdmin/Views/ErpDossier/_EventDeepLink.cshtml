@@ -1,0 +1,18 @@
+@model RadaTik.Services.ErpDossierEvent
+@{
+    string? href = Model.EntityType switch
+    {
+        "MaintenanceRequest" => Url.RouteUrl("networkManager-requestsManagement", new { action = "MaintenanceRequestDetails", id = Model.EntityId }),
+        "SpeedChangeRequest" => Url.RouteUrl("networkManager-requestsManagement", new { action = "SpeedChangeRequestDetails", id = Model.EntityId }),
+        "SubscriberInstallationInvoice" => Url.RouteUrl("networkManager-subscriber-installation-invoices", new { action = "Details", id = Model.EntityId }),
+        "MaintenanceInvoice" => Url.RouteUrl("networkManager-maintenance-invoices", new { action = "Index" }),
+        "EmployeeRewardPenalty" => Url.RouteUrl("networkManager-erp-rewards", new { action = "Index" }),
+        "CompanyEmployeeTask" => Url.RouteUrl("networkManager-erp-tasks", new { action = "Index" }),
+        "Client" => Url.RouteUrl("networkManager-clients", new { action = "Details", id = Model.EntityId }),
+        _ => null
+    };
+}
+@if (!string.IsNullOrEmpty(href))
+{
+    <a class="btn btn-outline-secondary btn-sm py-0 px-2" href="@href">تفاصيل</a>
+}

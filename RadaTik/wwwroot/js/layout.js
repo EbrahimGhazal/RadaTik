@@ -6,10 +6,27 @@
 (function() {
     'use strict';
 
+    // بكّر وسم iOS قبل رسم الدرج — يفعّل CSS الخاص بـ Safari فوراً
+    const isAppleTouchDevice = () => {
+        try {
+            const ua = navigator.userAgent || '';
+            const iOS = /iPad|iPhone|iPod/i.test(ua);
+            const iPadOS = navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+            return iOS || iPadOS;
+        } catch (_) {
+            return false;
+        }
+    };
+    const RT_IOS = isAppleTouchDevice();
+    if (RT_IOS) {
+        document.documentElement.classList.add('rt-ios');
+    }
+
     const LayoutManager = {
         init: function() {
             this.setupSidebar();
             this.setupSidebarCollapse();
+            this.setupSidebarSplit();
             this.setupMobileMenu();
             this.setupNavDropdowns();
             this.setupSectionDropdowns();
@@ -17,6 +34,7 @@
             this.setupSystemAdminNotifications();
             this.setupDropdowns();
             this.setupNetworkSelector();
+            this.setupAlertCloseButtons();
             this.setupResponsiveTables();
         },
 
@@ -24,13 +42,9 @@
             const sidebar = document.getElementById('sidebar');
             const mainContent = document.querySelector('.main-content');
             if (!sidebar || !mainContent) return;
-            try {
-                const stored = localStorage.getItem('sidebarCollapsed');
-                if (stored === 'true' && window.innerWidth > 992) {
-                    sidebar.classList.add('collapsed');
-                    mainContent.classList.add('sidebar-collapsed');
-                }
-            } catch (_) {}
+            if (window.innerWidth <= 1199) return;
+            sidebar.classList.remove('collapsed');
+            mainContent.classList.remove('sidebar-collapsed');
         },
 
         setupSidebarCollapse: function() {
@@ -50,25 +64,184 @@
                 updateIcon();
                 btn.addEventListener('click', (e) => {
                     e.preventDefault();
-                    // On tablets/mobiles we keep sidebar expanded (no mini mode)
-                    if (window.innerWidth <= 992) return;
-                    sidebar.classList.toggle('collapsed');
-                    mainContent.classList.toggle('sidebar-collapsed');
+                    if (window.innerWidth <= 1199) return;
+                    sidebar.classList.remove('collapsed');
+                    mainContent.classList.remove('sidebar-collapsed');
                     updateIcon();
                     try {
-                        localStorage.setItem('sidebarCollapsed', sidebar.classList.contains('collapsed'));
+                        localStorage.setItem('radatik.sidebar.collapsed.v2', '0');
+                        localStorage.setItem('radatik.sidebar.collapsed', '0');
                     } catch (_) {}
                 });
             }
+        },
+
+        setupSidebarSplit: function() {
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar || !sidebar.classList.contains('sidebar-pro')) return;
+            const nav = sidebar.querySelector('.sidebar-nav');
+            if (!nav) return;
+
+            let rail = null;
+            let pane = null;
+            let paneTitle = null;
+            let mounted = false;
+            const moved = [];
+
+            const sectionTitle = (section) => {
+                if (section.classList.contains('nav-section-home')) return 'الرئيسية';
+                if (section.classList.contains('nav-section-account')) return 'الحساب';
+                const span = section.querySelector(':scope > .nav-section-title span');
+                const fromTitle = (span?.textContent || '').trim();
+                if (fromTitle) return fromTitle;
+                const link = section.querySelector('.nav-link span, .nav-link-sub');
+                return (link?.textContent || '').trim() || 'القائمة';
+            };
+
+            const sectionIcon = (section) => {
+                const icon = section.querySelector(':scope > .nav-section-title > i:not(.nav-section-chevron)');
+                const source = icon || section.querySelector('.nav-icon i, .nav-link > i, .nav-link-sub > i');
+                if (source) return source.cloneNode(true);
+                const fallback = document.createElement('i');
+                fallback.className = 'fas fa-circle';
+                return fallback;
+            };
+
+            const activate = (section) => {
+                moved.forEach(({ section: item, list, button }) => {
+                    const on = item === section;
+                    item.classList.toggle('is-rail-active', on);
+                    list.hidden = !on;
+                    button.classList.toggle('is-active', on);
+                    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+                if (paneTitle) paneTitle.textContent = sectionTitle(section);
+            };
+
+            const badgeHasAlert = (badge) => {
+                if (!badge) return false;
+                if (badge.hasAttribute('hidden')) return false;
+                const inlineDisplay = (badge.style.display || '').trim().toLowerCase();
+                if (inlineDisplay === 'none') return false;
+                if (badge.classList.contains('nav-badge-new')) return true;
+                const raw = (badge.textContent || '').trim();
+                if (!raw || raw === '0') return false;
+                const numeric = parseInt(raw.replace(/[^\d]/g, ''), 10);
+                if (Number.isFinite(numeric)) return numeric > 0;
+                return true;
+            };
+
+            const syncRailAlerts = () => {
+                moved.forEach(({ list, button }) => {
+                    const badges = list ? list.querySelectorAll('.nav-badge') : [];
+                    const hasAlert = [...badges].some(badgeHasAlert);
+                    button.classList.toggle('has-alert', hasAlert);
+                    button.setAttribute('data-has-alert', hasAlert ? 'true' : 'false');
+                    const baseLabel = button.getAttribute('data-section-label') || button.title || '';
+                    button.setAttribute(
+                        'aria-label',
+                        hasAlert ? `${baseLabel} — يوجد تنبيهات` : baseLabel
+                    );
+                });
+            };
+
+            const mount = () => {
+                if (mounted) return;
+                const sections = [...nav.querySelectorAll(':scope > .nav-section')]
+                    .filter((section) => section.querySelector(':scope > ul.nav-list'));
+                if (!sections.length) return;
+
+                const current = sections.find((section) =>
+                    section.classList.contains('section-has-active')
+                    || section.querySelector('.nav-link.active, .nav-link-sub.active'))
+                    || sections[0];
+
+                rail = document.createElement('div');
+                rail.className = 'sidebar-rail';
+                rail.setAttribute('aria-label', 'أقسام القائمة');
+
+                pane = document.createElement('div');
+                pane.className = 'sidebar-pane';
+                paneTitle = document.createElement('div');
+                paneTitle.className = 'sidebar-pane-title';
+                pane.appendChild(paneTitle);
+
+                sections.forEach((section) => {
+                    const list = section.querySelector(':scope > ul.nav-list');
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'sidebar-rail__btn';
+                    const label = sectionTitle(section);
+                    button.title = label;
+                    button.setAttribute('data-section-label', label);
+                    button.setAttribute('aria-label', label);
+                    button.appendChild(sectionIcon(section));
+                    const dot = document.createElement('span');
+                    dot.className = 'sidebar-rail__dot';
+                    dot.setAttribute('aria-hidden', 'true');
+                    button.appendChild(dot);
+                    button.addEventListener('click', () => activate(section));
+                    rail.appendChild(button);
+                    pane.appendChild(list);
+                    list.hidden = true;
+                    moved.push({ section, list, button });
+                });
+
+                nav.classList.add('is-split');
+                nav.appendChild(rail);
+                nav.appendChild(pane);
+                sidebar.classList.add('sidebar-split');
+                sidebar.classList.remove('collapsed');
+                document.querySelector('.main-content')?.classList.remove('sidebar-collapsed');
+                activate(current);
+                mounted = true;
+
+                syncRailAlerts();
+                window.RadatikShell = window.RadatikShell || {};
+                window.RadatikShell.syncSidebarRailAlerts = syncRailAlerts;
+                window.addEventListener('radatik:nav-badges', syncRailAlerts);
+
+                const observer = new MutationObserver(() => syncRailAlerts());
+                observer.observe(pane, {
+                    subtree: true,
+                    childList: true,
+                    characterData: true,
+                    attributes: true,
+                    attributeFilter: ['style', 'class', 'hidden']
+                });
+            };
+
+            mount();
         },
 
         setupMobileMenu: function() {
             const self = this;
             const sidebarToggle = document.getElementById('sidebarToggle');
             const sidebar = document.getElementById('sidebar');
-            const MOBILE_MAX = 992;
+            const MOBILE_MAX = 1199;
 
             const isMobileSidebar = () => window.innerWidth <= MOBILE_MAX;
+
+            // إصلاحات الدرج الخاصة بـ iPhone/Safari فقط — أندرويد يبقى على السلوك السابق
+            const iosSidebarFix = RT_IOS;
+            document.documentElement.classList.toggle('rt-ios', iosSidebarFix);
+
+            const ensureDrawerClose = () => {
+                if (!sidebar || sidebar.querySelector('.sidebar-drawer-close')) return;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'sidebar-drawer-close';
+                btn.setAttribute('aria-label', 'إغلاق القائمة');
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    self.setMobileSidebarOpen(false);
+                    sidebarToggle?.focus();
+                });
+                btn.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
+                const header = sidebar.querySelector('.sidebar-header') || sidebar;
+                header.appendChild(btn);
+            };
 
             const ensureBackdrop = () => {
                 let backdrop = document.getElementById('sidebarBackdrop');
@@ -83,19 +256,78 @@
                 return backdrop;
             };
 
+            // iOS فقط: نقل الدرج إلى body لإصلاح hit-testing في Safari
+            let sidebarHomeParent = sidebar?.parentElement || null;
+            let sidebarHomeNext = sidebar?.nextSibling || null;
+
+            const mountSidebarForMobile = (toBody) => {
+                if (!sidebar || !iosSidebarFix) return;
+                if (toBody) {
+                    if (!sidebarHomeParent) {
+                        sidebarHomeParent = sidebar.parentElement;
+                        sidebarHomeNext = sidebar.nextSibling;
+                    }
+                    if (sidebar.parentElement !== document.body) {
+                        document.body.appendChild(sidebar);
+                    }
+                    return;
+                }
+                if (!sidebarHomeParent || sidebar.parentElement === sidebarHomeParent) return;
+                if (sidebarHomeNext && sidebarHomeNext.parentNode === sidebarHomeParent) {
+                    sidebarHomeParent.insertBefore(sidebar, sidebarHomeNext);
+                } else {
+                    sidebarHomeParent.appendChild(sidebar);
+                }
+            };
+
             this.setMobileSidebarOpen = (open) => {
                 if (!sidebar) return;
                 const backdrop = ensureBackdrop();
-                sidebar.classList.toggle('active', open);
-                document.body.classList.toggle('sidebar-mobile-open', open);
-                backdrop.classList.toggle('visible', open);
-                sidebarToggle?.setAttribute('aria-expanded', open ? 'true' : 'false');
-                if (open && isMobileSidebar()) {
+                const drawer = open && isMobileSidebar();
+                if (drawer && iosSidebarFix) {
+                    mountSidebarForMobile(true);
+                }
+                sidebar.classList.toggle('active', drawer);
+                document.body.classList.toggle('sidebar-mobile-open', drawer);
+                backdrop.classList.toggle('visible', drawer);
+                sidebarToggle?.setAttribute('aria-expanded', drawer ? 'true' : 'false');
+                if (isMobileSidebar()) {
+                    sidebar.setAttribute('aria-hidden', drawer ? 'false' : 'true');
+                } else {
+                    sidebar.removeAttribute('aria-hidden');
+                }
+                if (drawer) {
+                    ensureDrawerClose();
                     requestAnimationFrame(() => {
                         const active = sidebar.querySelector('.nav-link.active, .nav-link-sub.active');
-                        active?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                        if (active) {
+                            active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                        } else {
+                            sidebar.querySelector('.sidebar-drawer-close')?.focus();
+                        }
                     });
+                } else if (iosSidebarFix && sidebar.parentElement === document.body) {
+                    mountSidebarForMobile(false);
                 }
+            };
+
+            const syncDesktopCollapseAria = () => {
+                if (!sidebarToggle || !sidebar || isMobileSidebar()) return;
+                sidebarToggle.setAttribute('aria-expanded', sidebar.classList.contains('collapsed') ? 'false' : 'true');
+                sidebarToggle.title = sidebar.classList.contains('collapsed')
+                    ? 'توسيع القائمة'
+                    : 'طي القائمة';
+            };
+
+            const applyPreferredCollapse = () => {
+                if (!sidebar || isMobileSidebar()) return;
+                const main = document.querySelector('.main-content');
+                sidebar.classList.remove('collapsed');
+                if (main) main.classList.remove('sidebar-collapsed');
+                try {
+                    localStorage.setItem('radatik.sidebar.collapsed.v2', '0');
+                } catch (_) {}
+                syncDesktopCollapseAria();
             };
 
             if (sidebarToggle && sidebar) {
@@ -106,31 +338,195 @@
                     } else {
                         sidebar.classList.remove('active');
                         document.body.classList.remove('sidebar-mobile-open');
-                        sidebar.classList.toggle('collapsed');
+                        sidebar.classList.remove('collapsed');
                         const main = document.querySelector('.main-content');
-                        if (main) main.classList.toggle('sidebar-collapsed');
+                        if (main) main.classList.remove('sidebar-collapsed');
+                        try {
+                            localStorage.setItem('radatik.sidebar.collapsed.v2', '0');
+                            localStorage.setItem('radatik.sidebar.collapsed', '0');
+                        } catch (_) {}
+                        syncDesktopCollapseAria();
                     }
                 });
 
                 document.addEventListener('click', (e) => {
                     if (!isMobileSidebar()) return;
                     if (!sidebar.classList.contains('active')) return;
-                    if (!sidebar.contains(e.target) && !sidebarToggle.contains(e.target)) {
-                        this.setMobileSidebarOpen(false);
-                    }
+                    const t = e.target;
+                    if (!(t instanceof Element)) return;
+                    if (sidebar.contains(t) || sidebarToggle?.contains(t)) return;
+                    if (iosSidebarFix && t.closest('#sidebarBackdrop')) return;
+                    this.setMobileSidebarOpen(false);
                 });
 
-                sidebar.querySelectorAll('a.nav-link, a.nav-link-sub').forEach((link) => {
-                    link.addEventListener('click', () => {
-                        if (isMobileSidebar()) this.setMobileSidebarOpen(false);
+                if (iosSidebarFix) {
+                    // WebKit على Apple: اللمس قد يصيب الـ backdrop أو يضيع داخل overflow.
+                    // نعالج اللمس عبر الإحداثيات ونفعّل التبويبات/الروابط يدوياً بدون تغيير الشكل.
+                    const softCloseDrawer = () => {
+                        sidebar.classList.remove('active');
+                        document.body.classList.remove('sidebar-mobile-open');
+                        document.getElementById('sidebarBackdrop')?.classList.remove('visible');
+                        sidebarToggle?.setAttribute('aria-expanded', 'false');
+                        if (isMobileSidebar()) {
+                            sidebar.setAttribute('aria-hidden', 'true');
+                        }
+                    };
+
+                    const hitInsideSidebar = (x, y) => {
+                        const stack = typeof document.elementsFromPoint === 'function'
+                            ? document.elementsFromPoint(x, y)
+                            : [];
+                        for (let i = 0; i < stack.length; i++) {
+                            const el = stack[i];
+                            if (el instanceof Element && sidebar.contains(el)) return el;
+                        }
+                        const rect = sidebar.getBoundingClientRect();
+                        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                            return sidebar;
+                        }
+                        return null;
+                    };
+
+                    const elementAtPointInSidebar = (x, y) => {
+                        let hit = hitInsideSidebar(x, y);
+                        if (!hit) return null;
+                        if (hit !== sidebar && typeof hit.closest === 'function') return hit;
+
+                        // إن رجعت الطبقة الجذر فقط: ابحث عن العنصر التفاعلي تحت الإصبع
+                        const candidates = sidebar.querySelectorAll(
+                            '.nav-section-title.nav-section-toggle, .nav-link-toggle, .sidebar-rail__btn, .sidebar-drawer-close, a.nav-link, a.nav-link-sub'
+                        );
+                        for (let i = 0; i < candidates.length; i++) {
+                            const el = candidates[i];
+                            const r = el.getBoundingClientRect();
+                            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+                                return el;
+                            }
+                        }
+                        return hit;
+                    };
+
+                    const activateFromPoint = (x, y, e) => {
+                        const hit = elementAtPointInSidebar(x, y);
+                        if (!hit || typeof hit.closest !== 'function') return false;
+
+                        const sectionToggle = hit.closest('.nav-section-title.nav-section-toggle');
+                        if (sectionToggle && sidebar.contains(sectionToggle)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            sectionToggle.click();
+                            return true;
+                        }
+
+                        const navToggle = hit.closest('a.nav-link-toggle, button.nav-link-toggle, .nav-link-toggle');
+                        if (navToggle && sidebar.contains(navToggle)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            navToggle.click();
+                            return true;
+                        }
+
+                        const railBtn = hit.closest('.sidebar-rail__btn');
+                        if (railBtn && sidebar.contains(railBtn)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            railBtn.click();
+                            return true;
+                        }
+
+                        const closeBtn = hit.closest('.sidebar-drawer-close');
+                        if (closeBtn && sidebar.contains(closeBtn)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            closeBtn.click();
+                            return true;
+                        }
+
+                        const link = hit.closest('a.nav-link, a.nav-link-sub');
+                        if (link && sidebar.contains(link) && !link.classList.contains('nav-link-toggle')) {
+                            const hrefAttr = (link.getAttribute('href') || '').trim();
+                            if (!hrefAttr || hrefAttr === '#' || hrefAttr.toLowerCase().startsWith('javascript:')) {
+                                return false;
+                            }
+                            e.preventDefault();
+                            e.stopPropagation();
+                            softCloseDrawer();
+                            window.location.assign(link.href);
+                            return true;
+                        }
+
+                        return false;
+                    };
+
+                    let touchX = 0;
+                    let touchY = 0;
+                    let touchMoved = false;
+
+                    sidebar.addEventListener('touchstart', (e) => {
+                        const t = e.changedTouches && e.changedTouches[0];
+                        if (!t) return;
+                        touchX = t.clientX;
+                        touchY = t.clientY;
+                        touchMoved = false;
+                    }, { passive: true });
+
+                    sidebar.addEventListener('touchmove', (e) => {
+                        const t = e.changedTouches && e.changedTouches[0];
+                        if (!t) return;
+                        if (Math.abs(t.clientX - touchX) > 14 || Math.abs(t.clientY - touchY) > 14) {
+                            touchMoved = true;
+                        }
+                    }, { passive: true });
+
+                    sidebar.addEventListener('touchend', (e) => {
+                        if (!isMobileSidebar() || !sidebar.classList.contains('active')) return;
+                        if (touchMoved) return;
+                        const t = e.changedTouches && e.changedTouches[0];
+                        if (!t) return;
+                        activateFromPoint(t.clientX, t.clientY, e);
+                    }, { passive: false });
+
+                    // احتياطي للنقر إن وُجد (بعض أجهزة iPad)
+                    sidebar.addEventListener('click', (e) => {
+                        if (!isMobileSidebar() || !sidebar.classList.contains('active')) return;
+                        if (!(e instanceof MouseEvent)) return;
+                        // تجاهل الأحداث المتولدة من touch التي عالجناها
+                        if (e.detail === 0) return;
+                        activateFromPoint(e.clientX, e.clientY, e);
+                    }, true);
+                } else {
+                    sidebar.querySelectorAll('a.nav-link, a.nav-link-sub').forEach((link) => {
+                        link.addEventListener('click', () => {
+                            if (isMobileSidebar()) this.setMobileSidebarOpen(false);
+                        });
                     });
+                }
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Escape' || !isMobileSidebar()) return;
+                    if (!sidebar.classList.contains('active')) return;
+                    this.setMobileSidebarOpen(false);
+                    sidebarToggle.focus();
                 });
 
                 window.addEventListener('resize', () => {
-                    if (!isMobileSidebar()) {
+                    if (isMobileSidebar()) {
+                        sidebar.classList.remove('collapsed');
+                        document.querySelector('.main-content')?.classList.remove('sidebar-collapsed');
                         this.setMobileSidebarOpen(false);
+                    } else {
+                        this.setMobileSidebarOpen(false);
+                        syncDesktopCollapseAria();
                     }
                 });
+
+                if (isMobileSidebar()) {
+                    sidebar.classList.remove('collapsed');
+                    document.querySelector('.main-content')?.classList.remove('sidebar-collapsed');
+                    this.setMobileSidebarOpen(false);
+                } else {
+                    applyPreferredCollapse();
+                }
             }
         },
 
@@ -149,9 +545,6 @@
 
                 toggle.addEventListener('click', function(e) {
                     e.preventDefault();
-                    const sidebarEl = document.getElementById('sidebar');
-                    const collapsed = sidebarEl?.classList.contains('collapsed');
-                    if (collapsed && window.innerWidth > 992) return;
                     item.classList.toggle('open');
                     syncExpanded();
                 });
@@ -237,8 +630,6 @@
 
                 const doToggle = (e) => {
                     if (e) e.preventDefault();
-                    // When sidebar is collapsed (mini), don't toggle sections
-                    if (sidebar && sidebar.classList.contains('collapsed')) return;
                     const willOpen = section.classList.contains('section-collapsed');
 
                     if (isSingleOpenMode && willOpen) {
@@ -283,37 +674,46 @@
                 btn.addEventListener('click', function(e) {
                     e.preventDefault();
 
-                    const ok = window.confirm('هل تريد إعادة ضبط الأقسام في القائمة الجانبية؟');
-                    if (!ok) return;
+                    const applyReset = function () {
+                        let scope = 'root';
+                        try {
+                            const seg = (window.location.pathname || '').split('/').filter(Boolean)[0];
+                            scope = seg || 'root';
+                        } catch (_) {}
 
-                    let scope = 'root';
-                    try {
-                        const seg = (window.location.pathname || '').split('/').filter(Boolean)[0];
-                        scope = seg || 'root';
-                    } catch (_) {}
-
-                    const prefix = `sidebarSectionState:${scope}:`;
-                    const keysToRemove = [];
-                    try {
-                        for (let i = 0; i < localStorage.length; i++) {
-                            const k = localStorage.key(i);
-                            if (!k) continue;
-                            if (k.startsWith(prefix)) keysToRemove.push(k);
-                        }
-                        keysToRemove.forEach(k => localStorage.removeItem(k));
-                    } catch (_) {
-                        // Fallback: remove all section state keys
+                        const prefix = `sidebarSectionState:${scope}:`;
+                        const keysToRemove = [];
                         try {
                             for (let i = 0; i < localStorage.length; i++) {
                                 const k = localStorage.key(i);
                                 if (!k) continue;
-                                if (k.startsWith('sidebarSectionState:')) keysToRemove.push(k);
+                                if (k.startsWith(prefix)) keysToRemove.push(k);
                             }
                             keysToRemove.forEach(k => localStorage.removeItem(k));
-                        } catch (_) {}
-                    }
+                        } catch (_) {
+                            try {
+                                for (let i = 0; i < localStorage.length; i++) {
+                                    const k = localStorage.key(i);
+                                    if (!k) continue;
+                                    if (k.startsWith('sidebarSectionState:')) keysToRemove.push(k);
+                                }
+                                keysToRemove.forEach(k => localStorage.removeItem(k));
+                            } catch (_) {}
+                        }
 
-                    window.location.reload();
+                        window.location.reload();
+                    };
+
+                    const ask = window.radatikConfirm
+                        ? window.radatikConfirm({
+                            title: 'إعادة ضبط القائمة',
+                            message: 'هل تريد إعادة ضبط الأقسام في القائمة الجانبية؟',
+                            confirmLabel: 'إعادة الضبط'
+                        })
+                        : Promise.resolve(window.confirm('هل تريد إعادة ضبط الأقسام في القائمة الجانبية؟'));
+                    ask.then(function (ok) {
+                        if (ok) applyReset();
+                    });
                 });
             });
         },
@@ -414,6 +814,10 @@
                         if (viewAllLink && btn?.dataset?.viewAllUrl) {
                             viewAllLink.setAttribute('href', btn.dataset.viewAllUrl);
                         }
+                        try {
+                            window.dispatchEvent(new CustomEvent('radatik:nav-badges'));
+                            window.RadatikShell?.syncSidebarRailAlerts?.();
+                        } catch (_) { /* ignore */ }
                     })
                     .catch(() => { /* ignore */ });
             };
@@ -482,14 +886,97 @@
             });
 
             const userToggle = document.getElementById('userDropdownToggle');
-            if (userToggle) {
+            const userMenu = document.getElementById('userDropdown');
+
+            // أغلق القائمة عند التحميل دائماً (لا تبقى ظاهرة من جلسة/حالة عالقة)
+            this.closeUserMenuFallback(userToggle, userMenu);
+
+            if (userToggle && userMenu) {
                 userToggle.addEventListener('show.bs.dropdown', () => {
                     const notificationDropdown = document.getElementById('notificationDropdown');
                     if (notificationDropdown) {
                         notificationDropdown.style.display = 'none';
                         notificationDropdown.classList.remove('show');
                     }
+                    userMenu.classList.remove('header-user-dropdown--fallback-open');
+                    userMenu.style.top = '';
+                    userMenu.style.right = '';
+                    userMenu.style.left = '';
+                    userMenu.style.display = '';
                 });
+
+                userToggle.addEventListener('hide.bs.dropdown', () => {
+                    this.closeUserMenuFallback(userToggle, userMenu);
+                });
+
+                userToggle.addEventListener('hidden.bs.dropdown', () => {
+                    this.closeUserMenuFallback(userToggle, userMenu);
+                });
+
+                // احتياطي فقط إن لم يحمّل Bootstrap Dropdown
+                userToggle.addEventListener('click', (e) => {
+                    const hasBootstrap = !!(window.bootstrap && window.bootstrap.Dropdown);
+                    if (hasBootstrap) return;
+
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (userMenu.classList.contains('show')) {
+                        this.closeUserMenuFallback(userToggle, userMenu);
+                    } else {
+                        this.openUserMenuFallback(userToggle, userMenu);
+                    }
+                });
+            }
+
+            document.addEventListener('click', (e) => {
+                if (!userToggle || !userMenu) return;
+                if (e.target.closest('#userDropdownToggle') || e.target.closest('#userDropdown')) return;
+                this.closeUserMenuFallback(userToggle, userMenu);
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                this.closeUserMenuFallback(userToggle, userMenu);
+                try {
+                    window.bootstrap?.Dropdown?.getInstance(userToggle)?.hide();
+                } catch (_) {}
+            });
+        },
+
+        openUserMenuFallback: function(userToggle, userMenu) {
+            if (!userToggle || !userMenu) return;
+            const toggleRect = userToggle.getBoundingClientRect();
+            const menuWidth = Math.min(320, Math.max(200, userMenu.offsetWidth || 220));
+            const gap = 8;
+            let top = toggleRect.bottom + gap;
+            let left = toggleRect.right - menuWidth;
+            if (left < 8) left = 8;
+            if (left + menuWidth > window.innerWidth - 8) {
+                left = Math.max(8, window.innerWidth - menuWidth - 8);
+            }
+            if (top + 180 > window.innerHeight && toggleRect.top > 180) {
+                top = Math.max(8, toggleRect.top - gap - 160);
+            }
+
+            userMenu.classList.add('show', 'header-user-dropdown--fallback-open');
+            userMenu.style.display = 'block';
+            userMenu.style.top = `${Math.round(top)}px`;
+            userMenu.style.left = `${Math.round(left)}px`;
+            userMenu.style.right = 'auto';
+            userToggle.setAttribute('aria-expanded', 'true');
+        },
+
+        closeUserMenuFallback: function(userToggle, userMenu) {
+            if (!userMenu) return;
+            userMenu.classList.remove('show', 'header-user-dropdown--fallback-open');
+            userMenu.style.display = '';
+            userMenu.style.top = '';
+            userMenu.style.left = '';
+            userMenu.style.right = '';
+            userMenu.style.inset = '';
+            userMenu.style.transform = '';
+            if (userToggle) {
+                userToggle.setAttribute('aria-expanded', 'false');
             }
         },
 
@@ -520,6 +1007,17 @@
                     }
                 });
             }
+        },
+
+        setupAlertCloseButtons: function() {
+            document.addEventListener('click', function (e) {
+                const closeBtn = e.target.closest('.js-alert-close, .alert-close');
+                if (!closeBtn) return;
+                const alertEl = closeBtn.closest('.alert');
+                if (alertEl) {
+                    alertEl.remove();
+                }
+            });
         },
 
         setupResponsiveTables: function() {

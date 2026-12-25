@@ -11,8 +11,9 @@ namespace RadaTik.Security;
 
 /// <summary>
 /// Ensures the default system administrator account exists after Identity tables are created.
-/// Default credentials: username <see cref="SystemAdminBootstrapDefaults.UserName"/> /
-/// password <see cref="SystemAdminBootstrapDefaults.Password"/>.
+/// Default username is <see cref="SystemAdminBootstrapDefaults.UserName"/>.
+/// The password is required from <see cref="SystemAdminBootstrapDefaults.PasswordEnvironmentVariable"/>
+/// and is never stored in source.
 /// </summary>
 public static class DefaultSystemAdministratorAccountBootstrap
 {
@@ -127,6 +128,16 @@ public static class DefaultSystemAdministratorAccountBootstrap
             return;
         }
 
+        string? bootstrapPassword = SystemAdminBootstrapDefaults.ResolveBootstrapPassword();
+        if (string.IsNullOrWhiteSpace(bootstrapPassword))
+        {
+            logger.LogError(
+                "Skipped creating default system administrator {UserName}: set {PasswordVariable} before first boot.",
+                SystemAdminBootstrapDefaults.UserName,
+                SystemAdminBootstrapDefaults.PasswordEnvironmentVariable);
+            return;
+        }
+
         ApplicationUser user = new()
         {
             UserName = SystemAdminBootstrapDefaults.UserName,
@@ -142,7 +153,7 @@ public static class DefaultSystemAdministratorAccountBootstrap
         IdentityResult createResult;
         using (BootstrapPasswordValidationScope.Enter())
         {
-            createResult = await userManager.CreateAsync(user, SystemAdminBootstrapDefaults.Password);
+            createResult = await userManager.CreateAsync(user, bootstrapPassword);
         }
 
         if (!createResult.Succeeded)

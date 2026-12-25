@@ -75,6 +75,7 @@ public sealed class RenewalReminderOutboundService
         string phoneDigits,
         string message,
         string? bodyTemplate = null,
+        string? fromNumberDigits = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(apiUrl))
@@ -83,23 +84,95 @@ public sealed class RenewalReminderOutboundService
         string payload;
         try
         {
-            payload = BuildWhatsAppJsonBody(bodyTemplate, phoneDigits, message);
+            payload = BuildWhatsAppJsonBody(bodyTemplate, phoneDigits, message, fromNumberDigits);
         }
         catch (Exception ex)
         {
             return (false, "قالب JSON غير صالح: " + ex.Message);
         }
 
+        return await PostWhatsAppJsonAsync(apiUrl, authorizationHeaderValue, payload, cancellationToken);
+    }
+
+    /// <summary>
+    /// إرسال رسالة صوتية (base64). القالب الافتراضي يشمل phone/from/audio_base64/audio_mime/message.
+    /// متغيرات القالب: {phone} {from} {message} {audio_base64} {audio_mime}
+    /// </summary>
+    public async Task<(bool Ok, string? Error)> SendWhatsAppVoiceViaWebhookAsync(
+        string apiUrl,
+        string? authorizationHeaderValue,
+        string phoneDigits,
+        string? fromNumberDigits,
+        byte[] audioBytes,
+        string audioMime,
+        string? captionText = null,
+        string? bodyTemplate = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiUrl))
+            return (false, "لم يُضبط عنوان واجهة واتساب.");
+        if (audioBytes.Length == 0)
+            return (false, "ملف الصوت فارغ.");
+
+        string audioB64 = Convert.ToBase64String(audioBytes);
+        string mime = string.IsNullOrWhiteSpace(audioMime) ? "audio/mpeg" : audioMime.Trim();
+        string from = string.IsNullOrWhiteSpace(fromNumberDigits) ? "" : fromNumberDigits.Trim();
+        string caption = captionText ?? "";
+
+        string payload;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(bodyTemplate)
+                || !bodyTemplate.Contains("{audio_base64}", StringComparison.OrdinalIgnoreCase))
+            {
+                payload = JsonSerializer.Serialize(new
+                {
+                    phone = phoneDigits,
+                    from,
+                    message = caption,
+                    type = "audio",
+                    audio_base64 = audioB64,
+                    audio_mime = mime
+                });
+            }
+            else
+            {
+                var messageJson = JsonSerializer.Serialize(caption);
+                var audioJson = JsonSerializer.Serialize(audioB64);
+                var mimeJson = JsonSerializer.Serialize(mime);
+                payload = bodyTemplate.Trim()
+                    .Replace("{phone}", phoneDigits, StringComparison.Ordinal)
+                    .Replace("{from}", from, StringComparison.Ordinal)
+                    .Replace("{message}", messageJson, StringComparison.Ordinal)
+                    .Replace("{audio_base64}", audioJson, StringComparison.Ordinal)
+                    .Replace("{audio_mime}", mimeJson, StringComparison.Ordinal);
+                using (JsonDocument.Parse(payload))
+                {
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            return (false, "قالب JSON للصوت غير صالح: " + ex.Message);
+        }
+
+        return await PostWhatsAppJsonAsync(apiUrl, authorizationHeaderValue, payload, cancellationToken);
+    }
+
+    private async Task<(bool Ok, string? Error)> PostWhatsAppJsonAsync(
+        string apiUrl,
+        string? authorizationHeaderValue,
+        string payload,
+        CancellationToken cancellationToken)
+    {
         var client = _httpClientFactory.CreateClient();
-        client.Timeout = TimeSpan.FromSeconds(45);
+        client.Timeout = TimeSpan.FromSeconds(60);
 
         using var req = new HttpRequestMessage(HttpMethod.Post, apiUrl.Trim());
         req.Headers.TryAddWithoutValidation("User-Agent", "RadaTik-RenewalReminder/1.0");
-        // نوع الوسائط يجب أن يكون بدون معاملات؛ الترميز يُمرَّر عبر Encoding.UTF8.
         req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
         if (!string.IsNullOrWhiteSpace(authorizationHeaderValue))
         {
-            // إن بدأ بـ Bearer أو Basic نمرّره كاملاً، وإلا نفترض Bearer
             var v = authorizationHeaderValue.Trim();
             if (v.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
                 v.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
@@ -156,20 +229,27 @@ public sealed class RenewalReminderOutboundService
         }
     }
 
-    private static string BuildWhatsAppJsonBody(string? bodyTemplate, string phoneDigits, string message)
+    private static string BuildWhatsAppJsonBody(
+        string? bodyTemplate,
+        string phoneDigits,
+        string message,
+        string? fromNumberDigits = null)
     {
+        string from = string.IsNullOrWhiteSpace(fromNumberDigits) ? "" : fromNumberDigits.Trim();
         if (string.IsNullOrWhiteSpace(bodyTemplate))
         {
-            return JsonSerializer.Serialize(new WhatsAppWebhookPayload
+            return JsonSerializer.Serialize(new
             {
-                Phone = phoneDigits,
-                Message = message
+                phone = phoneDigits,
+                from,
+                message
             });
         }
 
         var messageJson = JsonSerializer.Serialize(message);
         var json = bodyTemplate.Trim()
             .Replace("{phone}", phoneDigits, StringComparison.Ordinal)
+            .Replace("{from}", from, StringComparison.Ordinal)
             .Replace("{message}", messageJson, StringComparison.Ordinal);
 
         using (JsonDocument.Parse(json))

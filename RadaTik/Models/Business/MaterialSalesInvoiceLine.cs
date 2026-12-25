@@ -26,6 +26,11 @@ public class MaterialSalesInvoiceLine
     [Column(TypeName = "decimal(18,2)")]
     public decimal UnitPrice { get; set; }
 
+    /// <summary>تكلفة الوحدة وقت البيع (من سعر شراء الصنف) لحساب تكلفة البضاعة المباعة.</summary>
+    [Required]
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal UnitCost { get; set; }
+
     [Required]
     [Column(TypeName = "decimal(18,2)")]
     public decimal LineTotal { get; set; }

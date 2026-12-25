@@ -20,13 +20,13 @@ public class MoneyDiaryController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly FinancialReconciliationService _reconciliation;
+    private readonly IFinancialReconciliationService _reconciliation;
     private readonly IPermissionService _permissionService;
 
     public MoneyDiaryController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        FinancialReconciliationService reconciliation,
+        IFinancialReconciliationService reconciliation,
         IPermissionService permissionService)
     {
         _context = context;
@@ -97,7 +97,7 @@ public class MoneyDiaryController : Controller
         List<MoneyDiaryEntry> entries = await _context.MoneyDiaryEntries
             .AsNoTracking()
             .Include(e => e.CreatedByUser)
-            .Where(e => e.CompanyNetworkId == companyNetworkId && e.EntryDate >= from && e.EntryDate < to)
+            .Where(e => e.CompanyNetworkId == companyNetworkId && !e.IsVoided && e.EntryDate >= from && e.EntryDate < to)
             .OrderByDescending(e => e.EntryDate)
             .ThenByDescending(e => e.Id)
             .ToListAsync();

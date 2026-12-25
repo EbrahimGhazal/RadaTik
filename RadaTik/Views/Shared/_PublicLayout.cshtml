@@ -1,3 +1,4 @@
+@using RadaTik.Helpers
 @{
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
 }
@@ -7,8 +8,11 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="SkyBeam - مزود خدمة الإنترنت الأسرع والأكثر موثوقية" />
+    <meta name="radatik-timezone" content="@AppClock.TimeZoneId" />
+    <meta name="radatik-now" content="@AppClock.Now.ToString("o")" />
+    <meta name="description" content="SkyBeam واجهة مشتركي الإنترنت الهوائي في اللاذقية — الاسم الحالي RadaTik" />
     <title>@ViewData["Title"] - SkyBeam</title>
+    <script src="~/js/radatik-time.js" asp-append-version="true"></script>
     
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,18 +22,19 @@
     
     <style>
         :root {
-            --primary: #0066cc;
-            --primary-light: #3399ff;
-            --primary-dark: #004d99;
-            --secondary: #00c853;
-            --accent: #ff6b35;
-            --dark: #1a1a2e;
-            --darker: #16213e;
-            --light: #f8f9fa;
-            --gray: #6c757d;
+            /* RADATIK Teal identity (aligned with brand-colors.json / variables.css) */
+            --primary: #0F766E;
+            --primary-light: #14B8A6;
+            --primary-dark: #0B5C56;
+            --secondary: #D7832E;
+            --accent: #D7832E;
+            --dark: #0B5C56;
+            --darker: #062E2B;
+            --light: #F3F7F5;
+            --gray: #6B7280;
             --white: #ffffff;
-            --gradient-primary: linear-gradient(135deg, #0066cc 0%, #004d99 100%);
-            --gradient-hero: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            --gradient-primary: linear-gradient(135deg, #0F766E 0%, #0B5C56 100%);
+            --gradient-hero: linear-gradient(135deg, #062E2B 0%, #0B5C56 50%, #0F766E 100%);
             --shadow-sm: 0 2px 4px rgba(0,0,0,0.1);
             --shadow-md: 0 4px 12px rgba(0,0,0,0.15);
             --shadow-lg: 0 8px 24px rgba(0,0,0,0.2);
@@ -511,10 +516,10 @@
                         <div class="footer-brand-text">SkyBeam</div>
                     </div>
                     <p class="footer-desc">
-                        نحن شركة رائدة في تقديم خدمات الإنترنت عالية السرعة والجودة. نسعى دائماً لتوفير أفضل تجربة إنترنت لعملائنا مع دعم فني متميز على مدار الساعة.
+                        SkyBeam واجهة مشتركي الإنترنت الهوائي من RadaTik في اللاذقية وريفها. خدمة العملاء: @PublicSeo.CustomerSupportPhone.LocalDisplay.
                     </p>
                     <div class="footer-social">
-                        <a href="https://www.facebook.com/share/1Dhy17asAP/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" title="Facebook — SkyBeam"><i class="fab fa-facebook-f"></i></a>
+                        <a href="@PublicSeo.FacebookUrl" target="_blank" rel="noopener noreferrer" title="Facebook — RadaTik"><i class="fab fa-facebook-f"></i></a>
                         <a href="#" title="X — أضف الرابط لاحقاً"><i class="fab fa-x-twitter"></i></a>
                         <a href="https://www.instagram.com/skybeam3?igsh=aGVyZnJlZDkxM2Vs&amp;utm_source=qr" target="_blank" rel="noopener noreferrer" title="Instagram — SkyBeam"><i class="fab fa-instagram"></i></a>
                         <a href="https://wa.me/963966284236" target="_blank" rel="noopener noreferrer" title="واتساب"><i class="fab fa-whatsapp"></i></a>
@@ -548,9 +553,8 @@
                             <i class="fas fa-map-marker-alt"></i>
                         </div>
                         <div class="footer-contact-text">
-                            اللاذقية - سوريا
-                            <small>فرع 1 - خلف بناء الهجرة والجوازات</small>
-                            <small>فرع 2 - المشروع الخامس - دخلة معهد تقنيات الحاسوب</small>
+                            @PublicSeo.HomeCityAr - @PublicSeo.HomeCountryAr
+                            <small>@PublicSeo.StreetAddressAr</small>
                         </div>
                     </div>
                     <div class="footer-contact-item">
@@ -558,8 +562,8 @@
                             <i class="fas fa-phone"></i>
                         </div>
                         <div class="footer-contact-text">
-                            +963 966284236
-                            <small>+90 5050888882 · متاح 24/7</small>
+                            خدمة العملاء: @PublicSeo.CustomerSupportPhone.LocalDisplay
+                            <small>واتساب الشكاوى: @PublicSeo.ComplaintsWhatsAppPhone.LocalDisplay</small>
                         </div>
                     </div>
                     <div class="footer-contact-item">
@@ -567,8 +571,8 @@
                             <i class="fas fa-envelope"></i>
                         </div>
                         <div class="footer-contact-text">
-                            EbrahimGhazal@Gmail.com
-                            <small>info@skybeam.sy — راسلنا في أي وقت</small>
+                            @PublicSeo.ContactEmail
+                            <small>@PublicSeo.OfficialWebsite · سجل @PublicSeo.CommercialRegisterNumber</small>
                         </div>
                     </div>
                 </div>
@@ -576,7 +580,7 @@
 
             <div class="footer-bottom">
                 <p class="footer-copyright">
-                    © @DateTime.Now.Year SkyBeam. جميع الحقوق محفوظة
+                    © @AppClock.Now.Year SkyBeam (RadaTik) — @PublicSeo.LegalName. جميع الحقوق محفوظة · سجل @PublicSeo.CommercialRegisterNumber · ترخيص @PublicSeo.OutdoorWifiLicenseNumber
                 </p>
                 <div class="footer-bottom-links">
                     <a href="#">سياسة الخصوصية</a>

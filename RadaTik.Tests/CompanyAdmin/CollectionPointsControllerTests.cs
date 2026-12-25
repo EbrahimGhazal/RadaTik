@@ -9,6 +9,7 @@ using RadaTik.Areas.CompanyAdmin.Controllers;
 using RadaTik.Data;
 using RadaTik.Models;
 using RadaTik.Security;
+using RadaTik.Services;
 using RadaTik.ViewModels.CollectionPoints;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
@@ -25,10 +26,7 @@ public class CollectionPointsControllerTests
         ApplicationUser user = new ApplicationUser { Id = "manager-1", UserName = "manager", NetworkId = 1 };
         Mock<UserManager<ApplicationUser>> userManager = CreateUserManagerMock(user);
 
-        CollectionPointsController controller = new CollectionPointsController(
-            context,
-            userManager.Object,
-            Mock.Of<ILogger<CollectionPointsController>>());
+        CollectionPointsController controller = new CollectionPointsController(context, userManager.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<CollectionPointsController>>());
         AttachHttpContext(controller);
 
         CreateCollectionPointViewModel model = new CreateCollectionPointViewModel
@@ -54,10 +52,7 @@ public class CollectionPointsControllerTests
         ApplicationUser user = new ApplicationUser { Id = "manager-1", UserName = "manager", NetworkId = 1 };
         Mock<UserManager<ApplicationUser>> userManager = CreateUserManagerMock(user);
 
-        CollectionPointsController controller = new CollectionPointsController(
-            context,
-            userManager.Object,
-            Mock.Of<ILogger<CollectionPointsController>>());
+        CollectionPointsController controller = new CollectionPointsController(context, userManager.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<CollectionPointsController>>());
         AttachHttpContext(controller);
 
         EditCollectionPointViewModel model = new EditCollectionPointViewModel
@@ -117,10 +112,7 @@ public class CollectionPointsControllerTests
         await context.SaveChangesAsync();
 
         Mock<UserManager<ApplicationUser>> userManager = CreateUserManagerMock(user);
-        CollectionPointsController controller = new CollectionPointsController(
-            context,
-            userManager.Object,
-            Mock.Of<ILogger<CollectionPointsController>>());
+        CollectionPointsController controller = new CollectionPointsController(context, userManager.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<CollectionPointsController>>());
         AttachHttpContext(controller);
 
         EditCollectionPointViewModel model = new EditCollectionPointViewModel
@@ -147,10 +139,7 @@ public class CollectionPointsControllerTests
         ApplicationUser manager = new ApplicationUser { Id = "manager-1", UserName = "manager", NetworkId = 1 };
         Mock<UserManager<ApplicationUser>> userManager = CreateUserManagerMock(manager);
 
-        CollectionPointsController controller = new CollectionPointsController(
-            context,
-            userManager.Object,
-            Mock.Of<ILogger<CollectionPointsController>>());
+        CollectionPointsController controller = new CollectionPointsController(context, userManager.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<CollectionPointsController>>());
         AttachHttpContext(controller);
 
         CreateCollectionPointViewModel model = new CreateCollectionPointViewModel
@@ -182,10 +171,7 @@ public class CollectionPointsControllerTests
         ApplicationUser manager = new ApplicationUser { Id = "manager-1", UserName = "manager", NetworkId = 1 };
         Mock<UserManager<ApplicationUser>> userManager = CreateUserManagerMock(manager);
 
-        CollectionPointsController controller = new CollectionPointsController(
-            context,
-            userManager.Object,
-            Mock.Of<ILogger<CollectionPointsController>>());
+        CollectionPointsController controller = new CollectionPointsController(context, userManager.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<CollectionPointsController>>());
         AttachHttpContext(controller);
 
         CreateCollectionPointViewModel model = new CreateCollectionPointViewModel
@@ -243,10 +229,7 @@ public class CollectionPointsControllerTests
         await context.SaveChangesAsync();
 
         Mock<UserManager<ApplicationUser>> userManager = CreateUserManagerMock(manager);
-        CollectionPointsController controller = new CollectionPointsController(
-            context,
-            userManager.Object,
-            Mock.Of<ILogger<CollectionPointsController>>());
+        CollectionPointsController controller = new CollectionPointsController(context, userManager.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<CollectionPointsController>>());
         AttachHttpContext(controller);
 
         IActionResult result = controller.ApproveTopUpRequest(70, "ok");
@@ -302,10 +285,7 @@ public class CollectionPointsControllerTests
         await context.SaveChangesAsync();
 
         Mock<UserManager<ApplicationUser>> userManager = CreateUserManagerMock(manager);
-        CollectionPointsController controller = new CollectionPointsController(
-            context,
-            userManager.Object,
-            Mock.Of<ILogger<CollectionPointsController>>());
+        CollectionPointsController controller = new CollectionPointsController(context, userManager.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<CollectionPointsController>>());
         AttachHttpContext(controller);
 
         IActionResult result = controller.ApproveTopUpRequest(71, null);

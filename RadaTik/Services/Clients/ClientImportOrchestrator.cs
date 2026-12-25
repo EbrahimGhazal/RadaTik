@@ -18,7 +18,7 @@ public sealed class ClientImportOrchestrator(
     TimeSpan? serverPreviewTimeout = null)
     : ApplicationServiceBase(context), IClientImportOrchestrator
 {
-    private readonly TimeSpan _previewTimeout = serverPreviewTimeout ?? TimeSpan.FromSeconds(8);
+    private readonly TimeSpan _previewTimeout = serverPreviewTimeout ?? TimeSpan.FromSeconds(40);
 
     public async Task<ClientImportFromServerViewModel> BuildImportFromServerViewAsync(int networkId, CancellationToken ct = default)
     {
@@ -94,11 +94,48 @@ public sealed class ClientImportOrchestrator(
         };
     }
 
+    public async Task<MikroTikServerUsersImportContext?> ReconnectServerPreviewAsync(
+        int serverId,
+        int networkId,
+        CancellationToken ct = default)
+    {
+        MikroTikServer? server = await Db.MikroTikServers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == serverId && s.NetworkId == networkId, ct);
+        if (server == null)
+        {
+            return null;
+        }
+
+        int companyNetworkId = await ResolveCompanyNetworkIdAsync(networkId, ct);
+        ImportUsersPreviewResult preview = await PreviewServerOrSkipAsync(
+            serverId,
+            networkId,
+            server.Name,
+            ct,
+            timeoutOverride: TimeSpan.FromSeconds(40));
+        int importableCount = preview.HasConnectionError ? 0 : preview.ImportableUsersCount;
+        UsageImportChargeEstimate estimate = await BuildChargeEstimateAsync(companyNetworkId, importableCount, ct);
+        UsageImportChargeEstimate unitEstimate = await usageChargeService.EstimateImportChargeAsync(
+            companyNetworkId,
+            PricingChargeUnit.PerSubscriber,
+            1);
+
+        return new MikroTikServerUsersImportContext
+        {
+            Preview = preview,
+            Estimate = estimate,
+            SubscriberUnitPrice = unitEstimate.UnitPriceSyp
+        };
+    }
+
     public async Task<ClientImportOutcome> ExecuteImportAsync(
         int serverId,
         int networkId,
         string actorUserId,
         bool rejectWhenProfilesMissing,
+        bool skipLivePreview = false,
+        int? expectedBillableCount = null,
         CancellationToken ct = default)
     {
         MikroTikServer? server = await Db.MikroTikServers
@@ -109,38 +146,68 @@ public sealed class ClientImportOrchestrator(
         }
 
         int companyNetworkId = await ResolveCompanyNetworkIdAsync(networkId, ct);
-        ImportUsersPreviewResult preview = await PreviewServerOrSkipAsync(serverId, networkId, server.Name, ct);
-        if (preview.HasConnectionError)
-        {
-            return ClientImportOutcome.SkippedOffline(
-                preview.PreviewNote
-                ?? $"تعذر الاتصال بالسيرفر {server.Name}. تم تخطيه والمتابعة.");
-        }
 
-        if (rejectWhenProfilesMissing && preview.MissingProfileCount > 0)
+        // مسار الواجهة progressive: المعاينة تمت مسبقاً على الصفحة — لا نكرر جلب MikroTik مرتين.
+        if (!skipLivePreview)
         {
-            return ClientImportOutcome.Failed(
-                $"لا يمكن استيراد المشتركين قبل استيراد البروفايلات. يوجد {preview.MissingProfileCount} مشترك مرتبط ببروفايلات غير مستوردة.");
-        }
+            ImportUsersPreviewResult preview = await PreviewServerOrSkipAsync(serverId, networkId, server.Name, ct);
+            if (preview.HasConnectionError)
+            {
+                return ClientImportOutcome.SkippedOffline(
+                    preview.PreviewNote
+                    ?? $"تعذر الاتصال بالسيرفر {server.Name}. تم تخطيه والمتابعة.");
+            }
 
-        if (preview.ImportableUsersCount <= 0 &&
-            preview.RelinkableUsersCount <= 0 &&
-            preview.UpdatableUsersCount <= 0)
-        {
-            return ClientImportOutcome.Failed("لا توجد إضافات أو تعديلات من السيرفر لمزامنتها حالياً.");
-        }
+            if (rejectWhenProfilesMissing && preview.MissingProfileCount > 0)
+            {
+                string names = preview.MissingProfileNames.Count > 0
+                    ? string.Join("، ", preview.MissingProfileNames.Take(10))
+                      + (preview.MissingProfileNames.Count > 10 ? "…" : "")
+                    : "غير معروفة";
+                return ClientImportOutcome.Failed(
+                    $"لا يمكن استيراد المشتركين قبل استيراد البروفايلات من صفحة البروفايلات. " +
+                    $"البروفايلات الناقصة: {names}. لن يُنشأ أي بروفايل تلقائياً.");
+            }
 
-        int billableCount = preview.ImportableUsersCount;
-        UsageImportChargeEstimate charge = await BuildChargeEstimateAsync(companyNetworkId, billableCount, ct);
-        if (charge.RequiredAmountSyp > 0m && charge.WalletBalance < charge.RequiredAmountSyp)
+            if (preview.ImportableUsersCount <= 0 &&
+                preview.RelinkableUsersCount <= 0 &&
+                preview.UpdatableUsersCount <= 0)
+            {
+                return ClientImportOutcome.Failed("لا توجد إضافات أو تعديلات من السيرفر لمزامنتها حالياً.");
+            }
+
+            ClientImportOutcome? walletBlock = await EnsureWalletForBillableAsync(
+                companyNetworkId,
+                preview.ImportableUsersCount,
+                ct);
+            if (walletBlock != null)
+            {
+                return walletBlock;
+            }
+        }
+        else if (expectedBillableCount is > 0)
         {
-            return ClientImportOutcome.Failed(
-                $"❌ لا يمكن تنفيذ الاستيراد: الرصيد الحالي ({charge.WalletBalance:N2}) أقل من المبلغ المطلوب ({charge.RequiredAmountSyp:N2}) ل.س.ج.");
+            ClientImportOutcome? walletBlock = await EnsureWalletForBillableAsync(
+                companyNetworkId,
+                expectedBillableCount.Value,
+                ct);
+            if (walletBlock != null)
+            {
+                return walletBlock;
+            }
         }
 
         ImportUsersResult result = await mikroTikImport.ImportAllUsersToDatabase(serverId, networkId);
         if (!result.Success)
         {
+            if (MikroTikErrorFormatter.IsUnreachable(result.Message)
+                || MikroTikErrorFormatter.IsAuthFailure(result.Message))
+            {
+                return ClientImportOutcome.SkippedOffline(
+                    result.Message
+                    ?? $"تعذر الاتصال بالسيرفر {server.Name}. تم تخطيه والمتابعة.");
+            }
+
             return ClientImportOutcome.Failed(result.Message);
         }
 
@@ -174,17 +241,39 @@ public sealed class ClientImportOrchestrator(
         return ClientImportOutcome.Succeeded(result.Message, warnings, failedUsersJson, result.DuplicateCount);
     }
 
+    private async Task<ClientImportOutcome?> EnsureWalletForBillableAsync(
+        int companyNetworkId,
+        int billableCount,
+        CancellationToken ct)
+    {
+        if (billableCount <= 0)
+        {
+            return null;
+        }
+
+        UsageImportChargeEstimate charge = await BuildChargeEstimateAsync(companyNetworkId, billableCount, ct);
+        if (charge.RequiredAmountSyp > 0m && charge.WalletBalance < charge.RequiredAmountSyp)
+        {
+            return ClientImportOutcome.Failed(
+                $"❌ لا يمكن تنفيذ الاستيراد: الرصيد الحالي ({charge.WalletBalance:N2}) أقل من المبلغ المطلوب ({charge.RequiredAmountSyp:N2}) ل.س.ج.");
+        }
+
+        return null;
+    }
+
     private async Task<ImportUsersPreviewResult> PreviewServerOrSkipAsync(
         int serverId,
         int networkId,
         string? serverName,
-        CancellationToken ct)
+        CancellationToken ct,
+        TimeSpan? timeoutOverride = null)
     {
         string label = string.IsNullOrWhiteSpace(serverName) ? $"#{serverId}" : serverName;
+        TimeSpan timeout = timeoutOverride ?? _previewTimeout;
         try
         {
             Task<ImportUsersPreviewResult> previewTask = BuildPreviewCoreAsync(serverId, networkId);
-            Task timeoutTask = Task.Delay(_previewTimeout, ct);
+            Task timeoutTask = Task.Delay(timeout, ct);
             Task completed = await Task.WhenAny(previewTask, timeoutTask);
             if (completed != previewTask)
             {

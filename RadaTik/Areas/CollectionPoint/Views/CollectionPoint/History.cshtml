@@ -1,23 +1,71 @@
-@model List<RadaTik.Models.PaymentTransaction>
+@model RadaTik.ViewModels.CollectionPoint.CollectionPointHistoryViewModel
 @using RadaTik.Helpers
 @using RadaTik.ViewModels.UI
 
 @{
     ViewData["Title"] = "سجل التحصيل";
+    var txs = Model.Transactions ?? [];
+    var printRows = Model.PrintRows ?? [];
 }
 
-<partial name="~/Views/Shared/_PageHero.cshtml" model='new PageHeroViewModel { Title = "سجل التحصيل", Subtitle = "آخر 200 عملية تحصيل", IconClass = "fas fa-list", Theme = "finance" }' />
+<div class="collection-point-history-page">
+@{
+    var heroSubtitle = Model.From.HasValue || Model.To.HasValue
+        ? $"{Model.PeriodLabel} — {Model.ResultCount} عملية"
+        : "حدّد فترة زمنية أو اعرض آخر 200 عملية";
+}
+<partial name="~/Views/Shared/_PageHero.cshtml" model='new PageHeroViewModel { Title = "سجل التحصيل", Subtitle = heroSubtitle, IconClass = "fas fa-list", Theme = "finance" }' />
 
-<div class="mb-3 d-print-none">
+<div class="mb-3 d-print-none d-flex flex-wrap gap-2">
     <button type="button" class="btn btn-outline-primary" onclick="window.print();">
         <i class="fas fa-print"></i> طباعة
     </button>
+    <a class="btn btn-outline-danger"
+       asp-route="collectionPoint-actions"
+       asp-route-action="Index">
+        <i class="fas fa-file-pdf"></i> PDF حسب الشركة من اللوحة
+    </a>
 </div>
 
-<div class="card">
+<div class="card mb-3 d-print-none">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end" asp-route="collectionPoint-actions" asp-route-action="History">
+            <div class="col-sm-4 col-md-3">
+                <label class="form-label" for="historyFrom">من</label>
+                <input id="historyFrom" type="date" name="from" class="form-control" value="@(Model.From?.ToString("yyyy-MM-dd") ?? "")" />
+            </div>
+            <div class="col-sm-4 col-md-3">
+                <label class="form-label" for="historyTo">إلى</label>
+                <input id="historyTo" type="date" name="to" class="form-control" value="@(Model.To?.ToString("yyyy-MM-dd") ?? "")" />
+            </div>
+            <div class="col-sm-4 col-md-4 d-flex gap-2 flex-wrap">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="fas fa-filter"></i>
+                    تطبيق
+                </button>
+                <a class="btn btn-outline-secondary flex-grow-1"
+                   asp-route="collectionPoint-actions"
+                   asp-route-action="History">
+                    تفريغ
+                </a>
+            </div>
+        </form>
+        @if (Model.From.HasValue || Model.To.HasValue)
+        {
+            <div class="text-muted small mt-2">
+                الفترة: <strong>@Model.PeriodLabel</strong>
+                — النتائج: <strong>@Model.ResultCount</strong>
+                — الإجمالي بعد الضريبة: <strong>@SyrianCurrencyHelper.FormatNew(Model.TotalWithTax)</strong> ل.س.ج
+            </div>
+        }
+    </div>
+</div>
+
+@* —— شاشة العرض التفصيلية —— *@
+<div class="card d-print-none">
     <div class="card-body">
         <div class="table-responsive">
-            <table class="table table-striped align-middle radtk-data-table radtk-data-table--cards">
+            <table class="table table-striped table-bordered align-middle radtk-data-table radtk-data-table--cards collection-point-history-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -35,9 +83,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model != null && Model.Any())
+                    @if (txs.Any())
                     {
-                        foreach (var t in Model)
+                        foreach (var t in txs)
                         {
                             <tr>
                                 <td>@t.Id</td>
@@ -81,7 +129,7 @@
                     else
                     {
                         <tr>
-                            <td colspan="11" class="text-center text-muted">لا توجد بيانات</td>
+                            <td colspan="12" class="text-center text-muted">لا توجد بيانات ضمن الفترة المحددة</td>
                         </tr>
                     }
                 </tbody>
@@ -96,3 +144,252 @@
     </div>
 </div>
 
+@* —— صفحة الطباعة —— *@
+<div class="d-none d-print-block collection-point-history-print">
+    <header class="cp-history-print-header">
+        <div class="cp-history-print-header__title">سجل التحصيل</div>
+        <div class="cp-history-print-meta">
+            <span><strong>اسم نقطة التحصيل:</strong> @Model.CollectionPointName</span>
+            <span><strong>الفترة:</strong> @Model.PeriodLabel</span>
+            <span><strong>تاريخ ووقت الطباعة:</strong> @Model.PrintedAt.ToString("yyyy/MM/dd HH:mm")</span>
+        </div>
+        <div class="cp-history-print-totals">
+            <span><strong>إجمالي بدون الضريبة:</strong> @SyrianCurrencyHelper.FormatNew(Model.TotalWithoutTax) ل.س.ج</span>
+            <span><strong>قيمة الضريبة:</strong> @SyrianCurrencyHelper.FormatNew(Model.TaxAmount) ل.س.ج</span>
+            <span><strong>إجمالي بعد الضريبة:</strong> @SyrianCurrencyHelper.FormatNew(Model.TotalWithTax) ل.س.ج</span>
+        </div>
+    </header>
+
+    <table class="cp-history-print-table no-responsive-stack table table-bordered" data-radtk-mobile="off">
+        <thead>
+            <tr>
+                <th scope="col">تسلسل</th>
+                <th scope="col">الاسم الثلاثي</th>
+                <th scope="col">رقم الجوال</th>
+                <th scope="col">البروفايل (السرعة)</th>
+                <th scope="col">المبلغ المدفوع</th>
+                <th scope="col">تاريخ التسديد</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (printRows.Any())
+            {
+                foreach (var row in printRows)
+                {
+                    <tr>
+                        <td>@row.Sequence</td>
+                        <td>@row.FullName</td>
+                        <td>@row.PhoneNumber</td>
+                        <td>@row.ProfileSpeed</td>
+                        <td>@SyrianCurrencyHelper.FormatNew(row.AmountPaid)</td>
+                        <td>@row.PaymentDate.ToString("yyyy/MM/dd HH:mm")</td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="6" class="text-center">لا توجد بيانات</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <footer class="cp-history-print-footer">
+        <span>نقطة التحصيل: @Model.CollectionPointName</span>
+        <span class="cp-history-print-pagenum"></span>
+        <span>طُبع في @Model.PrintedAt.ToString("yyyy/MM/dd HH:mm")</span>
+    </footer>
+</div>
+</div>
+
+@section Styles {
+<style>
+/* منع تحويل جدول الطباعة إلى بطاقات على الشاشة أيضاً */
+.collection-point-history-print .cp-history-print-table,
+.collection-point-history-print .cp-history-print-table.table-responsive-stack,
+.collection-point-history-print .cp-history-print-table.radtk-data-table--cards {
+    display: table !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+}
+
+.collection-point-history-print .cp-history-print-table thead {
+    display: table-header-group !important;
+}
+
+.collection-point-history-print .cp-history-print-table tbody {
+    display: table-row-group !important;
+}
+
+.collection-point-history-print .cp-history-print-table tr {
+    display: table-row !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    flex-direction: unset !important;
+}
+
+.collection-point-history-print .cp-history-print-table th,
+.collection-point-history-print .cp-history-print-table td {
+    display: table-cell !important;
+    width: auto !important;
+    border: 1px solid #64748b !important;
+    padding: 0.35rem 0.4rem !important;
+    font-size: 0.78rem !important;
+    text-align: right !important;
+    vertical-align: middle !important;
+    white-space: normal !important;
+    float: none !important;
+    flex-direction: unset !important;
+    justify-content: unset !important;
+    align-items: unset !important;
+    gap: 0 !important;
+}
+
+.collection-point-history-print .cp-history-print-table thead th {
+    background: #e2e8f0 !important;
+    font-weight: 800 !important;
+}
+
+.collection-point-history-print .cp-history-print-table td::before {
+    content: none !important;
+    display: none !important;
+}
+
+@@media print {
+    .page-hero,
+    .sys-hero,
+    .sidebar,
+    .header,
+    .d-print-none {
+        display: none !important;
+    }
+
+    .collection-point-history-page {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        width: 100% !important;
+    }
+
+    .collection-point-history-print {
+        display: block !important;
+    }
+
+    .cp-history-print-header {
+        margin-bottom: 0.65rem;
+        padding-bottom: 0.45rem;
+        border-bottom: 2px solid #0f172a;
+    }
+
+    .cp-history-print-header__title {
+        font-size: 1.15rem;
+        font-weight: 800;
+        margin-bottom: 0.35rem;
+    }
+
+    .cp-history-print-meta,
+    .cp-history-print-totals {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 1.1rem;
+        font-size: 0.78rem;
+        margin-top: 0.25rem;
+    }
+
+    /* فرض جدول أفقي حقيقي أثناء الطباعة — يتجاوز table-responsive-stack */
+    html body .collection-point-history-print .cp-history-print-table,
+    html body .collection-point-history-print table.cp-history-print-table.table-responsive-stack,
+    html body .collection-point-history-print table.cp-history-print-table.table,
+    html body .collection-point-history-print table.cp-history-print-table.radtk-data-table--cards {
+        display: table !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        border-collapse: collapse !important;
+        table-layout: auto !important;
+        box-shadow: none !important;
+    }
+
+    html body .collection-point-history-print .cp-history-print-table thead {
+        display: table-header-group !important;
+    }
+
+    html body .collection-point-history-print .cp-history-print-table tbody {
+        display: table-row-group !important;
+        width: auto !important;
+        padding: 0 !important;
+        gap: 0 !important;
+    }
+
+    html body .collection-point-history-print .cp-history-print-table tr {
+        display: table-row !important;
+        page-break-inside: avoid;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        flex-direction: unset !important;
+        width: auto !important;
+        float: none !important;
+    }
+
+    html body .collection-point-history-print .cp-history-print-table th,
+    html body .collection-point-history-print .cp-history-print-table td {
+        display: table-cell !important;
+        border: 1px solid #64748b !important;
+        padding: 0.28rem 0.35rem !important;
+        font-size: 0.7rem !important;
+        text-align: right !important;
+        vertical-align: middle !important;
+        word-wrap: break-word;
+        width: auto !important;
+        max-width: none !important;
+        float: none !important;
+        flex-direction: unset !important;
+        justify-content: unset !important;
+        align-items: unset !important;
+        gap: 0 !important;
+        background: transparent !important;
+    }
+
+    html body .collection-point-history-print .cp-history-print-table thead th {
+        background: #e2e8f0 !important;
+        font-weight: 800 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    html body .collection-point-history-print .cp-history-print-table td::before,
+    html body .collection-point-history-print .cp-history-print-table th::before {
+        content: none !important;
+        display: none !important;
+    }
+
+    .cp-history-print-footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+        padding-top: 0.35rem;
+        border-top: 1px solid #94a3b8;
+        font-size: 0.7rem;
+    }
+
+    .cp-history-print-pagenum::after {
+        content: "صفحة " counter(page);
+    }
+
+    @@page {
+        margin: 14mm 10mm 16mm 10mm;
+        size: A4 landscape;
+    }
+}
+</style>
+}

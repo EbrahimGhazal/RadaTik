@@ -18,7 +18,23 @@ namespace RadaTik.Models
         JoinRequestSubmitted = 11,
         ErpTaskAssigned = 12,
         ErpRewardPenaltyPending = 13,
-        ErpRewardPenaltyReviewed = 14
+        ErpRewardPenaltyReviewed = 14,
+        TrafficThresholdExceeded = 15,
+        PasswordResetRequested = 16,
+        CustomerServiceHandoff = 17,
+        CustomerServiceOfflineOutreach = 18,
+        CustomerServiceDailySummary = 19,
+        CustomerServiceAiSlackAlert = 20,
+        PriceOfferAvailable = 21,
+        SmartPayProofSubmitted = 22,
+        SmartPaySettled = 23,
+        SmartPayRejected = 24,
+        /// <summary>طلب تغذية محفظة شركة جديد بانتظار اعتماد النظام.</summary>
+        CompanyWalletTopUpRequestSubmitted = 25,
+        /// <summary>تذكير تصعيد لطلب تغذية شركة تجاوز عتبة الانتظار.</summary>
+        CompanyWalletTopUpRequestOverdue = 26,
+        /// <summary>نتيجة اعتماد/رفض تغذية محفظة الشركة لمدير الشركة.</summary>
+        CompanyWalletTopUpRequestDecided = 27
     }
 
     /// <summary>

@@ -111,6 +111,7 @@ public interface IWarehouseMaterialInvoiceService
       bool linkWallet,
       string? notes,
       int? erpSupplierId = null,
+      IReadOnlyList<MaterialInvoiceLineInput>? lines = null,
       CancellationToken ct = default);
 
     Task<MaterialInvoiceResult> CancelPurchaseInvoiceAsync(
@@ -130,6 +131,7 @@ public interface IWarehouseMaterialInvoiceService
       bool linkWallet,
       string? notes,
       int? erpCustomerId = null,
+      IReadOnlyList<MaterialSalesLineInput>? lines = null,
       CancellationToken ct = default);
 
     Task<MaterialInvoiceResult> CancelSalesInvoiceAsync(

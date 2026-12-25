@@ -1,68 +1,195 @@
+@using RadaTik.Domain.Erp
 @using RadaTik.Models.Business
 @{
     ViewData["Title"] = "المحاسبة";
+    var companyName = ViewBag.CompanyName as string ?? "";
     var accounts = ViewBag.Accounts as IEnumerable<ChartOfAccount> ?? Enumerable.Empty<ChartOfAccount>();
     var entries = ViewBag.Entries as IEnumerable<JournalEntry> ?? Enumerable.Empty<JournalEntry>();
-    string StatusLabel(JournalEntryStatus s) => s switch
+    var flow = ViewBag.JournalFlow as IReadOnlyList<JournalSourceFlowCount> ?? Array.Empty<JournalSourceFlowCount>();
+    var installationInvoices = ViewBag.InstallationInvoiceByPayment as Dictionary<int, int> ?? new Dictionary<int, int>();
+    var flowSides = new[] { JournalFlowSide.Inbound, JournalFlowSide.Outbound, JournalFlowSide.Settlement, JournalFlowSide.Manual };
+
+    ViewBag.FinancialHeroIcon = "fas fa-calculator";
+    ViewBag.FinancialHeroTheme = "accounting";
+    ViewBag.FinancialHeroSubtitle = string.IsNullOrWhiteSpace(companyName)
+        ? "شجرة الحسابات والقيود المرحلة"
+        : companyName + " — شجرة الحسابات والقيود";
+    ViewBag.FinancialHeroChips = new[]
+    {
+        ("fas fa-sitemap", "دليل حسابات"),
+        ("fas fa-book-open", "قيود تلقائية ويدوية")
+    };
+    ViewBag.FinancialHeroActions = @"<a class=""btn btn-primary micro-btn"" href=""" + Url.Action("CreateEntry") + @"""><i class=""fas fa-plus""></i> قيد جديد</a>
+<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.Action("Statements") + @"""><i class=""fas fa-file-invoice-dollar""></i> قوائم</a>
+<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.Action("Periods") + @"""><i class=""fas fa-lock""></i> إقفال</a>
+<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.RouteUrl("networkManager-financial-reconciliation") + @"""><i class=""fas fa-balance-scale""></i> جرد مالي</a>";
+
+    string StatusLabel(JournalEntryStatus status) => status switch
     {
         JournalEntryStatus.Draft => "مسودة",
         JournalEntryStatus.Posted => "مرحّل",
         JournalEntryStatus.Cancelled => "ملغى",
-        _ => s.ToString()
+        _ => status.ToString()
+    };
+
+    string StatusClass(JournalEntryStatus status) => status switch
+    {
+        JournalEntryStatus.Draft => "fin-status--draft",
+        JournalEntryStatus.Posted => "fin-status--posted",
+        JournalEntryStatus.Cancelled => "fin-status--cancelled",
+        _ => "fin-status--cancelled"
+    };
+
+    string AccountTypeLabel(ChartOfAccountType type) => type switch
+    {
+        ChartOfAccountType.Asset => "أصل",
+        ChartOfAccountType.Liability => "التزام",
+        ChartOfAccountType.Equity => "حقوق ملكية",
+        ChartOfAccountType.Revenue => "إيراد",
+        ChartOfAccountType.Expense => "مصروف",
+        _ => type.ToString()
     };
 }
 
-<div class="financial-page financial-hub-page">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="h4 mb-0"><i class="fas fa-calculator me-1"></i> المحاسبة — شجرة الحسابات والقيود</h1>
-        <div class="d-flex gap-2">
-            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-erp">ERP</a>
-            <a class="btn btn-primary btn-sm" asp-action="CreateEntry"><i class="fas fa-plus"></i> قيد جديد</a>
-        </div>
-    </div>
+<div class="financial-page financial-hub-page financial-accounting-page">
+    <partial name="_FinancialQuickNav" />
+    <partial name="_FinancialSysHero" />
 
-    <div class="row g-4">
-        <div class="col-lg-5">
-            <h2 class="h6 text-muted">شجرة الحسابات</h2>
-            <div class="table-responsive">
-                <table class="table table-sm">
-                    <thead class="table-light"><tr><th>الرمز</th><th>الاسم</th><th>النوع</th></tr></thead>
-                    <tbody>
-                    @foreach (var a in accounts)
-                    {
-                        <tr><td>@a.Code</td><td>@a.Name</td><td>@a.AccountType</td></tr>
-                    }
-                    </tbody>
-                </table>
+    <section class="erp-source-flow" aria-label="حركة القيود هذا الشهر">
+        @foreach (var side in flowSides)
+        {
+            var rows = flow.Where(item => item.Source.Side == side).ToList();
+            <div class="erp-source-flow__group">
+                <h3>@JournalSourceCatalog.SideLabel(side)</h3>
+                @if (rows.Count == 0)
+                {
+                    <p class="small text-muted mb-0">لا قيود مرحلة.</p>
+                }
+                else
+                {
+                    <ul class="erp-source-flow__list">
+                        @foreach (var item in rows)
+                        {
+                            <li><span>@item.Source.Label</span><strong>@item.Count</strong></li>
+                        }
+                    </ul>
+                }
             </div>
+        }
+    </section>
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <section class="fin-account-panel h-100">
+                <div class="fin-account-panel__head">
+                    <h2><i class="fas fa-sitemap me-1 text-primary"></i> شجرة الحسابات</h2>
+                    <span class="text-muted small">@accounts.Count() حساب</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>الرمز</th>
+                                <th>الاسم</th>
+                                <th>النوع</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var account in accounts)
+                        {
+                            <tr>
+                                <td class="tabular-nums fw-semibold">@account.Code</td>
+                                <td>@account.Name</td>
+                                <td><span class="fin-status fin-status--draft">@AccountTypeLabel(account.AccountType)</span></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
         <div class="col-lg-7">
-            <h2 class="h6 text-muted">آخر القيود</h2>
-            <div class="table-responsive">
-                <table class="table table-sm table-hover">
-                    <thead class="table-light"><tr><th>التاريخ</th><th>الوصف</th><th>الحالة</th><th></th></tr></thead>
-                    <tbody>
-                    @foreach (var e in entries)
-                    {
-                        <tr>
-                            <td>@e.EntryDate.ToString("yyyy-MM-dd")</td>
-                            <td>@e.Description</td>
-                            <td>@StatusLabel(e.Status)</td>
-                            <td>
-                                @if (e.Status == JournalEntryStatus.Draft)
-                                {
-                                    <form asp-action="PostEntry" method="post" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@e.Id" />
-                                        <button type="submit" class="btn btn-sm btn-success">ترحيل</button>
-                                    </form>
-                                }
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
+            <section class="fin-journal-panel h-100">
+                <div class="fin-journal-panel__head">
+                    <h2><i class="fas fa-book-open me-1 text-primary"></i> آخر القيود</h2>
+                    <a class="btn btn-sm btn-primary micro-btn" asp-action="CreateEntry"><i class="fas fa-plus"></i> قيد جديد</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المصدر</th>
+                                <th>الوصف</th>
+                                <th>الحالة</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var entry in entries)
+                        {
+                            <tr>
+                                <td class="tabular-nums text-nowrap">@entry.EntryDate.ToString("yyyy-MM-dd")</td>
+                                <td>
+                                    @{
+                                        var source = JournalSourceCatalog.Describe(entry.SourceType);
+                                        string? linkController = source.Controller;
+                                        string? linkAction = source.Action;
+                                        int? linkId = source.PassSourceId && entry.SourceId is int sourceId && sourceId > 0
+                                            ? sourceId
+                                            : null;
+                                        if (entry.SourceType == JournalSourceType.InstallationRevenue
+                                            && entry.SourceId is int paymentId
+                                            && installationInvoices.TryGetValue(paymentId, out int invoiceId))
+                                        {
+                                            linkController = "SubscriberInstallationInvoices";
+                                            linkAction = "Details";
+                                            linkId = invoiceId;
+                                        }
+                                    }
+                                    @if (!string.IsNullOrEmpty(linkController) && linkId is int documentId)
+                                    {
+                                        <a asp-controller="@linkController" asp-action="@linkAction" asp-route-id="@documentId">@source.Label</a>
+                                    }
+                                    else if (!string.IsNullOrEmpty(linkController))
+                                    {
+                                        <a asp-controller="@linkController" asp-action="@linkAction">@source.Label</a>
+                                    }
+                                    else
+                                    {
+                                        <span>@source.Label</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div>@entry.Description</div>
+                                    @if (!string.IsNullOrWhiteSpace(entry.ReferenceNumber))
+                                    {
+                                        <div class="small text-muted">@entry.ReferenceNumber</div>
+                                    }
+                                </td>
+                                <td><span class="fin-status @StatusClass(entry.Status)">@StatusLabel(entry.Status)</span></td>
+                                <td class="text-end">
+                                    @if (entry.Status == JournalEntryStatus.Draft)
+                                    {
+                                        <form asp-action="PostEntry" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@entry.Id" />
+                                            <button type="submit" class="btn btn-sm btn-success micro-btn">ترحيل</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (!entries.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">لا توجد قيود بعد.</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
     </div>
 </div>

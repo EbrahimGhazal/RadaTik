@@ -64,10 +64,23 @@
 
                     @if (isSysAdmin)
                     {
+                        var companyTax = (decimal?)ViewBag.CompanyProfilePriceTaxPercentage;
+                        var catalogTax = (decimal?)ViewBag.CatalogDefaultProfilePriceTaxPercentage ?? 15m;
                         <dt class="col-sm-4">مدير الشركة:</dt>
                         <dd class="col-sm-8">@managerName</dd>
                         <dt class="col-sm-4">رصيد الشبكة:</dt>
                         <dd class="col-sm-8"><strong class="text-primary">@SyrianCurrencyHelper.FormatNew(mainBalance)</strong></dd>
+                        <dt class="col-sm-4">ضريبة البروفايل:</dt>
+                        <dd class="col-sm-8">
+                            @if (companyTax.HasValue)
+                            {
+                                <span class="badge bg-primary">@companyTax.Value.ToString("0.##")% (مخصّصة للشركة)</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">@catalogTax.ToString("0.##")% (افتراضي الكتالوج)</span>
+                            }
+                        </dd>
                     }
 
                     @if (!string.IsNullOrEmpty(Model.Notes))
@@ -191,3 +204,74 @@
         العودة
     </a>
 </div>
+
+@if (isSysAdmin && Model.ParentNetworkId == null)
+{
+    var companyTax = (decimal?)ViewBag.CompanyProfilePriceTaxPercentage;
+    var catalogTax = (decimal?)ViewBag.CatalogDefaultProfilePriceTaxPercentage ?? 15m;
+    <div class="card border-0 shadow-sm mt-3">
+        <div class="card-header bg-transparent">
+            <strong><i class="fas fa-percent text-primary me-1"></i> ضريبة سعر البروفايل للشركة</strong>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                الافتراضي من كتالوج الخدمات: <strong>@catalogTax.ToString("0.##")%</strong>.
+                اترك الحقل فارغاً أو فعّل «استخدام الافتراضي» للعودة للقيمة العامة.
+            </p>
+            <form method="post"
+                  asp-area="SystemAdmin"
+                  asp-controller="Network"
+                  asp-action="EditProfilePriceTax"
+                  class="row g-2 align-items-end"
+                  id="companyProfileTaxForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="networkId" value="@Model.Id" />
+                <input type="hidden" name="useCatalogDefault" id="useCatalogDefaultHidden" value="@(companyTax == null ? "true" : "false")" />
+                <div class="col-md-4">
+                    <label class="form-label" for="profilePriceTaxPercentage">نسبة الضريبة (%)</label>
+                    <input type="number"
+                           class="form-control"
+                           id="profilePriceTaxPercentage"
+                           name="profilePriceTaxPercentage"
+                           min="0"
+                           max="100"
+                           step="0.01"
+                           lang="en"
+                           inputmode="decimal"
+                           value="@(companyTax?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
+                           placeholder="@catalogTax.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" value="true" id="useCatalogDefault"
+                               @(companyTax == null ? "checked" : null) />
+                        <label class="form-check-label" for="useCatalogDefault">استخدام افتراضي الكتالوج</label>
+                    </div>
+                    <div class="form-text">عند الحفظ تُحدَّث ضريبة كل بروفايلات هذه الشركة تلقائياً.</div>
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> حفظ الضريبة
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var useDefault = document.getElementById('useCatalogDefault');
+            var useDefaultHidden = document.getElementById('useCatalogDefaultHidden');
+            var taxInput = document.getElementById('profilePriceTaxPercentage');
+            if (!useDefault || !useDefaultHidden || !taxInput) return;
+            function sync() {
+                useDefaultHidden.value = useDefault.checked ? 'true' : 'false';
+                taxInput.disabled = useDefault.checked;
+                if (useDefault.checked) {
+                    taxInput.value = '';
+                }
+            }
+            useDefault.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+}

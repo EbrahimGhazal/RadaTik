@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>clients repro full</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/areas/CompanyAdmin/css/area.css" />
+  <link rel="stylesheet" href="/css/brand-colors.css" />
+  <link rel="stylesheet" href="/_prod_clients-index-cards.css" />
+  <link rel="stylesheet" href="/_prod_clients-ops-list.css" />
+  <link rel="stylesheet" href="/css/primary-btn-contrast.css" />
+  <link rel="stylesheet" href="/_prod_ui-polish.css" />
+</head>
+<body class="clients-device-laptop">
+  <div class="app-container">
+    <div class="main-content">
+      <div class="page-content radtk-surface">
+        <div class="radtk-page-clients-index clients-page--declutter clients-ops-mode">
+          <div class="clients-ops-toolbar" id="clientsOpsToolbar">
+            <div class="clients-ops-toolbar__row">
+              <div class="dropdown clients-column-picker clients-ops-fields clients-fields-picker">
+                <button type="button"
+                        class="clients-fields-picker__btn"
+                        id="clientsOpsFieldsToggle"
+                        data-bs-toggle="dropdown"
+                        data-bs-auto-close="outside"
+                        data-bs-display="static"
+                        aria-expanded="false"
+                        aria-haspopup="true"
+                        aria-controls="clientsOpsFieldsMenu">
+                    <span class="clients-fields-picker__btn-icon" aria-hidden="true"><i class="fas fa-table-columns"></i></span>
+                    <span class="clients-fields-picker__btn-text">الحقول</span>
+                    <span class="clients-fields-picker__btn-meta" id="clientsFieldsVisibleCount" title="عدد الحقول الظاهرة">—</span>
+                    <i class="fas fa-chevron-down clients-fields-picker__btn-caret" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end clients-fields-panel clients-ops-dropdown column-picker-menu"
+                     id="clientsOpsFieldsMenu"
+                     aria-labelledby="clientsOpsFieldsToggle"
+                     onclick="event.stopPropagation()">
+                    <header class="clients-fields-panel__head">
+                        <div>
+                            <h3 class="clients-fields-panel__title">أعمدة الجدول</h3>
+                            <p class="clients-fields-panel__hint">حدّد ما يظهر في القائمة · يُحفظ تلقائياً</p>
+                        </div>
+                    </header>
+
+                    <div class="clients-fields-panel__quick" role="group" aria-label="إجراءات سريعة">
+                        <button type="button" class="clients-fields-chip" data-fields-quick="all" title="تحديد كل الحقول">
+                            <i class="fas fa-check-double" aria-hidden="true"></i><span>تحديد الكل</span>
+                        </button>
+                        <button type="button" class="clients-fields-chip" data-fields-quick="none" title="إلغاء كل التحديدات ما عدا الاسم">
+                            <i class="fas fa-eraser" aria-hidden="true"></i><span>مسح الكل</span>
+                        </button>
+                        <button type="button" class="clients-fields-chip" data-fields-quick="invert" title="عكس التحديد الحالي">
+                            <i class="fas fa-exchange-alt" aria-hidden="true"></i><span>عكس</span>
+                        </button>
+                    </div>
+
+                    <div class="clients-fields-panel__presets" role="group" aria-label="قوالب سريعة">
+                        <button type="button" class="clients-fields-preset is-default" data-ops-preset="ops" title="العرض التشغيلي الافتراضي">
+                            <i class="fas fa-star" aria-hidden="true"></i><span>الحقول الافتراضية</span>
+                        </button>
+                        <button type="button" class="clients-fields-preset" data-ops-preset="validity">صلاحية</button>
+                        <button type="button" class="clients-fields-preset" data-ops-preset="field">ميدان</button>
+                        <button type="button" class="clients-fields-preset" data-ops-preset="full">الكل</button>
+                    </div>
+
+                    <div class="clients-fields-panel__list" role="group" aria-label="قائمة الحقول">
+                        <p class="clients-fields-panel__group">أساسي</p>
+                        <label class="clients-fields-item is-locked">
+                            <input type="checkbox" class="column-toggle" data-col="fullName" checked disabled />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الاسم</span>
+                            <span class="clients-fields-item__tag">ثابت</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="connection" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الاتصال</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="status" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الحالة</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="server" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">السيرفر</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="serverAccount" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الحساب</span>
+                        </label>
+
+                        <p class="clients-fields-panel__group">الصلاحية</p>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="remainingDays" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">المتبقي</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="endDate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">تاريخ الانتهاء</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="startDate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">تاريخ البداية</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="lastRenewal" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">آخر تجديد</span>
+                        </label>
+
+                        <p class="clients-fields-panel__group">الاتصال والحساب</p>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="phone" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الجوال</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="speed" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">السرعة</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="dbAccount" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">حساب القاعدة</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="duplicate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">حضور متعدد</span>
+                        </label>
+
+                        <p class="clients-fields-panel__group">الموقع</p>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="receiver" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">المستقبل</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="sender" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">المرسل</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="location" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الموقع</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="building" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">البناء</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="floor" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الطابق</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="powerSource" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">الكهرباء</span>
+                        </label>
+                        <label class="clients-fields-item">
+                            <input type="checkbox" class="column-toggle" data-col="createdDate" />
+                            <span class="clients-fields-item__box" aria-hidden="true"></span>
+                            <span class="clients-fields-item__label">تاريخ الإضافة</span>
+                        </label>
+                    </div>
+
+                    <footer class="clients-fields-panel__foot">
+                        <button type="button" class="clients-fields-reset" id="btnResetClientsColumnLayout">
+                            <i class="fas fa-undo" aria-hidden="true"></i>
+                            <span>إعادة الحقول الافتراضية</span>
+                        </button>
+                    </footer>
+                </div>
+            </div>
+            
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-body clients-table-wrap">
+              <div class="table-container table-responsive clients-table-scroll" id="clientsTableScroll">
+                <table class="table table-sm table-compact radtk-data-table radtk-data-table--cards hide-col-phone hide-col-connection" id="clientsTable">
+                  <thead>
+                    <tr>
+                      <th class="clients-select-col"></th>
+                      <th data-col="fullName">الاسم</th>
+                      <th data-col="phone">الجوال</th>
+                      <th data-col="location">الموقع</th>
+                      <th data-col="connection">الاتصال</th>
+                      <th class="clients-actions-col">إجراء</th>
+                    </tr>
+                  </thead>
+                  <tbody id="clientsIndexTbody" data-matched-count="40" data-page="1" data-page-size="40" data-total-count="513">
+                    <tr class="client-row" data-client-id="1" data-client-name="test1" data-active="true" data-connected="true" data-search="test1">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="1" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">test1</span></div><div class="client-sid">#095950001</div><div class="client-ops-meta"><code class="client-ops-account">user1</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000001</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="2" data-client-name="test" data-active="true" data-connected="true" data-search="test">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="2" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">test</span></div><div class="client-sid">#095950002</div><div class="client-ops-meta"><code class="client-ops-account">user2</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000002</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="3" data-client-name="عميل 3" data-active="true" data-connected="true" data-search="عميل 3">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="3" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 3</span></div><div class="client-sid">#095950003</div><div class="client-ops-meta"><code class="client-ops-account">user3</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000003</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="4" data-client-name="عميل 4" data-active="true" data-connected="true" data-search="عميل 4">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="4" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 4</span></div><div class="client-sid">#095950004</div><div class="client-ops-meta"><code class="client-ops-account">user4</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000004</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="5" data-client-name="عميل 5" data-active="true" data-connected="true" data-search="عميل 5">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="5" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 5</span></div><div class="client-sid">#095950005</div><div class="client-ops-meta"><code class="client-ops-account">user5</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000005</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="6" data-client-name="عميل 6" data-active="true" data-connected="true" data-search="عميل 6">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="6" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 6</span></div><div class="client-sid">#095950006</div><div class="client-ops-meta"><code class="client-ops-account">user6</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000006</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="7" data-client-name="عميل 7" data-active="true" data-connected="true" data-search="عميل 7">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="7" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 7</span></div><div class="client-sid">#095950007</div><div class="client-ops-meta"><code class="client-ops-account">user7</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000007</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="8" data-client-name="عميل 8" data-active="true" data-connected="true" data-search="عميل 8">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="8" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 8</span></div><div class="client-sid">#095950008</div><div class="client-ops-meta"><code class="client-ops-account">user8</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000008</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="9" data-client-name="عميل 9" data-active="true" data-connected="true" data-search="عميل 9">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="9" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 9</span></div><div class="client-sid">#095950009</div><div class="client-ops-meta"><code class="client-ops-account">user9</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000009</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="10" data-client-name="عميل 10" data-active="true" data-connected="true" data-search="عميل 10">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="10" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 10</span></div><div class="client-sid">#095950010</div><div class="client-ops-meta"><code class="client-ops-account">user10</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000010</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="11" data-client-name="عميل 11" data-active="true" data-connected="true" data-search="عميل 11">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="11" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 11</span></div><div class="client-sid">#095950011</div><div class="client-ops-meta"><code class="client-ops-account">user11</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000011</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="12" data-client-name="عميل 12" data-active="true" data-connected="true" data-search="عميل 12">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="12" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 12</span></div><div class="client-sid">#095950012</div><div class="client-ops-meta"><code class="client-ops-account">user12</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000012</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="13" data-client-name="عميل 13" data-active="true" data-connected="true" data-search="عميل 13">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="13" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 13</span></div><div class="client-sid">#095950013</div><div class="client-ops-meta"><code class="client-ops-account">user13</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000013</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="14" data-client-name="عميل 14" data-active="true" data-connected="true" data-search="عميل 14">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="14" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 14</span></div><div class="client-sid">#095950014</div><div class="client-ops-meta"><code class="client-ops-account">user14</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000014</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="15" data-client-name="عميل 15" data-active="true" data-connected="true" data-search="عميل 15">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="15" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 15</span></div><div class="client-sid">#095950015</div><div class="client-ops-meta"><code class="client-ops-account">user15</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000015</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="16" data-client-name="عميل 16" data-active="true" data-connected="true" data-search="عميل 16">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="16" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 16</span></div><div class="client-sid">#095950016</div><div class="client-ops-meta"><code class="client-ops-account">user16</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000016</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="17" data-client-name="عميل 17" data-active="true" data-connected="true" data-search="عميل 17">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="17" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 17</span></div><div class="client-sid">#095950017</div><div class="client-ops-meta"><code class="client-ops-account">user17</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000017</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="18" data-client-name="عميل 18" data-active="true" data-connected="true" data-search="عميل 18">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="18" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 18</span></div><div class="client-sid">#095950018</div><div class="client-ops-meta"><code class="client-ops-account">user18</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000018</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="19" data-client-name="عميل 19" data-active="true" data-connected="true" data-search="عميل 19">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="19" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 19</span></div><div class="client-sid">#095950019</div><div class="client-ops-meta"><code class="client-ops-account">user19</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000019</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="20" data-client-name="عميل 20" data-active="true" data-connected="true" data-search="عميل 20">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="20" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 20</span></div><div class="client-sid">#095950020</div><div class="client-ops-meta"><code class="client-ops-account">user20</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000020</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="21" data-client-name="عميل 21" data-active="true" data-connected="true" data-search="عميل 21">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="21" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 21</span></div><div class="client-sid">#095950021</div><div class="client-ops-meta"><code class="client-ops-account">user21</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000021</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="22" data-client-name="عميل 22" data-active="true" data-connected="true" data-search="عميل 22">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="22" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 22</span></div><div class="client-sid">#095950022</div><div class="client-ops-meta"><code class="client-ops-account">user22</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000022</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="23" data-client-name="عميل 23" data-active="true" data-connected="true" data-search="عميل 23">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="23" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 23</span></div><div class="client-sid">#095950023</div><div class="client-ops-meta"><code class="client-ops-account">user23</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000023</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="24" data-client-name="عميل 24" data-active="true" data-connected="true" data-search="عميل 24">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="24" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 24</span></div><div class="client-sid">#095950024</div><div class="client-ops-meta"><code class="client-ops-account">user24</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000024</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="25" data-client-name="عميل 25" data-active="true" data-connected="true" data-search="عميل 25">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="25" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 25</span></div><div class="client-sid">#095950025</div><div class="client-ops-meta"><code class="client-ops-account">user25</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000025</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="26" data-client-name="عميل 26" data-active="true" data-connected="true" data-search="عميل 26">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="26" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 26</span></div><div class="client-sid">#095950026</div><div class="client-ops-meta"><code class="client-ops-account">user26</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000026</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="27" data-client-name="عميل 27" data-active="true" data-connected="true" data-search="عميل 27">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="27" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 27</span></div><div class="client-sid">#095950027</div><div class="client-ops-meta"><code class="client-ops-account">user27</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000027</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="28" data-client-name="عميل 28" data-active="true" data-connected="true" data-search="عميل 28">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="28" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 28</span></div><div class="client-sid">#095950028</div><div class="client-ops-meta"><code class="client-ops-account">user28</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000028</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="29" data-client-name="عميل 29" data-active="true" data-connected="true" data-search="عميل 29">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="29" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 29</span></div><div class="client-sid">#095950029</div><div class="client-ops-meta"><code class="client-ops-account">user29</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000029</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="30" data-client-name="عميل 30" data-active="true" data-connected="true" data-search="عميل 30">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="30" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 30</span></div><div class="client-sid">#095950030</div><div class="client-ops-meta"><code class="client-ops-account">user30</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000030</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="31" data-client-name="عميل 31" data-active="true" data-connected="true" data-search="عميل 31">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="31" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 31</span></div><div class="client-sid">#095950031</div><div class="client-ops-meta"><code class="client-ops-account">user31</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000031</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="32" data-client-name="عميل 32" data-active="true" data-connected="true" data-search="عميل 32">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="32" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 32</span></div><div class="client-sid">#095950032</div><div class="client-ops-meta"><code class="client-ops-account">user32</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000032</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="33" data-client-name="عميل 33" data-active="true" data-connected="true" data-search="عميل 33">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="33" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 33</span></div><div class="client-sid">#095950033</div><div class="client-ops-meta"><code class="client-ops-account">user33</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000033</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="34" data-client-name="عميل 34" data-active="true" data-connected="true" data-search="عميل 34">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="34" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 34</span></div><div class="client-sid">#095950034</div><div class="client-ops-meta"><code class="client-ops-account">user34</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000034</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="35" data-client-name="عميل 35" data-active="true" data-connected="true" data-search="عميل 35">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="35" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 35</span></div><div class="client-sid">#095950035</div><div class="client-ops-meta"><code class="client-ops-account">user35</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000035</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="36" data-client-name="عميل 36" data-active="true" data-connected="true" data-search="عميل 36">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="36" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 36</span></div><div class="client-sid">#095950036</div><div class="client-ops-meta"><code class="client-ops-account">user36</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000036</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="37" data-client-name="عميل 37" data-active="true" data-connected="true" data-search="عميل 37">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="37" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 37</span></div><div class="client-sid">#095950037</div><div class="client-ops-meta"><code class="client-ops-account">user37</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000037</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="38" data-client-name="عميل 38" data-active="true" data-connected="true" data-search="عميل 38">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="38" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 38</span></div><div class="client-sid">#095950038</div><div class="client-ops-meta"><code class="client-ops-account">user38</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000038</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="39" data-client-name="عميل 39" data-active="true" data-connected="true" data-search="عميل 39">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="39" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 39</span></div><div class="client-sid">#095950039</div><div class="client-ops-meta"><code class="client-ops-account">user39</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000039</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr><tr class="client-row" data-client-id="40" data-client-name="عميل 40" data-active="true" data-connected="true" data-search="عميل 40">
+      <td class="clients-select-cell"><label class="clients-select-hit"><input type="checkbox" class="form-check-input client-select-check" value="40" /></label></td>
+      <td data-col="fullName" data-label="الاسم الكامل"><div class="client-info"><div class="client-avatar online">T</div><div class="client-info-text"><div class="client-name"><span class="client-name__text">عميل 40</span></div><div class="client-sid">#095950040</div><div class="client-ops-meta"><code class="client-ops-account">user40</code><span class="client-ops-profile">باقة</span></div></div></div></td>
+      <td data-col="phone">0999000040</td>
+      <td data-col="location">-</td>
+      <td data-col="connection">متصل</td>
+      <td class="clients-actions-cell"><button type="button" class="clients-ops-open-drawer">فتح</button></td>
+    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    window.currentFilter = 'all';
+    function placeClientsToolbarPanel(toggle, menu) {
+      if (!toggle || !menu) return;
+      const rect = toggle.getBoundingClientRect();
+      const width = Math.min(320, Math.max(280, window.innerWidth - 16));
+      let left = rect.right - width;
+      left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+      let top = rect.bottom + 8;
+      menu.style.setProperty('position', 'fixed', 'important');
+      menu.style.setProperty('width', width + 'px', 'important');
+      menu.style.setProperty('max-width', width + 'px', 'important');
+      menu.style.setProperty('left', left + 'px', 'important');
+      menu.style.setProperty('right', 'auto', 'important');
+      menu.style.setProperty('top', top + 'px', 'important');
+      menu.style.setProperty('bottom', 'auto', 'important');
+      menu.style.setProperty('transform', 'none', 'important');
+      menu.style.setProperty('z-index', '5000', 'important');
+    }
+    const toggle = document.getElementById('clientsOpsFieldsToggle');
+    const menuEl = document.getElementById('clientsOpsFieldsMenu');
+    toggle.addEventListener('show.bs.dropdown', function () {
+      document.getElementById('clientsOpsToolbar').classList.add('is-menu-open');
+      placeClientsToolbarPanel(toggle, menuEl);
+    });
+    toggle.addEventListener('shown.bs.dropdown', function () {
+      placeClientsToolbarPanel(toggle, menuEl);
+    });
+  </script>
+  <script src="/_prod_clients-ops-list.js"></script>
+</body>
+</html>

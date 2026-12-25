@@ -27,7 +27,7 @@ public class MikroTikTrafficController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(int? serverId)
+    public async Task<IActionResult> Index(int? serverId, string? username)
     {
         var user = await _userManager.GetUserAsync(User);
         if (user?.NetworkId is not int mainNetId)
@@ -66,6 +66,7 @@ public class MikroTikTrafficController : Controller
             servers,
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         ViewBag.InitialServerId = initial;
+        ViewBag.FocusUserName = string.IsNullOrWhiteSpace(username) ? null : username.Trim();
 
         return View("~/Areas/CompanyAdmin/Views/MikroTikTraffic/Index.cshtml", servers);
     }

@@ -612,10 +612,12 @@ public sealed class CalibrationSessionStore : ICalibrationSessionStore
     public static string NewCode()
     {
         const string alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-        Span<char> chars = stackalloc char[6];
+        Span<char> chars = stackalloc char[10];
+        Span<byte> bytes = stackalloc byte[10];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
         for (int i = 0; i < chars.Length; i++)
         {
-            chars[i] = alphabet[Random.Shared.Next(alphabet.Length)];
+            chars[i] = alphabet[bytes[i] % alphabet.Length];
         }
 
         return new string(chars);

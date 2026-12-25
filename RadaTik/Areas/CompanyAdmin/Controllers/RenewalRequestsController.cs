@@ -109,6 +109,8 @@ public class RenewalRequestsController : Controller
                 await _mikroTikService.RenewPPPoESubscription(client.UserName, client.MikroTikServerId.Value, newExp);
             }
             client.AccountExpirationDate = newExp;
+            client.IsActive = true;
+            client.ConnectionStatus = "مفعل";
             client.LastUpdated = DateTime.Now;
 
             request.Status = CollectionPointRenewalStatus.Approved;

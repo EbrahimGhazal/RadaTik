@@ -19,4 +19,15 @@ public class HealthEndpointIntegrationTests : IClassFixture<RadaTikWebApplicatio
         using HttpResponseMessage response = await client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
+
+    [Fact]
+    public async Task HealthEndpoint_BodyIndicatesHealthy()
+    {
+        using HttpClient client = _factory.CreateClient();
+        using HttpResponseMessage response = await client.GetAsync("/health");
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Healthy", body);
+        Assert.DoesNotContain("Sql", body, StringComparison.OrdinalIgnoreCase);
+    }
 }

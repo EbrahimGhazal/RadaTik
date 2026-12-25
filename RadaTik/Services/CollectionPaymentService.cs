@@ -135,7 +135,7 @@ public sealed class CollectionPaymentService : ICollectionPaymentService
         decimal amountDueAccount,
         decimal? exchangeRate)
     {
-        if (amountDueAccount < 0.01m)
+        if (!MoneyAmount.TryCreate(amountDueAccount, accountCurrency).IsSuccess)
         {
             return CollectionRenewalQuote.Fail("المبلغ المستحق غير صالح.");
         }

@@ -28,7 +28,24 @@ public static class SystemAdminDatabaseBootstrap
             return;
         }
 
-        SystemAdminBootstrapIdentityValues identity = SystemAdminBootstrapIdentityValues.Create();
+        string? bootstrapPassword = SystemAdminBootstrapDefaults.ResolveBootstrapPassword();
+        if (string.IsNullOrWhiteSpace(bootstrapPassword) && !resetPasswordIfExists)
+        {
+            logger.LogWarning(
+                "تخطي إنشاء مدير النظام عبر SQL: عيّن {PasswordVariable} عند الحاجة لإنشاء الحساب لأول مرة.",
+                SystemAdminBootstrapDefaults.PasswordEnvironmentVariable);
+            return;
+        }
+
+        if (resetPasswordIfExists && string.IsNullOrWhiteSpace(bootstrapPassword))
+        {
+            logger.LogError(
+                "تعذر إعادة تعيين كلمة مرور مدير النظام: {PasswordVariable} غير معيّن.",
+                SystemAdminBootstrapDefaults.PasswordEnvironmentVariable);
+            return;
+        }
+
+        SystemAdminBootstrapIdentityValues identity = SystemAdminBootstrapIdentityValues.Create(bootstrapPassword);
 
         try
         {

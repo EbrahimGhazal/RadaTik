@@ -1,6 +1,11 @@
 @model RadaTik.ViewModels.Account.RegisterViewModel
 @{
-    ViewData["Title"] = "إنشاء حساب مدير شبكة";
+    bool isCompanyApp = string.Equals(
+        ViewData["NativeApp"] as string,
+        RadaTik.Security.NativeAppContext.Company,
+        StringComparison.OrdinalIgnoreCase);
+    string roleLabel = isCompanyApp ? "مدير شركة" : "مدير شبكة";
+    ViewData["Title"] = "إنشاء حساب " + roleLabel;
     ViewData["BodyClass"] = "login-page register-page login-page--radatik-spa-identity register-page--radatik-spa-identity";
     Layout = "~/Views/Shared/_AuthLayout.cshtml";
 }
@@ -17,21 +22,22 @@
                 <div class="login-brand-inner">
                     @{
                         ViewData["RtBrandVariant"] = "auth";
+                        ViewData["RtBrandOn"] = "dual";
                     }
                     <partial name="_RadaTikBrandLogo" />
                 </div>
             </div>
-            <p class="login-subtitle login-subtitle--muted">إنشاء حساب مدير شبكة · الخطوة الأولى لإدارة شبكتك</p>
+            <p class="login-subtitle login-subtitle--muted">إنشاء حساب @roleLabel · ثلاث خطوات قصيرة</p>
         </div>
 
         <div class="login-body">
             <div class="rt-register-info" role="note">
                 <i class="fas fa-info-circle" aria-hidden="true"></i>
-                <span><strong>ملاحظة:</strong> سيتم إرسال طلبك للمراجعة من قبل الإدارة. بعد الموافقة على طلبك، سيتم إنشاء حسابك وستتمكن من تسجيل الدخول وإنشاء شبكتك الخاصة.</span>
+                <span><strong>بعد الموافقة</strong> تسير التهيئة بالترتيب: كلمة المرور، إنشاء الشركة، تمويل المحفظة، إعدادات الشركة، قيد رأس المال، الأبراج والباقات، ثم التشغيل.</span>
             </div>
             <div class="rt-register-info" role="note">
                 <i class="fas fa-user-check" aria-hidden="true"></i>
-                <span><strong>تأكيد ملاحظة:</strong> @RadaTik.Security.UserNameRules.AllowedHint</span>
+                <span><strong>اسم المستخدم:</strong> @RadaTik.Security.UserNameRules.AllowedHint</span>
             </div>
 
             @if (TempData["Error"] != null)
@@ -58,95 +64,113 @@
                 </div>
             }
 
-            <form asp-action="RegisterNetworkAdmin" asp-controller="Account" asp-route-area="" method="post" novalidate>
+            <ol class="rt-reg-steps" id="registerSteps" aria-label="خطوات إنشاء الحساب">
+                <li class="is-current" data-reg-marker="1"><span>1</span> الهوية</li>
+                <li data-reg-marker="2"><span>2</span> الدخول</li>
+                <li data-reg-marker="3"><span>3</span> كلمة المرور</li>
+            </ol>
+
+            <form asp-action="RegisterNetworkAdmin" asp-controller="Account" asp-route-area="" method="post" novalidate id="registerAdminForm">
+                <partial name="_PublicFormGuard" />
                 <div asp-validation-summary="ModelOnly" class="validation-error"></div>
 
-                <div class="form-group">
-                    <label asp-for="UserName" class="form-label">اسم المستخدم <span class="text-danger">*</span></label>
-                    <div class="input-wrapper">
-                        <input asp-for="UserName"
-                               class="form-control rt-input"
-                               placeholder="مثال: company_admin"
-                               autocomplete="username"
-                               autocapitalize="none"
-                               autocorrect="off"
-                               spellcheck="false"
-                               inputmode="latin"
-                               pattern="[A-Za-z0-9._-]+"
-                               title="@RadaTik.Security.UserNameRules.AllowedHint"
-                               dir="ltr" />
-                        <i class="fas fa-user"></i>
+                <div class="rt-reg-panel is-active" data-reg-step="1">
+                    <div class="form-group">
+                        <label asp-for="FullName" class="form-label">الاسم الكامل</label>
+                        <div class="input-wrapper">
+                            <input asp-for="FullName" class="form-control rt-input" placeholder="أدخل الاسم الكامل" />
+                            <i class="fas fa-id-card"></i>
+                        </div>
+                        <span asp-validation-for="FullName" class="validation-error"></span>
                     </div>
-                    <div class="form-text">@RadaTik.Security.UserNameRules.AllowedHint</div>
-                    <span asp-validation-for="UserName" class="validation-error"></span>
+
+                    <div class="form-group">
+                        <label asp-for="PhoneNumber" class="form-label">رقم الهاتف</label>
+                        <div class="input-wrapper">
+                            <input asp-for="PhoneNumber" class="form-control rt-input" placeholder="أدخل رقم الهاتف" />
+                            <i class="fas fa-phone"></i>
+                        </div>
+                        <span asp-validation-for="PhoneNumber" class="validation-error"></span>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label asp-for="Email" class="form-label">البريد الإلكتروني <span class="text-danger">*</span></label>
-                    <div class="input-wrapper">
-                        <input asp-for="Email" class="form-control rt-input" type="email" placeholder="أدخل البريد الإلكتروني" autocomplete="email" />
-                        <i class="fas fa-envelope"></i>
+                <div class="rt-reg-panel" data-reg-step="2">
+                    <div class="form-group">
+                        <label asp-for="UserName" class="form-label">اسم المستخدم <span class="text-danger">*</span></label>
+                        <div class="input-wrapper">
+                            <input asp-for="UserName"
+                                   class="form-control rt-input"
+                                   placeholder="مثال: company_admin"
+                                   autocomplete="username"
+                                   autocapitalize="none"
+                                   autocorrect="off"
+                                   spellcheck="false"
+                                   inputmode="latin"
+                                   pattern="[A-Za-z0-9._-]+"
+                                   title="@RadaTik.Security.UserNameRules.AllowedHint"
+                                   dir="ltr" />
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <div class="form-text">@RadaTik.Security.UserNameRules.AllowedHint</div>
+                        <span asp-validation-for="UserName" class="validation-error"></span>
                     </div>
-                    <span asp-validation-for="Email" class="validation-error"></span>
+
+                    <div class="form-group">
+                        <label asp-for="Email" class="form-label">البريد الإلكتروني <span class="text-danger">*</span></label>
+                        <div class="input-wrapper">
+                            <input asp-for="Email" class="form-control rt-input" type="email" placeholder="أدخل البريد الإلكتروني" autocomplete="email" />
+                            <i class="fas fa-envelope"></i>
+                        </div>
+                        <span asp-validation-for="Email" class="validation-error"></span>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label asp-for="FullName" class="form-label">الاسم الكامل</label>
-                    <div class="input-wrapper">
-                        <input asp-for="FullName" class="form-control rt-input" placeholder="أدخل الاسم الكامل" />
-                        <i class="fas fa-id-card"></i>
+                <div class="rt-reg-panel" data-reg-step="3">
+                    <div class="form-group">
+                        <label asp-for="Password" class="form-label">كلمة المرور <span class="text-danger">*</span></label>
+                        <div class="sp-password-field-wrap">
+                            <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                            <input asp-for="Password" class="form-control rt-input" autocomplete="new-password" minlength="8" />
+                            <button type="button" class="sp-password-toggle" data-sp-toggle-password="Password" aria-label="إظهار كلمة المرور" aria-pressed="false">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="Password" class="validation-error"></span>
                     </div>
-                    <span asp-validation-for="FullName" class="validation-error"></span>
+
+                    <div class="form-group">
+                        <label asp-for="ConfirmPassword" class="form-label">تأكيد كلمة المرور <span class="text-danger">*</span></label>
+                        <div class="sp-password-field-wrap">
+                            <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                            <input asp-for="ConfirmPassword" class="form-control rt-input" autocomplete="new-password" minlength="8" />
+                            <button type="button" class="sp-password-toggle" data-sp-toggle-password="ConfirmPassword" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="ConfirmPassword" class="validation-error"></span>
+                    </div>
+
+                    @{
+                        ViewData["SpRulesMinLength"] = 8;
+                        ViewData["SpRulesPasswordFieldId"] = "Password";
+                        ViewData["SpRulesUserNameFieldId"] = "UserName";
+                        ViewData["SpRulesEmailFieldId"] = "Email";
+                        ViewData["SpRulesInteractive"] = true;
+                        ViewData["SpRulesPanelId"] = "registerNetworkAdminPasswordRules";
+                        ViewData["SpRulesSubtitle"] = "مطلوبة لإنشاء حساب " + roleLabel;
+                    }
+                    <partial name="_StrongPasswordRulesPanel" />
                 </div>
 
-                <div class="form-group">
-                    <label asp-for="PhoneNumber" class="form-label">رقم الهاتف</label>
-                    <div class="input-wrapper">
-                        <input asp-for="PhoneNumber" class="form-control rt-input" placeholder="أدخل رقم الهاتف" />
-                        <i class="fas fa-phone"></i>
-                    </div>
-                    <span asp-validation-for="PhoneNumber" class="validation-error"></span>
+                <p class="text-danger small mb-2" id="registerStepError" role="alert"></p>
+                <div class="rt-reg-nav">
+                    <button type="button" class="btn btn-outline-secondary" id="registerPrev">السابق</button>
+                    <button type="button" class="btn btn-primary rt-btn-submit" id="registerNext">التالي</button>
+                    <button type="submit" class="btn btn-primary rt-btn-submit" id="registerSubmit">
+                        <i class="fas fa-user-plus"></i>
+                        إرسال الطلب
+                    </button>
                 </div>
-
-                <div class="form-group">
-                    <label asp-for="Password" class="form-label">كلمة المرور <span class="text-danger">*</span></label>
-                    <div class="sp-password-field-wrap">
-                        <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
-                        <input asp-for="Password" class="form-control rt-input" autocomplete="new-password" minlength="8" />
-                        <button type="button" class="sp-password-toggle" data-sp-toggle-password="Password" aria-label="إظهار كلمة المرور" aria-pressed="false">
-                            <i class="fas fa-eye" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                    <span asp-validation-for="Password" class="validation-error"></span>
-                </div>
-
-                <div class="form-group">
-                    <label asp-for="ConfirmPassword" class="form-label">تأكيد كلمة المرور <span class="text-danger">*</span></label>
-                    <div class="sp-password-field-wrap">
-                        <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
-                        <input asp-for="ConfirmPassword" class="form-control rt-input" autocomplete="new-password" minlength="8" />
-                        <button type="button" class="sp-password-toggle" data-sp-toggle-password="ConfirmPassword" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">
-                            <i class="fas fa-eye" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                    <span asp-validation-for="ConfirmPassword" class="validation-error"></span>
-                </div>
-
-                @{
-                    ViewData["SpRulesMinLength"] = 8;
-                    ViewData["SpRulesPasswordFieldId"] = "Password";
-                    ViewData["SpRulesUserNameFieldId"] = "UserName";
-                    ViewData["SpRulesEmailFieldId"] = "Email";
-                    ViewData["SpRulesInteractive"] = true;
-                    ViewData["SpRulesPanelId"] = "registerNetworkAdminPasswordRules";
-                    ViewData["SpRulesSubtitle"] = "مطلوبة لإنشاء حساب مدير شبكة جديد";
-                }
-                <partial name="_StrongPasswordRulesPanel" />
-
-                <button type="submit" class="btn btn-primary rt-btn-submit">
-                    <i class="fas fa-user-plus"></i>
-                    إنشاء الحساب
-                </button>
 
                 <a href="@Url.RouteUrl("reglog-login")" class="btn-register-outline">
                     <i class="fas fa-arrow-right"></i>
@@ -157,7 +181,7 @@
         </div>
 
         <div class="login-footer">
-            <p class="login-footer-copy">© @DateTime.Now.Year RadaTik — نظام إدارة مزود خدمة الإنترنت</p>
+            <p class="login-footer-copy">© @AppClock.Now.Year RadaTik — نظام إدارة مزود خدمة الإنترنت</p>
             <div class="login-footer-links">
                 <a class="back-link back-link--emphasis" asp-route="reglog-login">تسجيل الدخول</a>
                 <span class="login-footer-sep">·</span>
@@ -170,4 +194,102 @@
 @section Scripts {
     @await Html.PartialAsync("_ValidationScriptsPartial")
     <partial name="_StrongPasswordRulesScripts" />
+    <script>
+        (function () {
+            const form = document.getElementById('registerAdminForm');
+            if (!form) return;
+            const panels = [...form.querySelectorAll('[data-reg-step]')];
+            const markers = [...document.querySelectorAll('#registerSteps [data-reg-marker]')];
+            const prev = document.getElementById('registerPrev');
+            const next = document.getElementById('registerNext');
+            const submit = document.getElementById('registerSubmit');
+            const error = document.getElementById('registerStepError');
+            const fieldStep = { FullName: 1, PhoneNumber: 1, UserName: 2, Email: 2, Password: 3, ConfirmPassword: 3 };
+
+            function firstInvalidStep() {
+                let found = 0;
+                form.querySelectorAll('[data-valmsg-for]').forEach(span => {
+                    if (found || !span.textContent.trim()) return;
+                    found = fieldStep[span.getAttribute('data-valmsg-for')] || 0;
+                });
+                if (!found && form.querySelector('.validation-summary-errors, .validation-error:not(:empty)')) {
+                    const summary = form.querySelector('[data-valmsg-summary], .validation-summary-errors');
+                    if (summary && summary.textContent.trim()) found = 3;
+                }
+                return found;
+            }
+
+            function show(step) {
+                panels.forEach(panel => panel.classList.toggle('is-active', Number(panel.dataset.regStep) === step));
+                markers.forEach(marker => {
+                    const n = Number(marker.dataset.regMarker);
+                    marker.classList.toggle('is-current', n === step);
+                    marker.classList.toggle('is-done', n < step);
+                });
+                if (prev) prev.hidden = step <= 1;
+                if (next) next.hidden = step >= 3;
+                if (submit) submit.hidden = step < 3;
+                if (error) error.textContent = '';
+            }
+
+            function valueOf(name) {
+                const field = form.querySelector('[name="' + name + '"]');
+                return field ? field.value.trim() : '';
+            }
+
+            function validate(step) {
+                if (step === 1 && !valueOf('FullName')) return 'أدخل الاسم الكامل للمتابعة.';
+                if (step === 2) {
+                    const userName = valueOf('UserName');
+                    if (!userName) return 'اسم المستخدم مطلوب.';
+                    if (!/^[A-Za-z0-9._-]+$/.test(userName)) return 'اسم المستخدم بالإنجليزية فقط وبدون فراغات.';
+                    const email = valueOf('Email');
+                    if (!email || email.indexOf('@@') < 0) return 'أدخل بريداً إلكترونياً صحيحاً.';
+                }
+                if (step === 3) {
+                    const password = valueOf('Password');
+                    const confirm = valueOf('ConfirmPassword');
+                    if (password.length < 8) return 'كلمة المرور 8 أحرف على الأقل.';
+                    if (password !== confirm) return 'تأكيد كلمة المرور غير مطابق.';
+                }
+                return '';
+            }
+
+            prev?.addEventListener('click', () => {
+                const current = Number(panels.find(panel => panel.classList.contains('is-active'))?.dataset.regStep || '1');
+                show(Math.max(1, current - 1));
+            });
+            next?.addEventListener('click', () => {
+                const current = Number(panels.find(panel => panel.classList.contains('is-active'))?.dataset.regStep || '1');
+                const problem = validate(current);
+                if (problem) {
+                    if (error) error.textContent = problem;
+                    return;
+                }
+                show(Math.min(3, current + 1));
+            });
+            markers.forEach(marker => {
+                marker.addEventListener('click', () => {
+                    const target = Number(marker.dataset.regMarker);
+                    const current = Number(panels.find(panel => panel.classList.contains('is-active'))?.dataset.regStep || '1');
+                    if (target < current) show(target);
+                });
+            });
+
+            form.addEventListener('submit', (event) => {
+                for (let step = 1; step <= 3; step++) {
+                    const problem = validate(step);
+                    if (problem) {
+                        event.preventDefault();
+                        show(step);
+                        if (error) error.textContent = problem;
+                        return;
+                    }
+                }
+            });
+
+            const invalid = firstInvalidStep();
+            show(invalid || 1);
+        })();
+    </script>
 }

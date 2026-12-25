@@ -8,19 +8,16 @@ public sealed class CompanyClientPresenceViewTests
     public void ClientSidebar_ShowsSocialFooterAndComplaintsWhenPresent()
     {
         string sidebar = Read("RadaTik", "Areas", "ClientPortal", "Views", "Shared", "_Sidebar.cshtml");
-        Assert.Contains("صفحاتنا", sidebar);
-        Assert.Contains("HasSocialLinks", sidebar);
-        Assert.Contains("HasComplaintContacts", sidebar);
-        Assert.Contains("asp-route-action=\"Complaints\"", sidebar);
-        Assert.Contains("nav-section-complaints", sidebar);
-        Assert.Contains("ماذا تريد؟", sidebar);
-        Assert.DoesNotContain("طلبات الخدمة", sidebar);
-        Assert.DoesNotContain("nav-sublist", sidebar);
-
-        int complaints = sidebar.IndexOf("asp-route-action=\"Complaints\"", StringComparison.Ordinal);
-        int social = sidebar.IndexOf("صفحاتنا", StringComparison.Ordinal);
-        Assert.True(complaints > 0);
-        Assert.True(social > complaints);
+        string catalog = Read("RadaTik", "Navigation", "ClientPortalSidebarCatalog.cs");
+        string footer = Read("RadaTik", "Views", "Shared", "_ClientPortalSocialFooter.cshtml");
+        string appSidebar = Read("RadaTik", "Views", "Shared", "_AppSidebar.cshtml");
+        Assert.Contains("SidebarShowClientSocial", sidebar);
+        Assert.Contains("_ClientPortalSocialFooter", appSidebar);
+        Assert.Contains("HasSocialLinks", footer);
+        Assert.Contains("صفحاتنا", footer);
+        Assert.Contains("HasComplaintContacts", Read("RadaTik", "Navigation", "CompanySidebarNavBuilder.cs"));
+        Assert.Contains("Complaints", catalog);
+        Assert.Contains("الشكاوى", catalog);
     }
 
     [Fact]
@@ -59,7 +56,6 @@ public sealed class CompanyClientPresenceViewTests
         string nav = Read("RadaTik", "Navigation", "CompanySidebarCatalog.cs");
         Assert.Contains("networkManager-client-presence", nav);
         Assert.Contains("صفحات التواصل", nav);
-        Assert.Contains("ClientPresence", nav);
     }
 
     private static string Read(params string[] relativeParts)

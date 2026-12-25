@@ -12,6 +12,7 @@ namespace RadaTik.Controllers;
 [ApiController]
 [Route("api/manager/traffic")]
 [Authorize(Roles = RoleNames.NetworkAdministrator)]
+[IgnoreAntiforgeryToken] // JSON API reads; state changes go through MVC forms with antiforgery
 public class ManagerTrafficApiController : ControllerBase
 {
     private sealed record ServerIdNameRow(int Id, string? Name);

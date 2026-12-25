@@ -7,11 +7,14 @@
     var monthNames = new[] { "", "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر" };
 }
 
-<div class="emp-payroll-page">
-    <div class="page-header mb-3">
-        <h1 class="page-title"><i class="fas fa-money-check-alt"></i> @ViewData["Title"]</h1>
-        <p class="text-muted mb-0">@companyName — @(readOnly ? "عرض فقط حسب صلاحياتك" : "")</p>
-    </div>
+@{
+    ViewBag.FinancialHeroIcon = "fas fa-money-check-alt";
+    ViewBag.FinancialNavGroupLabel = "التشغيل والرواتب";
+    ViewBag.FinancialHeroSubtitle = companyName + (readOnly ? " — عرض فقط حسب صلاحياتك" : "");
+}
+<div class="financial-page financial-hub-page emp-payroll-page">
+    <partial name="_EmployeeFinancialNav" />
+    <partial name="_EmployeeFinancialHero" />
 
     <div class="d-flex gap-2 flex-wrap align-items-end mb-3">
         <form method="get" asp-action="Index" class="d-flex gap-2 align-items-end">

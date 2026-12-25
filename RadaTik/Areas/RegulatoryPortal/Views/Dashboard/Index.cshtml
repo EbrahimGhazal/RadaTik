@@ -1,0 +1,63 @@
+@model RadaTik.Services.Regulatory.RegulatoryPortalDashboard
+@{
+    ViewData["Title"] = "بوابة الهيئة الناظمة";
+}
+
+<div class="container-fluid py-3" style="max-width:1000px">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-landmark"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@Model.DisplayLabel</h1>
+                <p class="sys-hero-subtitle mb-0">عرض قراءة فقط لشركة @Model.CompanyName وفق سياسة الإفصاح التي حددها مدير الشركة.</p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <span class="sys-hero-chip"><i class="fas fa-eye"></i> قراءة فقط</span>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        @if (Model.CanViewSectors)
+        {
+            <div class="col-md-6 col-lg-3">
+                <a class="card text-decoration-none h-100 p-3" href="/regulatory/sectors">
+                    <div class="fw-bold"><i class="fas fa-broadcast-tower"></i> الأبراج</div>
+                    <div class="display-6">@Model.SectorCount</div>
+                </a>
+            </div>
+        }
+        @if (Model.CanViewServers)
+        {
+            <div class="col-md-6 col-lg-3">
+                <a class="card text-decoration-none h-100 p-3" href="/regulatory/servers">
+                    <div class="fw-bold"><i class="fas fa-server"></i> السيرفرات</div>
+                    <div class="display-6">@Model.ServerCount</div>
+                </a>
+            </div>
+        }
+        @if (Model.CanViewClients)
+        {
+            <div class="col-md-6 col-lg-3">
+                <a class="card text-decoration-none h-100 p-3" href="/regulatory/clients">
+                    <div class="fw-bold"><i class="fas fa-users"></i> المشتركون</div>
+                    <div class="display-6">@Model.ClientCount</div>
+                </a>
+            </div>
+        }
+        @if (Model.CanViewEmployees)
+        {
+            <div class="col-md-6 col-lg-3">
+                <a class="card text-decoration-none h-100 p-3" href="/regulatory/employees">
+                    <div class="fw-bold"><i class="fas fa-user-tie"></i> الموظفون</div>
+                    <div class="display-6">@Model.EmployeeCount</div>
+                </a>
+            </div>
+        }
+    </div>
+
+    @if (!Model.CanViewSectors && !Model.CanViewServers && !Model.CanViewClients && !Model.CanViewEmployees)
+    {
+        <div class="alert alert-warning mt-3">لم يُفعّل مدير الشركة أي نطاق عرض بعد. تواصل مع الشركة لتحديث سياسة الإفصاح.</div>
+    }
+</div>

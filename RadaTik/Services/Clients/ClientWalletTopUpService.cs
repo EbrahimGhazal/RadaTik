@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using RadaTik.Data;
 using RadaTik.Domain.Common;
+using RadaTik.Domain.Funding;
+using RadaTik.Domain.ValueObjects;
 using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Services;
@@ -15,9 +17,10 @@ public sealed class ClientWalletTopUpService(
 {
     public async Task<ClientWalletTopUpOutcome> TopUpAsync(ClientWalletTopUpCommand command, CancellationToken ct = default)
     {
-        if (command.Amount < 0.01m)
+        ServiceResult<MoneyAmount> money = MoneyAmount.TryCreate(command.Amount, PricingCurrency.SYP_New);
+        if (!money.IsSuccess)
         {
-            return ClientWalletTopUpOutcome.Fail("المبلغ يجب أن يكون أكبر من صفر.");
+            return ClientWalletTopUpOutcome.Fail(money.ErrorMessage ?? "المبلغ يجب أن يكون أكبر من صفر.");
         }
 
         Client? client = await Db.Clients
@@ -52,11 +55,14 @@ public sealed class ClientWalletTopUpService(
                     return ClientWalletTopUpOutcome.Fail("لم يتم العثور على الشبكة.");
                 }
 
-                if (network.Balance < command.Amount)
+                ServiceResult affordability = WalletAffordability.EnsureCanAfford(
+                    network.Balance,
+                    command.Amount,
+                    $"رصيد الشبكة غير كافٍ. الرصيد الحالي: {network.Balance:N0} ل.س");
+                if (!affordability.IsSuccess)
                 {
                     await tx.RollbackAsync(ct);
-                    return ClientWalletTopUpOutcome.Fail(
-                        $"رصيد الشبكة غير كافٍ. الرصيد الحالي: {network.Balance:N0} ل.س");
+                    return ClientWalletTopUpOutcome.Fail(affordability.ErrorMessage!);
                 }
 
                 decimal prevNetworkBalance = network.Balance;
@@ -114,7 +120,7 @@ public sealed class ClientWalletTopUpService(
     {
         if (command.Mode == BulkTopUpMode.Fixed)
         {
-            if (command.Value < 0.01m)
+            if (!MoneyAmount.TryCreate(command.Value, PricingCurrency.SYP_New).IsSuccess)
             {
                 return BulkClientWalletTopUpOutcome.Fail("المبلغ الثابت يجب أن يكون أكبر من صفر.");
             }

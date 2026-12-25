@@ -182,6 +182,7 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
         entity.Property(e => e.PostedByUserId).HasMaxLength(450);
         entity.HasIndex(e => e.CompanyNetworkId);
         entity.HasIndex(e => e.EntryDate);
+        entity.HasIndex(e => new { e.CompanyNetworkId, e.SourceType, e.SourceId });
 
         entity.HasOne(e => e.CompanyNetwork)
             .WithMany()
@@ -220,5 +221,27 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
             .WithMany(e => e.JournalLines)
             .HasForeignKey(e => e.ChartOfAccountId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class AccountingPeriodCloseConfiguration : IEntityTypeConfiguration<AccountingPeriodClose>
+{
+    public void Configure(EntityTypeBuilder<AccountingPeriodClose> entity)
+    {
+        entity.ToTable("AccountingPeriodCloses");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.ClosedByUserId).HasMaxLength(450);
+        entity.Property(e => e.Notes).HasMaxLength(250);
+        entity.HasIndex(e => new { e.CompanyNetworkId, e.Year, e.Month }).IsUnique();
+
+        entity.HasOne(e => e.CompanyNetwork)
+            .WithMany()
+            .HasForeignKey(e => e.CompanyNetworkId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.HasOne(e => e.ClosedByUser)
+            .WithMany()
+            .HasForeignKey(e => e.ClosedByUserId)
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

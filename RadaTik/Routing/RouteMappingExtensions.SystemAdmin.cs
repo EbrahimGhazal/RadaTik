@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+
 namespace RadaTik.Routing;
 
 public static partial class RouteMappingExtensions
@@ -8,7 +10,7 @@ public static partial class RouteMappingExtensions
         {
             string query = context.Request.QueryString.HasValue ? context.Request.QueryString.Value : string.Empty;
             return Results.Redirect($"/systemAdmin/notifications/PendingCounts{query}");
-        });
+        }).RequireAuthorization();
 
         app.MapControllerRoute(
             name: "systemAdmin-joinRequests",

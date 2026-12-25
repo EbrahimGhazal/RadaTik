@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
@@ -11,7 +10,7 @@ public interface ILineOfSightAnalysisService
 {
     Task<LineOfSightResult> AnalyzeAsync(LineOfSightAnalysisInput input, CancellationToken ct = default);
 
-    /// <summary>ارتفاع سطح البحر (م) عند نقطة واحدة عبر Open-Elevation، أو null عند الفشل.</summary>
+    /// <summary>ارتفاع سطح البحر (م) عند نقطة واحدة عبر Open-Meteo (ثم احتياطي)، أو null عند الفشل.</summary>
     Task<double?> LookupElevationAtAsync(double latitude, double longitude, CancellationToken ct = default);
 }
 
@@ -25,6 +24,8 @@ public sealed class LineOfSightAnalysisService : ILineOfSightAnalysisService
     private const int MaxObstaclesForElevation = 80;
     private const int MaxObstaclesReturned = 40;
     private const int OverpassAroundMeters = 90;
+    /// <summary>حد Open-Meteo و OpenTopoData لنقاط الارتفاع في طلب واحد.</summary>
+    private const int ElevationBatchSize = 100;
 
     private static readonly TimeSpan ElevationCacheTtl = TimeSpan.FromHours(12);
     private static readonly TimeSpan OsmCacheTtl = TimeSpan.FromHours(6);
@@ -599,43 +600,140 @@ public sealed class LineOfSightAnalysisService : ILineOfSightAnalysisService
             return list;
         }
 
-        List<(double Lat, double Lon)> toFetch = missing.Select(i => points[i]).ToList();
-        HttpClient client = _httpFactory.CreateClient("OpenElevation");
-        OpenElevationRequestDto payload = new OpenElevationRequestDto
+        for (int offset = 0; offset < missing.Count; offset += ElevationBatchSize)
         {
-            locations = toFetch.Select(p => new OpenElevationLocationDto { latitude = p.Lat, longitude = p.Lon }).ToList()
-        };
+            int take = Math.Min(ElevationBatchSize, missing.Count - offset);
+            List<int> batchMissing = missing.GetRange(offset, take);
+            List<(double Lat, double Lon)> batchPoints = batchMissing.Select(i => points[i]).ToList();
 
-        using HttpResponseMessage resp = await client.PostAsJsonAsync("https://api.open-elevation.com/api/v1/lookup", payload, ct);
-        resp.EnsureSuccessStatusCode();
-        await using Stream stream = await resp.Content.ReadAsStreamAsync(ct);
-        using JsonDocument doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-        if (!doc.RootElement.TryGetProperty("results", out JsonElement results))
-        {
-            throw new InvalidOperationException("Invalid elevation response");
-        }
-
-        int fetched = 0;
-        foreach (JsonElement r in results.EnumerateArray())
-        {
-            if (fetched >= missing.Count)
+            double[]? elevations = await TryFetchOpenMeteoElevationsAsync(batchPoints, ct);
+            if (elevations == null)
             {
-                break;
+                elevations = await TryFetchOpenTopoDataElevationsAsync(batchPoints, ct);
             }
 
-            double elev = r.GetProperty("elevation").GetDouble();
-            int idx = missing[fetched];
-            list[idx] = elev;
-            _cache.Set(ElevationCacheKey(points[idx].Lat, points[idx].Lon), elev, ElevationCacheTtl);
-            fetched++;
-        }
+            if (elevations == null || elevations.Length != batchPoints.Count)
+            {
+                throw new InvalidOperationException("Elevation providers failed or returned incomplete data.");
+            }
 
-        if (fetched != missing.Count)
-        {
-            throw new InvalidOperationException("Elevation count mismatch");
+            for (int j = 0; j < batchMissing.Count; j++)
+            {
+                int idx = batchMissing[j];
+                double elev = elevations[j];
+                list[idx] = elev;
+                _cache.Set(ElevationCacheKey(points[idx].Lat, points[idx].Lon), elev, ElevationCacheTtl);
+            }
         }
 
         return list;
+    }
+
+    /// <summary>المزوّد الأساسي: Open-Meteo Elevation API (Copernicus DEM GLO-90).</summary>
+    private async Task<double[]?> TryFetchOpenMeteoElevationsAsync(
+        IReadOnlyList<(double Lat, double Lon)> points,
+        CancellationToken ct)
+    {
+        try
+        {
+            HttpClient client = _httpFactory.CreateClient("OpenMeteoElevation");
+            string latitudes = string.Join(',', points.Select(p => p.Lat.ToString("G17", CultureInfo.InvariantCulture)));
+            string longitudes = string.Join(',', points.Select(p => p.Lon.ToString("G17", CultureInfo.InvariantCulture)));
+            string url = $"v1/elevation?latitude={latitudes}&longitude={longitudes}";
+
+            using HttpResponseMessage resp = await client.GetAsync(url, ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Open-Meteo elevation HTTP {Status}", (int)resp.StatusCode);
+                return null;
+            }
+
+            await using Stream stream = await resp.Content.ReadAsStreamAsync(ct);
+            using JsonDocument doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+            if (!doc.RootElement.TryGetProperty("elevation", out JsonElement elevArr) ||
+                elevArr.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            double[] result = new double[points.Count];
+            int i = 0;
+            foreach (JsonElement el in elevArr.EnumerateArray())
+            {
+                if (i >= result.Length)
+                {
+                    break;
+                }
+
+                if (el.ValueKind == JsonValueKind.Null)
+                {
+                    return null;
+                }
+
+                result[i++] = el.GetDouble();
+            }
+
+            return i == points.Count ? result : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Open-Meteo elevation request failed");
+            return null;
+        }
+    }
+
+    /// <summary>احتياطي: OpenTopoData SRTM90m عند فشل المزوّد الأساسي.</summary>
+    private async Task<double[]?> TryFetchOpenTopoDataElevationsAsync(
+        IReadOnlyList<(double Lat, double Lon)> points,
+        CancellationToken ct)
+    {
+        try
+        {
+            HttpClient client = _httpFactory.CreateClient("OpenTopoData");
+            // Use %7C (encoded '|') so System.Uri accepts the query string.
+            string locations = string.Join("%7C", points.Select(p =>
+                string.Create(CultureInfo.InvariantCulture, $"{p.Lat:G17},{p.Lon:G17}")));
+            string url = $"v1/srtm90m?locations={locations}";
+
+            using HttpResponseMessage resp = await client.GetAsync(url, ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("OpenTopoData elevation HTTP {Status}", (int)resp.StatusCode);
+                return null;
+            }
+
+            await using Stream stream = await resp.Content.ReadAsStreamAsync(ct);
+            using JsonDocument doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+            if (!doc.RootElement.TryGetProperty("results", out JsonElement results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            double[] result = new double[points.Count];
+            int i = 0;
+            foreach (JsonElement r in results.EnumerateArray())
+            {
+                if (i >= result.Length)
+                {
+                    break;
+                }
+
+                if (!r.TryGetProperty("elevation", out JsonElement elevEl) || elevEl.ValueKind == JsonValueKind.Null)
+                {
+                    return null;
+                }
+
+                result[i++] = elevEl.GetDouble();
+            }
+
+            return i == points.Count ? result : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "OpenTopoData elevation request failed");
+            return null;
+        }
     }
 
     private static string OsmCacheKey(double lat1, double lon1, double lat2, double lon2) =>
@@ -651,17 +749,6 @@ public sealed class LineOfSightAnalysisService : ILineOfSightAnalysisService
         public Dictionary<string, string> Tags { get; init; } = new(StringComparer.OrdinalIgnoreCase);
         public List<(double Lat, double Lon)> Ring { get; init; } = [];
         public string Kind { get; init; } = LosObstacleKind.Building;
-    }
-
-    private sealed class OpenElevationLocationDto
-    {
-        public double latitude { get; init; }
-        public double longitude { get; init; }
-    }
-
-    private sealed class OpenElevationRequestDto
-    {
-        public List<OpenElevationLocationDto> locations { get; init; } = null!;
     }
 
     private static bool IsValidLatLng(double lat, double lon) =>

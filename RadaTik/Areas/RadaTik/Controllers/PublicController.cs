@@ -24,15 +24,18 @@ public class PublicController : Controller
     private readonly ILogger<PublicController> _logger;
     private readonly IWebHostEnvironment _environment;
     private readonly IPublicStatsService _publicStats;
+    private readonly IPublicLandingStatsService _landingStats;
 
     public PublicController(
         ILogger<PublicController> logger,
         IWebHostEnvironment environment,
-        IPublicStatsService publicStats)
+        IPublicStatsService publicStats,
+        IPublicLandingStatsService landingStats)
     {
         _logger = logger;
         _environment = environment;
         _publicStats = publicStats;
+        _landingStats = landingStats;
     }
 
     [HttpGet]
@@ -45,15 +48,35 @@ public class PublicController : Controller
     [HttpGet]
     public IActionResult Sitemap()
     {
-        string body = PublicSeo.SitemapXml(PublicSeo.PublicBaseUrl(Request), DateTimeOffset.UtcNow);
+        string body = PublicSeo.SitemapXml(PublicSeo.PublicBaseUrl(Request));
         return Content(body, "application/xml; charset=utf-8");
     }
 
-    public IActionResult Index() => View();
+    public async Task<IActionResult> Index()
+    {
+        PublicLandingStatsViewModel stats = await _landingStats.GetAsync(HttpContext.RequestAborted);
+        return View(stats);
+    }
 
     public IActionResult About() => View();
 
     public IActionResult Services() => View();
+
+    public IActionResult Coverage() => View();
+
+    public IActionResult OutdoorWifi() => View();
+
+    public IActionResult Latakia() => View();
+
+    public IActionResult Expertise() => View();
+
+    public IActionResult Cctv() => View();
+
+    public IActionResult Software() => View();
+
+    public IActionResult Faq() => View();
+
+    public IActionResult Knowledge() => View();
 
     public IActionResult Contact() => View();
 

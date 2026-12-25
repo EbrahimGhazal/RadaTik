@@ -11,9 +11,11 @@ public partial class ClientsController
 {
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleNames.NetworkOrSystemAdministrator)]
+    [Authorize(Roles = "NetworkAdministrator,SystemAdministrator,CompanyEmployee,Employee,EmployeeLegacy")]
     [RequirePermission("Clients.Delete")]
-    public async Task<IActionResult> BulkDeleteSelectedJson(int[]? clientIds = null)
+    public async Task<IActionResult> BulkDeleteSelectedJson(
+        int[]? clientIds = null,
+        string? selectionJson = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         int? networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
@@ -24,9 +26,11 @@ public partial class ClientsController
 
         try
         {
+            IReadOnlyDictionary<int, IReadOnlyList<int>>? perClient = ParsePerClientServerSelection(selectionJson);
             BulkDeleteClientsResult result = await _app.Provisioning.BulkDeleteSelectedAsync(
                 networkId.Value,
-                clientIds);
+                clientIds,
+                perClient);
 
             return Json(new
             {
@@ -37,6 +41,7 @@ public partial class ClientsController
                 message = result.Message,
                 requestedCount = result.RequestedCount,
                 deletedCount = result.DeletedCount,
+                presenceTrimmedCount = result.PresenceTrimmedCount,
                 failedCount = result.FailedCount,
                 notFoundCount = result.NotFoundCount,
                 mikroTikWarningCount = result.MikroTikWarningCount,

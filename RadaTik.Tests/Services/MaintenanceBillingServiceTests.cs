@@ -122,7 +122,11 @@ public sealed class MaintenanceBillingServiceTests
     };
 
     private static MaintenanceBillingService CreateService(ApplicationDbContext db) =>
-        new(db, new RequestNotificationService(db, NullLogger<RequestNotificationService>.Instance), NullLogger<MaintenanceBillingService>.Instance);
+        new(
+            db,
+            new RequestNotificationService(db, NullLogger<RequestNotificationService>.Instance),
+            NullLogger<MaintenanceBillingService>.Instance,
+            new FinancialPostingService(new CompanyAccountingService(db, new AccountingPeriodCloseService(db))));
 
     private static ApplicationDbContext CreateDb()
     {

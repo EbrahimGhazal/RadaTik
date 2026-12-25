@@ -1,0 +1,59 @@
+@model RadaTik.Models.MikroTikProgramProject
+@using RadaTik.Domain.MikroTikProgramming
+@{
+    ViewData["Title"] = Model.Title;
+    string routeName = ViewBag.ProgramRoute as string ?? "networkManager-mikrotik-programming";
+    bool hotspot = Model.ScriptBody.Contains("/ip hotspot add", StringComparison.Ordinal);
+}
+<link rel="stylesheet" href="~/css/mikrotik-programming.css" asp-append-version="true" />
+<div class="mt-prog-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-clipboard-check"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@Model.Title</h1>
+                <p class="sys-hero-subtitle mb-0">@Model.BoardModel · RouterOS @Model.RouterOsMajor · راجع ثم نفّذ داخل MikroTik</p>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" asp-route="@routeName" asp-route-action="Download" asp-route-id="@Model.Id">تنزيل .rsc</a>
+            @if (hotspot)
+            {
+                <a class="btn btn-outline-primary" asp-route="@routeName" asp-route-action="DownloadHotspotTheme" asp-route-id="@Model.Id">تنزيل login.html</a>
+            }
+            <a class="btn btn-outline-secondary" asp-route="@routeName" asp-route-action="Wizard" asp-route-id="@Model.Id">تعديل</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    <div class="alert alert-danger">
+        المنصة لن تستورد هذا الملف ولن تتصل بالراوتر. التنفيذ مسؤولية المشغّل داخل MikroTik بعد النسخ الاحتياطي.
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Warnings))
+    {
+        <div class="alert alert-warning"><pre class="mb-0 mt-prog-pre-plain">@Model.Warnings</pre></div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between">
+            <span>السكربت</span>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-copy-target="mtProgScript">نسخ</button>
+        </div>
+        <div class="card-body">
+            <pre id="mtProgScript" class="mt-prog-script" dir="ltr">@Model.ScriptBody</pre>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">تعليمات التنفيذ</div>
+        <div class="card-body">
+            <pre class="mt-prog-pre-plain">@Model.Instructions</pre>
+        </div>
+    </div>
+</div>
+<script src="~/js/mikrotik-programming.js" asp-append-version="true"></script>

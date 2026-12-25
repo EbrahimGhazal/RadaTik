@@ -21,6 +21,7 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
         entity.Property(e => e.NewClientBalance).HasColumnType("decimal(18,2)");
         entity.Property(e => e.PreviousPointBalance).HasColumnType("decimal(18,2)");
         entity.Property(e => e.NewPointBalance).HasColumnType("decimal(18,2)");
+        entity.Property(e => e.CommissionAmount).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
         entity.Property(e => e.PaymentDate).HasDefaultValueSql("GETDATE()");
 
         entity.HasIndex(e => e.ClientId);

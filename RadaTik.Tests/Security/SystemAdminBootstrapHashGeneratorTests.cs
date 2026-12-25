@@ -13,7 +13,7 @@ public class SystemAdminBootstrapHashGeneratorTests(ITestOutputHelper output)
     public void Print_bootstrap_identity_values()
     {
         var hasher = new PasswordHasher<ApplicationUser>();
-        string hash = hasher.HashPassword(null!, SystemAdminBootstrapDefaults.Password);
+        string hash = hasher.HashPassword(null!, "manual-bootstrap-password");
         output.WriteLine($"PasswordHash={hash}");
         output.WriteLine($"SecurityStamp={Guid.NewGuid()}");
         output.WriteLine($"ConcurrencyStamp={Guid.NewGuid()}");

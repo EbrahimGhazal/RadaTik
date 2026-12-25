@@ -13,10 +13,13 @@ public sealed class ClientApplicationServices(
     IRequestNotificationService notifications,
     IClientRenewalGuardService renewalGuard,
     ISubscriberInstallationInvoiceService subscriberInstallationInvoices,
-    ClientOperationsHubService operationsHub,
+    IClientOperationsHubService operationsHub,
     IClientMikroTikLifecycleService lifecycle,
     IClientProvisioningService provisioning,
     IClientListQueryService listQuery,
+    IClientSelectedExportService selectedExport,
+    IClientRowSnapshotService rowSnapshot,
+    IClientCredentialsCopyService credentialsCopy,
     IClientPendingApprovalQueryService pendingApprovals,
     IEmployeeServiceApprovalRequestService employeeApprovals,
     IClientFormViewDataService formViewData,
@@ -28,7 +31,9 @@ public sealed class ClientApplicationServices(
     IClientFormLookupService formLookup,
     IClientInfoFileImportService infoFileImport,
     ISubscriberFaultDiagnosisService faultDiagnosis,
-    IClientNationalIdImageService nationalIdImages) : IClientApplicationServices
+    IClientNationalIdImageService nationalIdImages,
+    ITemporarySpeedScheduleService temporarySpeed,
+    IRecurringSpeedScheduleService recurringSpeed) : IClientApplicationServices
 {
     public IMikroTikPppoeUserService MikroTikPppoe { get; } = mikroTikPppoe;
     public IMikroTikUserImportService MikroTikImport { get; } = mikroTikImport;
@@ -38,10 +43,13 @@ public sealed class ClientApplicationServices(
     public IRequestNotificationService Notifications { get; } = notifications;
     public IClientRenewalGuardService RenewalGuard { get; } = renewalGuard;
     public ISubscriberInstallationInvoiceService SubscriberInstallationInvoices { get; } = subscriberInstallationInvoices;
-    public ClientOperationsHubService OperationsHub { get; } = operationsHub;
+    public IClientOperationsHubService OperationsHub { get; } = operationsHub;
     public IClientMikroTikLifecycleService Lifecycle { get; } = lifecycle;
     public IClientProvisioningService Provisioning { get; } = provisioning;
     public IClientListQueryService ListQuery { get; } = listQuery;
+    public IClientSelectedExportService SelectedExport { get; } = selectedExport;
+    public IClientRowSnapshotService RowSnapshot { get; } = rowSnapshot;
+    public IClientCredentialsCopyService CredentialsCopy { get; } = credentialsCopy;
     public IClientPendingApprovalQueryService PendingApprovals { get; } = pendingApprovals;
     public IEmployeeServiceApprovalRequestService EmployeeApprovals { get; } = employeeApprovals;
     public IClientFormViewDataService FormViewData { get; } = formViewData;
@@ -54,4 +62,6 @@ public sealed class ClientApplicationServices(
     public IClientInfoFileImportService InfoFileImport { get; } = infoFileImport;
     public ISubscriberFaultDiagnosisService FaultDiagnosis { get; } = faultDiagnosis;
     public IClientNationalIdImageService NationalIdImages { get; } = nationalIdImages;
+    public ITemporarySpeedScheduleService TemporarySpeed { get; } = temporarySpeed;
+    public IRecurringSpeedScheduleService RecurringSpeed { get; } = recurringSpeed;
 }

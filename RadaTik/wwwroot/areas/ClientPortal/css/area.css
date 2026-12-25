@@ -1,14 +1,13 @@
 /* ClientPortal Area CSS */
 
-/* Preserve previous sidebar theme (ClientPortal) */
+/* سايدبار المشترك يطابق مدير الشركة (سطح نهاري/ليلي موحّد من brand-identity) */
 .sidebar.sidebar-pro {
-    background: linear-gradient(180deg, #7C2D12 0%, #EA580C 55%, #7C2D12 100%) !important;
-    --sidebar-sub-rail: rgba(251, 146, 60, 0.4);
+    --sidebar-sub-rail: rgba(15, 118, 110, 0.28);
     --sidebar-sub-bg: transparent;
     --sidebar-sub-border: transparent;
 }
 
-/* رأس الشريط: شعار RadaTik + شعار الشبكة */
+/* رأس الشريط: شعار الشبكة */
 .admin-dashboard-page .sidebar.sidebar-pro .client-portal-sidebar-header {
     display: flex;
     flex-direction: column;
@@ -17,7 +16,11 @@
 }
 
 .admin-dashboard-page .sidebar.sidebar-pro .client-portal-radatik-brand .sidebar-brand-sub {
-    color: rgba(255, 255, 255, 0.92);
+    color: #6b7280;
+}
+
+[data-theme="dark"] .admin-dashboard-page .sidebar.sidebar-pro .client-portal-radatik-brand .sidebar-brand-sub {
+    color: #94a3b8;
 }
 
 .client-portal-network-brand {
@@ -27,8 +30,13 @@
     gap: 0.35rem;
     padding: 0.4rem 0.35rem 0.15rem;
     border-radius: 0.5rem;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(15, 118, 110, 0.06);
+    border: 1px solid rgba(15, 118, 110, 0.16);
+}
+
+[data-theme="dark"] .client-portal-network-brand {
+    background: rgba(45, 212, 191, 0.08);
+    border-color: rgba(45, 212, 191, 0.22);
 }
 
 .client-portal-network-logo-wrap {
@@ -44,7 +52,7 @@
     width: auto;
     height: auto;
     object-fit: contain;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.12));
 }
 
 .client-portal-network-name {
@@ -53,9 +61,13 @@
     font-weight: 600;
     line-height: 1.25;
     text-align: center;
-    color: rgba(255, 255, 255, 0.95);
+    color: #374151;
     max-width: 100%;
     word-break: break-word;
+}
+
+[data-theme="dark"] .client-portal-network-name {
+    color: #e2e8f0;
 }
 
 .client-portal-network-icon-fallback {
@@ -65,9 +77,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.18);
-    color: rgba(255, 255, 255, 0.95);
+    background: rgba(15, 118, 110, 0.1);
+    color: #0F766E;
     font-size: 1.1rem;
+}
+
+[data-theme="dark"] .client-portal-network-icon-fallback {
+    background: rgba(45, 212, 191, 0.12);
+    color: #2DD4BF;
 }
 
 /* طي الشريط: إخفاء اسم الشبكة وتصغير الشعار */
@@ -85,23 +102,44 @@
     font-size: 0.95rem;
 }
 
-[data-theme="light"] .admin-dashboard-page .client-portal-social {
+/* روابط التواصل — نفس ألوان السايدبار الموحّد */
+.admin-dashboard-page.role-client-portal .client-portal-social {
     border-top-color: #e5e7eb;
 }
 
-[data-theme="light"] .admin-dashboard-page .client-portal-social__title {
-    color: #334155;
+.admin-dashboard-page.role-client-portal .client-portal-social__title {
+    color: #6b7280;
 }
 
-[data-theme="light"] .admin-dashboard-page .client-portal-social__link {
-    background: color-mix(in srgb, var(--brand, #2563eb) 14%, #fff);
-    color: var(--brand, #1d4ed8);
-    border: 1px solid color-mix(in srgb, var(--brand, #2563eb) 28%, #fff);
+.admin-dashboard-page.role-client-portal .client-portal-social__link {
+    background: color-mix(in srgb, var(--brand, #0F766E) 14%, #fff);
+    color: var(--brand, #0D5F59);
+    border: 1px solid color-mix(in srgb, var(--brand, #0F766E) 28%, #fff);
 }
 
-[data-theme="light"] .admin-dashboard-page .client-portal-social__link:hover,
-[data-theme="light"] .admin-dashboard-page .client-portal-social__link:focus-visible {
-    background: var(--brand, #2563eb);
+.admin-dashboard-page.role-client-portal .client-portal-social__link:hover,
+.admin-dashboard-page.role-client-portal .client-portal-social__link:focus-visible {
+    background: var(--brand, #0F766E);
+    color: #fff;
+}
+
+[data-theme="dark"] .admin-dashboard-page.role-client-portal .client-portal-social {
+    border-top-color: #334155;
+}
+
+[data-theme="dark"] .admin-dashboard-page.role-client-portal .client-portal-social__title {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .admin-dashboard-page.role-client-portal .client-portal-social__link {
+    background: rgba(45, 212, 191, 0.12);
+    color: #5EEAD4;
+    border-color: rgba(45, 212, 191, 0.28);
+}
+
+[data-theme="dark"] .admin-dashboard-page.role-client-portal .client-portal-social__link:hover,
+[data-theme="dark"] .admin-dashboard-page.role-client-portal .client-portal-social__link:focus-visible {
+    background: rgba(45, 212, 191, 0.22);
     color: #fff;
 }
 
@@ -112,181 +150,466 @@
     }
 }
 
-.subscriber-home {
+/* ============================================
+   الرئيسية — تصميم بسيط بهوية RadaTik (تيلي)
+   ============================================ */
+.admin-dashboard-page.role-client-portal .page-content {
+    background:
+        radial-gradient(900px 280px at 100% -10%, rgba(15, 118, 110, 0.10), transparent 55%),
+        radial-gradient(700px 240px at 0% 20%, rgba(20, 184, 166, 0.06), transparent 50%),
+        var(--bg-body, #F3F7F5);
+}
+
+[data-theme="dark"] .admin-dashboard-page.role-client-portal .page-content {
+    background:
+        radial-gradient(900px 280px at 100% -10%, rgba(45, 212, 191, 0.10), transparent 55%),
+        radial-gradient(700px 240px at 0% 20%, rgba(15, 118, 110, 0.12), transparent 50%),
+        var(--bg-body, #071210);
+}
+
+.cp-home {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.15rem;
+    max-width: 52rem;
+    margin-inline: auto;
+    padding-block: 0.25rem 1rem;
 }
 
-.subscriber-status {
-    padding: 1.25rem 1.15rem;
-    border-radius: 1rem;
-    background: #fff;
-    border: 1px solid #e7e5e4;
-    box-shadow: 0 8px 24px rgba(124, 45, 18, 0.06);
+.cp-home__intro {
+    padding: 0.35rem 0.15rem 0.15rem;
 }
 
-.subscriber-status.is-ok { border-color: #86efac; }
-.subscriber-status.is-soon { border-color: #fcd34d; }
-.subscriber-status.is-stopped { border-color: #fca5a5; }
-
-.subscriber-status__kicker {
-    margin: 0 0 0.25rem;
-    color: #9a3412;
-    font-weight: 700;
-    font-size: 0.85rem;
+.cp-home__logo {
+    display: block;
+    width: min(10.5rem, 46vw);
+    height: auto;
+    margin: 0 0 0.85rem;
 }
 
-.subscriber-status h2 {
+.cp-home__logo--dark { display: none; }
+
+[data-theme="dark"] .cp-home__logo--light { display: none; }
+[data-theme="dark"] .cp-home__logo--dark { display: block; }
+
+.cp-home__brand {
     margin: 0 0 0.35rem;
-    font-size: 1.65rem;
+    font-family: Poppins, Cairo, Tajawal, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #0F766E;
+}
+
+.cp-home__hello {
+    margin: 0;
+    font-size: clamp(1.7rem, 3.2vw, 2.2rem);
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--text-primary, #1f2937);
+}
+
+.cp-home__lead {
+    margin: 0.4rem 0 0;
+    max-width: 34rem;
+    color: var(--text-muted, #6b7280);
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.cp-home__vip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.75rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(15, 118, 110, 0.1);
+    color: #0B5C56;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.cp-home__notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.95rem 1.05rem;
+    border-radius: 1rem;
+    background: rgba(15, 118, 110, 0.07);
+    border: 1px solid rgba(15, 118, 110, 0.18);
+}
+
+.cp-home__notice strong {
+    display: block;
+    color: #0B5C56;
+}
+
+.cp-home__notice p {
+    margin: 0.2rem 0 0;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.9rem;
+}
+
+.cp-home__notice-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.4rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: 0.75rem;
+    background: #0F766E;
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.cp-home__notice-btn:hover,
+.cp-home__notice-btn:focus-visible {
+    background: #0B5C56;
+    color: #fff;
+}
+
+.cp-home__status {
+    padding: 1.2rem 1.15rem 1.15rem;
+    border-radius: 1.15rem;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(243, 247, 245, 0.96));
+    border: 1px solid rgba(15, 118, 110, 0.14);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+.cp-home__status--ok { border-color: rgba(22, 163, 74, 0.35); }
+.cp-home__status--soon { border-color: rgba(217, 119, 6, 0.35); }
+.cp-home__status--stopped { border-color: rgba(220, 38, 38, 0.35); }
+
+.cp-home__status-kicker {
+    margin: 0 0 0.25rem;
+    color: #0F766E;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.cp-home__status--soon .cp-home__status-kicker { color: #b45309; }
+.cp-home__status--stopped .cp-home__status-kicker { color: #b91c1c; }
+
+.cp-home__status-copy h2 {
+    margin: 0;
+    font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+    font-weight: 800;
     line-height: 1.3;
+    color: var(--text-primary, #111827);
 }
 
-.subscriber-status__detail {
-    margin: 0 0 0.9rem;
-    color: #44403c;
-    font-size: 1.05rem;
+.cp-home__status-detail {
+    margin: 0.35rem 0 0;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.98rem;
 }
 
-.subscriber-status__facts {
+.cp-home__meta {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
-    margin: 0 0 1rem;
-    padding: 0;
-    list-style: none;
+    margin: 1rem 0 0;
 }
 
-.subscriber-status__facts li {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.65rem 0.75rem;
-    border-radius: 0.75rem;
-    background: #fff7ed;
+.cp-home__meta > div {
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.85rem;
+    background: rgba(15, 118, 110, 0.05);
+    border: 1px solid rgba(15, 118, 110, 0.08);
 }
 
-.subscriber-status__facts span {
-    color: #78716c;
-    font-size: 0.82rem;
+.cp-home__meta dt {
+    margin: 0;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.78rem;
 }
 
-.subscriber-status__facts strong {
-    font-size: 1.05rem;
+.cp-home__meta dd {
+    margin: 0.15rem 0 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--text-primary, #111827);
 }
 
-.subscriber-go {
+.cp-home__cta-wrap {
+    margin-top: 1rem;
+}
+
+.cp-home__cta {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     width: 100%;
-    min-height: 3.4rem;
-    padding: 0.75rem 1rem;
+    min-height: 3.35rem;
+    margin-top: 1rem;
+    padding: 0.8rem 1rem;
     border: 0;
-    border-radius: 0.9rem;
+    border-radius: 0.95rem;
+    background: linear-gradient(135deg, #0F766E 0%, #0B5C56 100%);
+    color: #fff;
     text-decoration: none;
-    font-size: 1.15rem;
+    font-size: 1.08rem;
     font-weight: 800;
     line-height: 1.2;
+    box-shadow: 0 10px 22px rgba(15, 118, 110, 0.22);
 }
 
-.subscriber-go small {
+.cp-home__cta small {
     display: block;
     margin-top: 0.2rem;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 600;
+    color: rgba(255, 255, 255, 0.88);
 }
 
-.subscriber-go--primary {
-    background: #c2410c;
+.cp-home__cta:hover,
+.cp-home__cta:focus-visible {
+    filter: brightness(1.05);
     color: #fff;
 }
 
-.subscriber-go--primary:hover,
-.subscriber-go--primary:focus-visible {
-    background: #9a3412;
-    color: #fff;
-}
-
-.subscriber-note {
+.cp-home__banner {
     display: block;
     padding: 0.85rem 1rem;
-    border-radius: 0.85rem;
-    background: #fff7ed;
-    color: #9a3412;
+    border-radius: 0.9rem;
+    background: rgba(15, 118, 110, 0.08);
+    border: 1px solid rgba(15, 118, 110, 0.18);
+    color: #0B5C56;
     font-weight: 700;
     text-decoration: none;
 }
 
-.subscriber-tasks__title {
-    margin: 0.4rem 0 0;
-    font-size: 1.15rem;
+.cp-home__banner:hover,
+.cp-home__banner:focus-visible {
+    background: rgba(15, 118, 110, 0.12);
+    color: #094A46;
 }
 
-.subscriber-tasks {
+.subscriber-home .cp-home__usage {
+    margin: 0.15rem 0 0.35rem;
+}
+
+.cp-home__usage,
+.cp-home__actions {
+    padding: 1.05rem 1.05rem 1.1rem;
+    border-radius: 1.05rem;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(15, 118, 110, 0.12);
+}
+
+.cp-home__usage-head,
+.cp-home__actions h2 {
+    margin: 0;
+}
+
+.cp-home__usage-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin-bottom: 0.9rem;
+}
+
+.cp-home__usage-head h2,
+.cp-home__actions h2 {
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: var(--text-primary, #111827);
+}
+
+.cp-home__usage-head p {
+    margin: 0.2rem 0 0;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.88rem;
+}
+
+.cp-home__text-link {
+    color: #0F766E;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.cp-home__text-link:hover,
+.cp-home__text-link:focus-visible {
+    color: #0B5C56;
+    text-decoration: underline;
+}
+
+.cp-home__usage-stats {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.7rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+}
+
+.cp-home__usage-stats > div {
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.8rem;
+    background: rgba(15, 118, 110, 0.05);
+}
+
+.cp-home__usage-stats span {
+    display: block;
+    margin-bottom: 0.15rem;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.76rem;
+}
+
+.cp-home__usage-stats strong {
+    font-size: 1.22rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary, #111827);
+}
+
+.cp-home__usage-note {
+    margin: 0 0 0.65rem;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.85rem;
+}
+
+.cp-home__chart {
+    position: relative;
+    height: 210px;
+}
+
+.cp-home__days {
+    list-style: none;
+    margin: 0.85rem 0 0;
+    padding: 0;
+    max-height: 16.5rem;
+    overflow: auto;
+    display: grid;
+    gap: 0.35rem;
+}
+
+.cp-home__days li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.7rem;
+    background: rgba(15, 23, 42, 0.03);
+}
+
+.cp-home__days li span {
+    color: var(--text-muted, #6b7280);
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.cp-home__days li strong {
+    font-size: 1.02rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary, #111827);
+}
+
+.cp-home__days li.has-usage {
+    background: rgba(15, 118, 110, 0.07);
+}
+
+.cp-home__days li.is-today {
+    background: rgba(15, 118, 110, 0.12);
+    border: 1px solid rgba(15, 118, 110, 0.22);
+}
+
+.cp-home__actions h2 {
+    margin-bottom: 0.75rem;
+}
+
+.cp-home__action-list {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.cp-home__action-list a {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 3.6rem;
+    padding: 0.7rem 0.75rem;
+    border-radius: 0.85rem;
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.cp-home__action-list a:hover,
+.cp-home__action-list a:focus-visible {
+    background: rgba(15, 118, 110, 0.07);
+}
+
+.cp-home__action-list i {
+    width: 2.1rem;
+    text-align: center;
+    color: #0F766E;
+    font-size: 1.05rem;
+}
+
+.cp-home__action-list strong,
+.cp-home__action-list small {
+    display: block;
+}
+
+.cp-home__action-list strong {
+    font-size: 0.98rem;
+    color: var(--text-primary, #111827);
+}
+
+.cp-home__action-list small {
+    margin-top: 0.1rem;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.82rem;
+}
+
+.cp-home__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 1rem;
+    padding: 0.15rem 0.15rem 0;
+}
+
+.cp-home__more a {
+    color: #0F766E;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.cp-home__more a:hover,
+.cp-home__more a:focus-visible {
+    text-decoration: underline;
+}
+
+.cp-home__presence {
+    margin-top: 0.15rem;
 }
 
 @media (min-width: 768px) {
-    .subscriber-tasks {
+    .cp-home__action-list {
         grid-template-columns: 1fr 1fr;
     }
 }
 
-.subscriber-task {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    min-height: 4.6rem;
-    padding: 0.9rem 1rem;
-    border-radius: 0.95rem;
-    background: #fff;
-    border: 1px solid #e7e5e4;
-    color: inherit;
-    text-decoration: none;
-}
+@media (max-width: 640px) {
+    .cp-home__meta,
+    .cp-home__usage-stats {
+        grid-template-columns: 1fr;
+    }
 
-.subscriber-task i {
-    width: 2.4rem;
-    text-align: center;
-    font-size: 1.25rem;
-    color: #c2410c;
-}
-
-.subscriber-task strong,
-.subscriber-task small {
-    display: block;
-}
-
-.subscriber-task strong {
-    font-size: 1.05rem;
-}
-
-.subscriber-task small {
-    color: #57534e;
-}
-
-.subscriber-task:hover,
-.subscriber-task:focus-visible {
-    border-color: #fdba74;
-    background: #fff7ed;
-    color: inherit;
-}
-
-.subscriber-more {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    padding-top: 0.25rem;
-}
-
-.subscriber-more a {
-    color: #9a3412;
-    font-weight: 700;
+    .cp-home__chart {
+        height: 190px;
+    }
 }
 
 /* قائمة اسم المشترك في الترويسة يجب ألا تُقص أبداً */
@@ -307,16 +630,11 @@
     z-index: 3000;
 }
 
-.subscriber-presence-wrap {
-    margin-top: 0.35rem;
-}
-
-/* شريط سفلي للجوال — وصول سريع */
 .client-portal-dock {
     display: none;
 }
 
-@media (max-width: 991.98px) {
+@media (max-width: 1199.98px) {
     .admin-dashboard-page.role-client-portal .page-content {
         padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
     }
@@ -330,9 +648,10 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 0.15rem;
         padding: 0.45rem 0.4rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
-        background: #fff7ed;
-        border-top: 1px solid #fdba74;
-        box-shadow: 0 -6px 20px rgba(124, 45, 18, 0.12);
+        background: rgba(255, 255, 255, 0.96);
+        border-top: 1px solid rgba(15, 118, 110, 0.16);
+        box-shadow: 0 -8px 22px rgba(15, 23, 42, 0.08);
+        backdrop-filter: blur(10px);
     }
 
     .client-portal-dock__item {
@@ -344,7 +663,7 @@
         min-height: 3.1rem;
         padding: 0.35rem 0.2rem;
         border-radius: 0.75rem;
-        color: #9a3412;
+        color: #0F766E;
         text-decoration: none;
         font-size: 0.78rem;
         font-weight: 700;
@@ -355,12 +674,151 @@
         font-size: 1.05rem;
     }
 
+    .client-portal-dock__item--wallet {
+        gap: 0.12rem;
+    }
+
+    .client-portal-dock__amount {
+        display: block;
+        max-width: 100%;
+        padding: 0 0.15rem;
+        font-size: 0.72rem;
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: inherit;
+    }
+
     .client-portal-dock__item.is-active,
     .client-portal-dock__item:hover,
     .client-portal-dock__item:focus-visible {
-        background: #c2410c;
+        background: #0F766E;
         color: #fff;
     }
 }
 
+/* شريط الرصيد في ترويسة الموبايل — وضوح لهوية المشترك */
+@media (max-width: 1199.98px) {
+    .admin-dashboard-page.role-client-portal .header-shell .header-balances,
+    .admin-dashboard-page.role-client-portal .header-shell .header-shell__inner > .header-wallet-balance {
+        grid-area: money;
+        width: 100%;
+    }
 
+    .admin-dashboard-page.role-client-portal .header-shell .header-wallet-balance {
+        background: rgba(15, 118, 110, 0.08);
+        border: 1px solid rgba(15, 118, 110, 0.2);
+        color: #0B5C56;
+        font-weight: 800;
+    }
+
+    .admin-dashboard-page.role-client-portal .header-shell .header-wallet-balance__label,
+    .admin-dashboard-page.role-client-portal .header-shell .header-wallet-currency {
+        color: #0F766E;
+        font-weight: 700;
+    }
+
+    [data-theme="dark"] .admin-dashboard-page.role-client-portal .header-shell .header-wallet-balance {
+        background: rgba(45, 212, 191, 0.12);
+        border-color: rgba(45, 212, 191, 0.28);
+        color: #5EEAD4;
+    }
+
+    [data-theme="dark"] .admin-dashboard-page.role-client-portal .header-shell .header-wallet-balance__label,
+    [data-theme="dark"] .admin-dashboard-page.role-client-portal .header-shell .header-wallet-currency {
+        color: #99F6E4;
+    }
+}
+
+[data-theme="dark"] .cp-home__status-kicker,
+[data-theme="dark"] .cp-home__text-link,
+[data-theme="dark"] .cp-home__more a,
+[data-theme="dark"] .cp-home__action-list i {
+    color: #5EEAD4;
+}
+
+[data-theme="dark"] .cp-home__hello,
+[data-theme="dark"] .cp-home__status-copy h2,
+[data-theme="dark"] .cp-home__meta dd,
+[data-theme="dark"] .cp-home__usage-head h2,
+[data-theme="dark"] .cp-home__actions h2,
+[data-theme="dark"] .cp-home__action-list strong,
+[data-theme="dark"] .cp-home__usage-stats strong,
+[data-theme="dark"] .cp-home__days li strong {
+    color: var(--text-primary, #f4f8ff);
+}
+
+[data-theme="dark"] .cp-home__days li {
+    background: var(--bg-elevated, #1a2c27);
+}
+
+[data-theme="dark"] .cp-home__days li.has-usage,
+[data-theme="dark"] .cp-home__days li.is-today {
+    background: rgba(45, 212, 191, 0.12);
+}
+
+[data-theme="dark"] .cp-home__lead,
+[data-theme="dark"] .cp-home__status-detail,
+[data-theme="dark"] .cp-home__meta dt,
+[data-theme="dark"] .cp-home__usage-head p,
+[data-theme="dark"] .cp-home__usage-note,
+[data-theme="dark"] .cp-home__action-list small,
+[data-theme="dark"] .cp-home__notice p {
+    color: var(--text-muted, #a7b8b2);
+}
+
+[data-theme="dark"] .cp-home__vip {
+    background: rgba(45, 212, 191, 0.12);
+    color: #5EEAD4;
+}
+
+[data-theme="dark"] .cp-home__notice,
+[data-theme="dark"] .cp-home__status,
+[data-theme="dark"] .cp-home__usage,
+[data-theme="dark"] .cp-home__actions,
+[data-theme="dark"] .cp-home__banner {
+    background: var(--bg-card, #12201c);
+    border-color: var(--border-color, #2a3f39);
+    box-shadow: none;
+}
+
+[data-theme="dark"] .cp-home__notice strong,
+[data-theme="dark"] .cp-home__banner {
+    color: #5EEAD4;
+}
+
+[data-theme="dark"] .cp-home__meta > div,
+[data-theme="dark"] .cp-home__usage-stats > div {
+    background: var(--bg-elevated, #1a2c27);
+    border-color: var(--border-color, #2a3f39);
+}
+
+[data-theme="dark"] .cp-home__action-list a:hover,
+[data-theme="dark"] .cp-home__action-list a:focus-visible {
+    background: rgba(45, 212, 191, 0.1);
+}
+
+[data-theme="dark"] .cp-home__cta {
+    background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
+}
+
+@media (max-width: 1199.98px) {
+    [data-theme="dark"] .client-portal-dock {
+        background: rgba(18, 32, 28, 0.96);
+        border-top-color: var(--border-color, #2a3f39);
+    }
+
+    [data-theme="dark"] .client-portal-dock__item {
+        color: #5EEAD4;
+    }
+
+    [data-theme="dark"] .client-portal-dock__item.is-active,
+    [data-theme="dark"] .client-portal-dock__item:hover,
+    [data-theme="dark"] .client-portal-dock__item:focus-visible {
+        background: #0F766E;
+        color: #fff;
+    }
+}

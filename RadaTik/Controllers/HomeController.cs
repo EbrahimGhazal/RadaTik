@@ -47,9 +47,9 @@ namespace RadaTik.Controllers
             IList<string> userRoles = await _userManager.GetRolesAsync(user);
 
             // تحديد نوع لوحة التحكم بناءً على دور المستخدم
-            if (userRoles.Contains(RoleNames.SystemAdministrator))
+            if (userRoles.Contains(RoleNames.SystemAdministrator) || userRoles.Contains(RoleNames.SystemEmployee))
             {
-                // مدير النظام - إعادة التوجيه إلى واجهة SystemAdmin الجديدة
+                // مدير النظام / موظف النظام (NOC)
                 return RedirectToAction("Index", "SystemAdmin", new { tab = "dashboard" });
             }
             else if (userRoles.Contains(RoleNames.NetworkAdministrator))
@@ -323,11 +323,13 @@ namespace RadaTik.Controllers
             return View("ClientDashboard");
         }
 
+        [AllowAnonymous]
         public IActionResult Privacy()
         {
             return View();
         }
 
+        [AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

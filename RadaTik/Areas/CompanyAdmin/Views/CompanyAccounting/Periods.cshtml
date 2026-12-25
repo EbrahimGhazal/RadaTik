@@ -1,0 +1,117 @@
+@using RadaTik.Models.Business
+@{
+    ViewData["Title"] = "إقفال الفترات";
+    var companyName = ViewBag.CompanyName as string ?? "";
+    var closed = ViewBag.ClosedPeriods as IEnumerable<AccountingPeriodClose> ?? Enumerable.Empty<AccountingPeriodClose>();
+    int defaultYear = ViewBag.DefaultYear as int? ?? DateTime.Today.Year;
+    int defaultMonth = ViewBag.DefaultMonth as int? ?? DateTime.Today.Month;
+
+    ViewBag.FinancialHeroIcon = "fas fa-lock";
+    ViewBag.FinancialHeroTheme = "accounting";
+    ViewBag.FinancialHeroSubtitle = companyName + " — إقفال شهري يمنع تعديل قيود الفترة";
+    ViewBag.FinancialHeroChips = new[] { ("fas fa-shield-alt", "حماية الترحيل"), ("fas fa-calendar-check", "شهر بشهر") };
+    ViewBag.FinancialHeroActions = @"<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.Action("Index") + @"""><i class=""fas fa-calculator""></i> المحاسبة</a>
+<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.Action("Statements") + @"""><i class=""fas fa-file-invoice-dollar""></i> القوائم</a>";
+}
+
+<div class="financial-page financial-hub-page financial-accounting-page">
+    <partial name="_FinancialQuickNav" />
+    <partial name="_FinancialSysHero" />
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <section class="fin-account-panel">
+                <div class="fin-account-panel__head">
+                    <h2><i class="fas fa-lock me-1 text-primary"></i> إقفال شهر</h2>
+                </div>
+                <div class="p-3">
+                    <form asp-action="ClosePeriod" method="post" class="row g-2 align-items-end">
+                        @Html.AntiForgeryToken()
+                        <div class="col-6">
+                            <label class="form-label small">السنة</label>
+                            <input type="number" name="year" class="form-control" value="@defaultYear" min="2000" max="2100" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">الشهر</label>
+                            <select name="month" class="form-select" required>
+                                @for (int m = 1; m <= 12; m++)
+                                {
+                                    if (m == defaultMonth)
+                                    {
+                                        <option value="@m" selected>@m.ToString("00")</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@m">@m.ToString("00")</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small">ملاحظة</label>
+                            <input type="text" name="notes" class="form-control" maxlength="250" placeholder="اختياري" />
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-lock me-1"></i> إقفال الفترة</button>
+                        </div>
+                    </form>
+                    <p class="small text-muted mt-3 mb-0">
+                        بعد الإقفال لا يمكن ترحيل أو عكس قيود بتاريخ داخل ذلك الشهر (يدوياً أو تلقائياً).
+                    </p>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-7">
+            <section class="fin-journal-panel">
+                <div class="fin-journal-panel__head">
+                    <h2><i class="fas fa-calendar-check me-1 text-primary"></i> الفترات المقفلة</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>الفترة</th>
+                                <th>تاريخ الإقفال</th>
+                                <th>ملاحظة</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var row in closed)
+                        {
+                            <tr>
+                                <td class="fw-semibold tabular-nums">@row.Year.ToString("0000")/@row.Month.ToString("00")</td>
+                                <td class="tabular-nums">@row.ClosedAtUtc.ToDamascusTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@(row.Notes ?? "—")</td>
+                                <td class="text-end">
+                                    <form asp-action="ReopenPeriod" method="post" class="d-inline"
+                                          onsubmit="return confirm('إعادة فتح هذه الفترة؟');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-warning micro-btn">
+                                            <i class="fas fa-unlock"></i> فتح
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        @if (!closed.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">لا توجد فترات مقفلة بعد.</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

@@ -22,6 +22,9 @@ public sealed class BulkMikroTikServersCreateViewModel
     [Display(Name = "المنفذ الافتراضي")]
     public int Port { get; set; } = 8728;
 
+    [Display(Name = "اتصال API-SSL")]
+    public bool UseApiSsl { get; set; }
+
     [Display(Name = "ملاحظات مشتركة")]
     [StringLength(500)]
     public string? Notes { get; set; }

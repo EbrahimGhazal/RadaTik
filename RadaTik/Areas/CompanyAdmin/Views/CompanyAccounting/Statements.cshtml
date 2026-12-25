@@ -1,0 +1,190 @@
+@using RadaTik.Helpers
+@using RadaTik.Models
+@using RadaTik.Services
+@{
+    ViewData["Title"] = "القوائم المالية";
+    var companyName = ViewBag.CompanyName as string ?? "";
+    var fromDate = ViewBag.FromDate as string ?? "";
+    var toDate = ViewBag.ToDate as string ?? "";
+    var asOfDate = ViewBag.AsOfDate as string ?? "";
+    var currency = ViewBag.Currency as PricingCurrency? ?? PricingCurrency.SYP_New;
+    var pl = ViewBag.ProfitAndLoss as ProfitAndLossStatement;
+    var bs = ViewBag.BalanceSheet as BalanceSheetStatement;
+
+    ViewBag.FinancialHeroIcon = "fas fa-file-invoice-dollar";
+    ViewBag.FinancialHeroTheme = "accounting";
+    ViewBag.FinancialHeroSubtitle = companyName + " — قائمة الدخل والميزانية من القيود المرحلة";
+    ViewBag.FinancialHeroChips = new[] { ("fas fa-chart-line", "P&L"), ("fas fa-balance-scale", "ميزانية") };
+    ViewBag.FinancialHeroActions = @"<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.Action("Index") + @"""><i class=""fas fa-calculator""></i> المحاسبة</a>
+<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.Action("Periods") + @"""><i class=""fas fa-lock""></i> الإقفال</a>";
+}
+
+<div class="financial-page financial-hub-page financial-accounting-page">
+    <partial name="_FinancialQuickNav" />
+    <partial name="_FinancialSysHero" />
+
+    <form method="get" class="fin-layer-card mb-4">
+        <div class="fin-layer-card__header">
+            <strong><i class="fas fa-filter me-1"></i> نطاق التقرير</strong>
+        </div>
+        <div class="fin-layer-card__body">
+            <div class="row g-2 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0">من (دخل)</label>
+                    <input type="date" name="fromDate" class="form-control form-control-sm" value="@fromDate" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0">إلى (دخل)</label>
+                    <input type="date" name="toDate" class="form-control form-control-sm" value="@toDate" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0">حتى تاريخ (ميزانية)</label>
+                    <input type="date" name="asOfDate" class="form-control form-control-sm" value="@asOfDate" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0">العملة</label>
+                    <select name="currency" class="form-select form-select-sm">
+                        @if (currency == PricingCurrency.SYP_New)
+                        {
+                            <option value="@((int)PricingCurrency.SYP_New)" selected>ل.س.ج</option>
+                            <option value="@((int)PricingCurrency.USD)">$</option>
+                        }
+                        else
+                        {
+                            <option value="@((int)PricingCurrency.SYP_New)">ل.س.ج</option>
+                            <option value="@((int)PricingCurrency.USD)" selected>$</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-sync"></i> تحديث</button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    @if (pl != null)
+    {
+        <section class="mb-4">
+            <div class="fin-journal-panel">
+                <div class="fin-journal-panel__head">
+                    <h2><i class="fas fa-chart-line me-1 text-primary"></i> قائمة الدخل</h2>
+                    <span class="text-muted small">@pl.FromDate.ToString("yyyy-MM-dd") → @pl.ToDate.ToString("yyyy-MM-dd")</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr><th>الحساب</th><th class="text-end">المبلغ</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr class="table-light"><td colspan="2" class="fw-bold">الإيرادات</td></tr>
+                        @foreach (var line in pl.RevenueLines)
+                        {
+                            <tr>
+                                <td>@line.AccountCode — @line.AccountName</td>
+                                <td class="text-end tabular-nums text-success">@CurrencyHelper.FormatAmount(line.Amount, pl.Currency)</td>
+                            </tr>
+                        }
+                        @if (pl.RevenueLines.Count == 0)
+                        {
+                            <tr><td colspan="2" class="text-muted">لا إيرادات في الفترة</td></tr>
+                        }
+                        <tr>
+                            <td class="fw-semibold">إجمالي الإيراد</td>
+                            <td class="text-end tabular-nums fw-bold text-success">@CurrencyHelper.FormatAmount(pl.TotalRevenue, pl.Currency)</td>
+                        </tr>
+
+                        <tr class="table-light"><td colspan="2" class="fw-bold">المصروفات</td></tr>
+                        @foreach (var line in pl.ExpenseLines)
+                        {
+                            <tr>
+                                <td>@line.AccountCode — @line.AccountName</td>
+                                <td class="text-end tabular-nums text-danger">@CurrencyHelper.FormatAmount(line.Amount, pl.Currency)</td>
+                            </tr>
+                        }
+                        @if (pl.ExpenseLines.Count == 0)
+                        {
+                            <tr><td colspan="2" class="text-muted">لا مصروفات في الفترة</td></tr>
+                        }
+                        <tr>
+                            <td class="fw-semibold">إجمالي المصروف</td>
+                            <td class="text-end tabular-nums fw-bold text-danger">@CurrencyHelper.FormatAmount(pl.TotalExpense, pl.Currency)</td>
+                        </tr>
+                        <tr class="table-light">
+                            <td class="fw-bold">صافي الدخل</td>
+                            <td class="text-end tabular-nums fw-bold @(pl.NetIncome >= 0 ? "text-success" : "text-danger")">
+                                @CurrencyHelper.FormatAmount(pl.NetIncome, pl.Currency)
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (bs != null)
+    {
+        <section class="mb-0">
+            <div class="fin-journal-panel">
+                <div class="fin-journal-panel__head">
+                    <h2><i class="fas fa-balance-scale me-1 text-primary"></i> الميزانية العمومية</h2>
+                    <span class="text-muted small">حتى @bs.AsOfDate.ToString("yyyy-MM-dd")</span>
+                </div>
+                <div class="row g-0">
+                    <div class="col-md-6 border-end">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead><tr><th colspan="2">الأصول</th></tr></thead>
+                                <tbody>
+                                @foreach (var line in bs.AssetLines)
+                                {
+                                    <tr>
+                                        <td>@line.AccountCode — @line.AccountName</td>
+                                        <td class="text-end tabular-nums">@CurrencyHelper.FormatAmount(line.Amount, bs.Currency)</td>
+                                    </tr>
+                                }
+                                <tr class="table-light">
+                                    <td class="fw-bold">إجمالي الأصول</td>
+                                    <td class="text-end tabular-nums fw-bold">@CurrencyHelper.FormatAmount(bs.TotalAssets, bs.Currency)</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead><tr><th colspan="2">الالتزامات وحقوق الملكية</th></tr></thead>
+                                <tbody>
+                                @foreach (var line in bs.LiabilityLines)
+                                {
+                                    <tr>
+                                        <td>@line.AccountCode — @line.AccountName</td>
+                                        <td class="text-end tabular-nums">@CurrencyHelper.FormatAmount(line.Amount, bs.Currency)</td>
+                                    </tr>
+                                }
+                                @foreach (var line in bs.EquityLines)
+                                {
+                                    <tr>
+                                        <td>@line.AccountCode — @line.AccountName</td>
+                                        <td class="text-end tabular-nums">@CurrencyHelper.FormatAmount(line.Amount, bs.Currency)</td>
+                                    </tr>
+                                }
+                                <tr>
+                                    <td>أرباح محتجزة (صافي تراكمي)</td>
+                                    <td class="text-end tabular-nums">@CurrencyHelper.FormatAmount(bs.RetainedEarnings, bs.Currency)</td>
+                                </tr>
+                                <tr class="table-light">
+                                    <td class="fw-bold">الإجمالي</td>
+                                    <td class="text-end tabular-nums fw-bold">@CurrencyHelper.FormatAmount(bs.TotalLiabilitiesAndEquity, bs.Currency)</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+</div>

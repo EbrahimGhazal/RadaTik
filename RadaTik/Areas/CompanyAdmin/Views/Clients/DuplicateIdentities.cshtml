@@ -1,0 +1,113 @@
+@model IReadOnlyList<RadaTik.Services.Clients.ClientIdentityDuplicateGroup>
+@using RadaTik.Services.Clients
+@{
+    ViewData["Title"] = "تقرير تكرار الهوية (جوال / SID)";
+    var phoneGroups = Model.Where(g => g.Field == ClientIdentityDuplicateField.Phone).ToList();
+    var sidGroups = Model.Where(g => g.Field == ClientIdentityDuplicateField.Sid).ToList();
+}
+
+<div class="operational-page">
+    @{
+        ViewBag.OperationalHeroIcon = "fas fa-clone";
+        ViewBag.OperationalHeroSubtitle = "مراجعة محاسبية لتكرار الجوال أو رقم المشترك داخل نطاق الشركة — يمنع ازدواج التحصيل والمطابقة الخاطئة";
+    }
+    <partial name="~/Areas/CompanyAdmin/Views/Shared/_OperationalSysHero.cshtml" />
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-arrow-right"></i> العودة لقائمة المشتركين
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="p-3 border rounded bg-body-tertiary">
+                <div class="text-muted small">مجموعات جوال مكرّر</div>
+                <div class="fs-3 fw-semibold">@phoneGroups.Count</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 border rounded bg-body-tertiary">
+                <div class="text-muted small">مجموعات SID مكرّر</div>
+                <div class="fs-3 fw-semibold">@sidGroups.Count</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 border rounded bg-body-tertiary">
+                <div class="text-muted small">إجمالي الاشتراكات المتأثرة</div>
+                <div class="fs-3 fw-semibold">@Model.Sum(g => g.Members.Count)</div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-success mb-0">
+            لا توجد تكرارات للهوية داخل نطاق الشركة الحالية. الفصل المحاسبي سليم من هذه الزاوية.
+        </div>
+    }
+    else
+    {
+        @foreach (ClientIdentityDuplicateGroup group in Model)
+        {
+            var fieldLabel = group.Field == ClientIdentityDuplicateField.Phone ? "جوال" : "SID";
+            <div class="card mb-3">
+                <div class="card-header d-flex flex-wrap justify-content-between gap-2 align-items-center">
+                    <div>
+                        <span class="badge text-bg-warning">@fieldLabel</span>
+                        <strong class="ms-2" dir="ltr">@group.DisplayKey</strong>
+                    </div>
+                    <span class="text-muted small">@group.Members.Count اشتراكات</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>المشترك</th>
+                                <th>الحساب</th>
+                                <th>الشبكة</th>
+                                <th>الرصيد</th>
+                                <th>الصلاحية</th>
+                                <th>آخر تجديد</th>
+                                <th>الحالة</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (ClientPhoneDuplicateMatch m in group.Members)
+                        {
+                            <tr>
+                                <td>@(m.DisplayName ?? "—")</td>
+                                <td dir="ltr">@(m.UserName ?? "—")</td>
+                                <td>@(m.NetworkName ?? "—")</td>
+                                <td dir="ltr">@m.Balance.ToString("N0")</td>
+                                <td dir="ltr">@(m.AccountExpirationDate?.ToString("yyyy/MM/dd") ?? "—")</td>
+                                <td dir="ltr">@(m.LastRenewalDate?.ToString("yyyy/MM/dd") ?? "—")</td>
+                                <td>
+                                    @if (m.IsActive)
+                                    {
+                                        <span class="badge text-bg-success">نشط</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-secondary">موقوف</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(m.ConnectionStatus))
+                                    {
+                                        <span class="text-muted small ms-1">@m.ConnectionStatus</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       asp-action="Details"
+                                       asp-route-id="@m.ClientId">تفاصيل</a>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+}

@@ -49,6 +49,11 @@ public static partial class RouteMappingExtensions
             pattern: "employee/Calibration/{action=Index}/{id?}",
             defaults: new { area = "CompanyEmployee", controller = "AntennaCalibration", action = "Index" });
 
+        app.MapControllerRoute(
+            name: "employee-mikrotik-programming",
+            pattern: "employee/MikroTikProgramming/{action=Index}/{id?}",
+            defaults: new { area = "CompanyEmployee", controller = "MikroTikProgramming", action = "Index" });
+
         app.MapAreaControllerRoute(
             name: "companyEmployee-area",
             areaName: "CompanyEmployee",
@@ -78,6 +83,16 @@ public static partial class RouteMappingExtensions
             defaults: new { area = "CollectionPoint", controller = "Wallet", action = "ClientTopUpRequests" });
 
         app.MapControllerRoute(
+            name: "collectionPoint-sham-cash",
+            pattern: "collectionPoint/sham-cash",
+            defaults: new { area = "CollectionPoint", controller = "Wallet", action = "SmartPayIntents" });
+
+        app.MapControllerRoute(
+            name: "collectionPoint-wallet-smart-pay",
+            pattern: "collectionPoint/wallet/smart-pay",
+            defaults: new { area = "CollectionPoint", controller = "Wallet", action = "SmartPayIntents" });
+
+        app.MapControllerRoute(
             name: "collectionPoint-wallet-topup",
             pattern: "collectionPoint/wallet/topup",
             defaults: new { area = "CollectionPoint", controller = "Wallet", action = "TopUp" });
@@ -86,6 +101,16 @@ public static partial class RouteMappingExtensions
             name: "collectionPoint-receipts",
             pattern: "collectionPoint/receipts/{action=Index}/{id?}",
             defaults: new { area = "CollectionPoint", controller = "Receipts", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "collectionPoint-profile",
+            pattern: "collectionPoint/profile",
+            defaults: new { area = "CollectionPoint", controller = "Account", action = "Profile" });
+
+        app.MapControllerRoute(
+            name: "collectionPoint-account",
+            pattern: "collectionPoint/Account/{action=Profile}/{id?}",
+            defaults: new { area = "CollectionPoint", controller = "Account", action = "Profile" });
 
         app.MapControllerRoute(
             name: "collectionPoint-actions",
@@ -106,6 +131,11 @@ public static partial class RouteMappingExtensions
             defaults: new { area = "ClientPortal", controller = "Setup", action = "RequiredPassword" });
 
         app.MapControllerRoute(
+            name: "clientPortal-setup-membershipContract",
+            pattern: "clientPortal/setup/membershipContract",
+            defaults: new { area = "ClientPortal", controller = "Setup", action = "MembershipContract" });
+
+        app.MapControllerRoute(
             name: "clientPortal-dashboard",
             pattern: "clientPortal/dashboard",
             defaults: new { area = "ClientPortal", controller = "Dashboard", action = "Index" });
@@ -114,6 +144,16 @@ public static partial class RouteMappingExtensions
             name: "clientPortal-mikrotik-traffic",
             pattern: "clientPortal/MikroTikTraffic/{action=Index}/{id?}",
             defaults: new { area = "ClientPortal", controller = "MikroTikTraffic", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "clientPortal-sham-cash",
+            pattern: "clientPortal/sham-cash",
+            defaults: new { area = "ClientPortal", controller = "ClientPortal", action = "SmartPay" });
+
+        app.MapControllerRoute(
+            name: "clientPortal-sham-cash-electronic",
+            pattern: "clientPortal/sham-cash/electronic",
+            defaults: new { area = "ClientPortal", controller = "ClientPortal", action = "ShamCashElectronicPay" });
 
         app.MapControllerRoute(
             name: "clientPortal-actions",

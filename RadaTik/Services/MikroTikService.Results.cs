@@ -32,7 +32,7 @@ public class ImportUsersResult
     public int RemovedStaleDuplicateCount { get; set; }
     /// <summary>مشتركون كانوا في الشبكة بدون MikroTikServerId وتم ربطهم بالسيرفر.</summary>
     public int RelinkedCount { get; set; }
-    /// <summary>بروفايلات أُنشئت تلقائياً لأن اسم البروفايل موجود على MikroTik فقط.</summary>
+    /// <summary>لم يعد يُنشأ بروفايل تلقائياً أثناء الاستيراد؛ يبقى الحقل للتوافق مع النتائج القديمة.</summary>
     public int ProfilesCreatedCount { get; set; }
     public int FailedCount { get; set; }
     public int UsersCreatedCount { get; set; }
@@ -51,8 +51,10 @@ public class ImportUsersPreviewResult
     public int DuplicateUsersCount { get; set; }
     /// <summary>موجودون في الشبكة بلا سيرفر — يُربطون عند الاستيراد.</summary>
     public int RelinkableUsersCount { get; set; }
-    /// <summary>بروفايلهم غير موجود في DB (سيُنشأ تلقائياً إن وُجد اسم البروفايل على MikroTik).</summary>
+    /// <summary>مشتركون بروفايلهم غير موجود في صفحة البروفايلات (يمنع الاستيراد).</summary>
     public int MissingProfileCount { get; set; }
+    /// <summary>أسماء البروفايلات الناقصة في قاعدة البيانات لهذا السيرفر.</summary>
+    public List<string> MissingProfileNames { get; set; } = new();
     public int InvalidUsersCount { get; set; }
     public bool HasConnectionError { get; set; }
     public string? PreviewNote { get; set; }

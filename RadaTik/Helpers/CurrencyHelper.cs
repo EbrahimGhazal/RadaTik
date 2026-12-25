@@ -60,6 +60,28 @@ public static class CurrencyHelper
         return Math.Round(accountAmount * usdToSypRate, 2, MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>يعرض الليرة والدولار منفصلين. الصفر في العملتين يظهر كليرة.</summary>
+    public static string FormatSplit(decimal syp, decimal usd, int decimals = 0)
+    {
+        if (syp == 0m && usd == 0m)
+        {
+            return FormatAmount(0m, PricingCurrency.SYP_New, decimals);
+        }
+
+        List<string> parts = new List<string>();
+        if (syp != 0m)
+        {
+            parts.Add(FormatAmount(syp, PricingCurrency.SYP_New, decimals));
+        }
+
+        if (usd != 0m)
+        {
+            parts.Add(FormatAmount(usd, PricingCurrency.USD, decimals));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
     /// <summary>عملات مدير الشركة: فواتير مواد وحسابات مشتركين.</summary>
     public static IReadOnlyList<SelectListItem> GetCompanyOperatingCurrencySelectItems(PricingCurrency? selected = null)
     {

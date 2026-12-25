@@ -1,0 +1,382 @@
+@model RadaTik.Services.Regulatory.RegulatoryAdminPage
+@using RadaTik.Models.Regulatory
+@{
+    ViewData["Title"] = "وصول الهيئة الناظمة";
+    var tab = (ViewData["Tab"] as string) ?? "accounts";
+    var isAccounts = tab == "accounts";
+    var isPolicy = tab == "policy";
+    var isAudit = tab == "audit";
+    var activeAccounts = Model.Accounts.Count(a => a.IsActive);
+}
+
+<link rel="stylesheet" href="~/css/company-regulatory-access.css" asp-append-version="true" />
+
+<div class="reg-access-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-landmark"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@ViewData["Title"]</h1>
+                <p class="sys-hero-subtitle mb-0">حساب قراءة فقط للهيئة — أنت تقرر ماذا يظهر لهم في @Model.CompanyName</p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <span class="sys-hero-chip"><i class="fas fa-user-shield"></i> @activeAccounts نشط</span>
+            <span class="sys-hero-chip"><i class="fas fa-eye"></i> قراءة فقط</span>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success py-2 mb-3">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 mb-3">@TempData["Error"]</div>
+    }
+
+    <div class="reg-access-switch">
+        <a class="reg-access-switch__btn @(isAccounts ? "is-active" : null)"
+           asp-route="networkManager-regulatory-access" asp-route-tab="accounts">
+            <i class="fas fa-id-badge"></i>
+            <span>الحسابات</span>
+        </a>
+        <a class="reg-access-switch__btn @(isPolicy ? "is-active" : null)"
+           asp-route="networkManager-regulatory-access" asp-route-tab="policy">
+            <i class="fas fa-sliders-h"></i>
+            <span>ماذا يظهر لهم</span>
+        </a>
+        <a class="reg-access-switch__btn @(isAudit ? "is-active" : null)"
+           asp-route="networkManager-regulatory-access" asp-route-tab="audit">
+            <i class="fas fa-clipboard-list"></i>
+            <span>سجل المشاهدة</span>
+        </a>
+    </div>
+
+    @if (isAccounts)
+    {
+        <section class="reg-access-panel">
+            <header class="reg-access-panel__head">
+                <h2>إنشاء حساب الهيئة</h2>
+                <p>حساب واحد يكفي. الصلاحية قراءة فقط تلقائياً.</p>
+            </header>
+
+            <form asp-route="networkManager-regulatory-access" asp-route-action="CreateAccount" method="post" class="reg-access-form">
+                @Html.AntiForgeryToken()
+                <div class="reg-access-form__row">
+                    <label>
+                        <span>اسم المستخدم</span>
+                        <input name="userName" required maxlength="64" autocomplete="off" placeholder="regulator.company" />
+                    </label>
+                    <label>
+                        <span>كلمة المرور</span>
+                        <input name="password" type="password" required minlength="8" autocomplete="new-password" />
+                    </label>
+                    <label>
+                        <span>الاسم الظاهر</span>
+                        <input name="fullName" maxlength="120" placeholder="مفتش الهيئة" />
+                    </label>
+                    <label>
+                        <span>انتهاء الصلاحية (اختياري)</span>
+                        <input name="expiresAtLocal" type="datetime-local" />
+                    </label>
+                </div>
+                <label>
+                    <span>تسمية الحساب</span>
+                    <input name="displayLabel" maxlength="120" value="الهيئة الناظمة للاتصالات والبريد" />
+                </label>
+                <label>
+                    <span>ملاحظة داخلية (اختياري)</span>
+                    <input name="notes" maxlength="500" placeholder="مثلاً: حساب تفتيش الربع الأول" />
+                </label>
+                <button type="submit" class="reg-access-btn"><i class="fas fa-plus"></i> إنشاء الحساب</button>
+            </form>
+        </section>
+
+        <section class="reg-access-panel">
+            <header class="reg-access-panel__head">
+                <h2>الحسابات الحالية</h2>
+                <p>فعّل أو أوقف الوصول فوراً دون حذف الحساب.</p>
+            </header>
+
+            @if (Model.Accounts.Count == 0)
+            {
+                <div class="reg-access-empty">
+                    <i class="fas fa-user-shield"></i>
+                    <strong>لا يوجد حساب بعد</strong>
+                    <span>أنشئ أول حساب للهيئة من النموذج أعلاه.</span>
+                </div>
+            }
+            else
+            {
+                <div class="reg-access-list">
+                    @foreach (var a in Model.Accounts)
+                    {
+                        <article class="reg-access-item @(a.IsActive ? null : "is-off")">
+                            <div class="reg-access-item__top">
+                                <span class="reg-access-icon"><i class="fas fa-landmark"></i></span>
+                                <div>
+                                    <strong>@(a.FullName ?? a.UserName)</strong>
+                                    <small>@a.UserName · @a.DisplayLabel</small>
+                                    <small>الانتهاء: @(a.ExpiresAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "بدون انتهاء")</small>
+                                </div>
+                                <span class="reg-access-badge @(a.IsActive ? "is-on" : "is-off")">@(a.IsActive ? "نشط" : "موقوف")</span>
+                            </div>
+                            <form asp-route="networkManager-regulatory-access" asp-route-action="ToggleAccount" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@a.Id" />
+                                <input type="hidden" name="isActive" value="@(a.IsActive ? "false" : "true")" />
+                                <button type="submit" class="@(a.IsActive ? "reg-access-btn-danger" : "reg-access-btn")">
+                                    @(a.IsActive ? "إيقاف الحساب" : "تفعيل الحساب")
+                                </button>
+                            </form>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+    else if (isPolicy)
+    {
+        <section class="reg-access-panel">
+            <header class="reg-access-panel__head">
+                <h2>ماذا يظهر للهيئة؟</h2>
+                <p>اختر لكل قسم: لا شيء، الكل، أو قائمة محددة. للمشتركين يمكن الاختيار حسب السيرفر.</p>
+            </header>
+
+            <form asp-route="networkManager-regulatory-access" asp-route-action="SavePolicy" method="post">
+                @Html.AntiForgeryToken()
+
+                @{
+                    void ResourceBlock(
+                        string title,
+                        string hint,
+                        string name,
+                        RegulatoryScopeMode current,
+                        IReadOnlyList<RadaTik.Services.Regulatory.RegulatoryPickItem> items,
+                        HashSet<string> selected,
+                        string keysName)
+                    {
+                        <div class="reg-access-block" data-scope-block>
+                            <h3>@title</h3>
+                            <p class="reg-access-hint">@hint</p>
+                            <div class="reg-access-scope">
+                                <label class="reg-access-chip">
+                                    <input type="radio" name="@name" value="@((int)RegulatoryScopeMode.None)" @(current == RegulatoryScopeMode.None ? "checked" : null) data-mode="none" />
+                                    لا شيء
+                                </label>
+                                <label class="reg-access-chip">
+                                    <input type="radio" name="@name" value="@((int)RegulatoryScopeMode.All)" @(current == RegulatoryScopeMode.All ? "checked" : null) data-mode="all" />
+                                    الكل
+                                </label>
+                                <label class="reg-access-chip">
+                                    <input type="radio" name="@name" value="@((int)RegulatoryScopeMode.Selected)" @(current == RegulatoryScopeMode.Selected ? "checked" : null) data-mode="selected" />
+                                    قائمة محددة
+                                </label>
+                            </div>
+                            <div class="reg-access-pick" data-pick style="@(current == RegulatoryScopeMode.Selected ? null : "display:none")">
+                                @if (items.Count == 0)
+                                {
+                                    <span class="meta">لا عناصر متاحة.</span>
+                                }
+                                else
+                                {
+                                    foreach (var item in items)
+                                    {
+                                        <label>
+                                            <input type="checkbox" name="@keysName" value="@item.Key" @(selected.Contains(item.Key) ? "checked" : null) />
+                                            <span>
+                                                @item.Label
+                                                @if (!string.IsNullOrEmpty(item.Meta))
+                                                {
+                                                    <span class="meta"> — @item.Meta</span>
+                                                }
+                                            </span>
+                                        </label>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+
+                @{
+                    ResourceBlock("الأبراج / المرسلات", "حدد الأبراج التي تريد إظهارها. مواقعها (الإحداثيات) تُضبط من قسم الخصوصية.", "sectorsScope", Model.Policy.SectorsScope, Model.AllSectors, Model.SelectedSectorKeys, "sectorKeys");
+                    ResourceBlock("السيرفرات", "حدد السيرفرات الظاهرة للهيئة.", "serversScope", Model.Policy.ServersScope, Model.AllServers, Model.SelectedServerKeys, "serverKeys");
+                }
+
+                <div class="reg-access-block" id="reg-clients-scope">
+                    <h3>المشتركون</h3>
+                    <p class="reg-access-hint">الأسهل: اختر «حسب السيرفر» ليُضاف كل مشتركي السيرفر دفعة واحدة.</p>
+                    <div class="reg-access-scope">
+                        <label class="reg-access-chip">
+                            <input type="radio" name="clientsScope" value="@((int)RegulatoryScopeMode.None)" @(Model.Policy.ClientsScope == RegulatoryScopeMode.None ? "checked" : null) data-clients-mode="none" />
+                            لا شيء
+                        </label>
+                        <label class="reg-access-chip">
+                            <input type="radio" name="clientsScope" value="@((int)RegulatoryScopeMode.All)" @(Model.Policy.ClientsScope == RegulatoryScopeMode.All ? "checked" : null) data-clients-mode="all" />
+                            الكل
+                        </label>
+                        <label class="reg-access-chip">
+                            <input type="radio" name="clientsScope" value="@((int)RegulatoryScopeMode.ByServers)" @(Model.Policy.ClientsScope == RegulatoryScopeMode.ByServers ? "checked" : null) data-clients-mode="byservers" />
+                            حسب السيرفر
+                        </label>
+                        <label class="reg-access-chip">
+                            <input type="radio" name="clientsScope" value="@((int)RegulatoryScopeMode.Selected)" @(Model.Policy.ClientsScope == RegulatoryScopeMode.Selected ? "checked" : null) data-clients-mode="selected" />
+                            قائمة محددة
+                        </label>
+                    </div>
+
+                    <div class="reg-clients-panel" data-panel="byservers" style="@(Model.Policy.ClientsScope == RegulatoryScopeMode.ByServers ? null : "display:none")">
+                        <label class="reg-access-toggle-card">
+                            <input type="checkbox" name="autoIncludeNewClientsOnServers" value="true" @(Model.Policy.AutoIncludeNewClientsOnServers ? "checked" : null) />
+                            <span>
+                                <strong>إضافة المشتركين الجدد لاحقاً تلقائياً</strong>
+                                <span class="meta">عند التعطيل تُحفظ فقط قائمة المشتركين الحالية على السيرفرات المحددة.</span>
+                            </span>
+                        </label>
+                        <div class="reg-access-pick">
+                            @if (Model.AllServers.Count == 0)
+                            {
+                                <span class="meta">لا سيرفرات.</span>
+                            }
+                            else
+                            {
+                                foreach (var item in Model.AllServers)
+                                {
+                                    var count = Model.ClientCountByServerKey.TryGetValue(item.Key, out var c) ? c : 0;
+                                    <label>
+                                        <input type="checkbox" name="clientServerKeys" value="@item.Key" @(Model.SelectedClientServerKeys.Contains(item.Key) ? "checked" : null) />
+                                        <span>
+                                            @item.Label
+                                            <span class="meta"> — @count مشترك@(string.IsNullOrEmpty(item.Meta) ? "" : $" · {item.Meta}")</span>
+                                        </span>
+                                    </label>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="reg-clients-panel" data-panel="selected" style="@(Model.Policy.ClientsScope == RegulatoryScopeMode.Selected ? null : "display:none")">
+                        <div class="reg-access-pick">
+                            @if (Model.AllClients.Count == 0)
+                            {
+                                <span class="meta">لا مشتركون.</span>
+                            }
+                            else
+                            {
+                                foreach (var item in Model.AllClients)
+                                {
+                                    <label>
+                                        <input type="checkbox" name="clientKeys" value="@item.Key" @(Model.SelectedClientKeys.Contains(item.Key) ? "checked" : null) />
+                                        <span>
+                                            @item.Label
+                                            @if (!string.IsNullOrEmpty(item.Meta))
+                                            {
+                                                <span class="meta"> — @item.Meta</span>
+                                            }
+                                        </span>
+                                    </label>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                @{
+                    ResourceBlock("الموظفون", "حدد الموظفين الظاهرين للهيئة.", "employeesScope", Model.Policy.EmployeesScope, Model.AllEmployees, Model.SelectedEmployeeKeys, "employeeKeys");
+                }
+
+                <div class="reg-access-block">
+                    <h3>الخصوصية</h3>
+                    <p class="reg-access-hint">اختر الحقول الحساسة التي تريد إظهارها.</p>
+                    <div class="reg-access-privacy">
+                        <label><input type="checkbox" name="showSectorLocations" value="true" @(Model.Policy.ShowSectorLocations ? "checked" : null) /> السماح بمعرفة مواقع الأبراج (الإحداثيات)</label>
+                        <label><input type="checkbox" name="showClientSid" value="true" @(Model.Policy.ShowClientSid ? "checked" : null) /> إظهار SID للمشترك</label>
+                        <label><input type="checkbox" name="showClientPhone" value="true" @(Model.Policy.ShowClientPhone ? "checked" : null) /> هاتف المشترك</label>
+                        <label><input type="checkbox" name="showClientAddress" value="true" @(Model.Policy.ShowClientAddress ? "checked" : null) /> عنوان المشترك</label>
+                        <label><input type="checkbox" name="showEmployeePhone" value="true" @(Model.Policy.ShowEmployeePhone ? "checked" : null) /> هاتف الموظف</label>
+                        <label><input type="checkbox" name="showEmployeeEmail" value="true" @(Model.Policy.ShowEmployeeEmail ? "checked" : null) /> بريد الموظف</label>
+                    </div>
+                </div>
+
+                <button type="submit" class="reg-access-btn"><i class="fas fa-save"></i> حفظ ما يظهر لهم</button>
+            </form>
+        </section>
+    }
+    else
+    {
+        <section class="reg-access-panel">
+            <header class="reg-access-panel__head">
+                <h2>سجل المشاهدة</h2>
+                <p>آخر عمليات دخول/عرض من حساب الهيئة أو تعديلات السياسة.</p>
+            </header>
+
+            @if (Model.RecentAudits.Count == 0)
+            {
+                <div class="reg-access-empty">
+                    <i class="fas fa-clipboard-list"></i>
+                    <strong>لا سجلات بعد</strong>
+                    <span>ستظهر هنا زيارات الهيئة بعد أول دخول.</span>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="reg-access-table">
+                        <thead>
+                            <tr>
+                                <th>الوقت</th>
+                                <th>المستخدم</th>
+                                <th>الإجراء</th>
+                                <th>الملخص</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var log in Model.RecentAudits)
+                        {
+                            <tr>
+                                <td>@log.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@(log.UserName ?? log.UserId ?? "—")</td>
+                                <td>@log.Action</td>
+                                <td>@(log.Summary ?? "—")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+<script>
+(function () {
+    document.querySelectorAll('[data-scope-block]').forEach(function (block) {
+        var radios = block.querySelectorAll('input[type="radio"]');
+        var pick = block.querySelector('[data-pick]');
+        if (!pick) return;
+        function sync() {
+            var mode = 'none';
+            radios.forEach(function (r) { if (r.checked) mode = r.getAttribute('data-mode') || 'none'; });
+            pick.style.display = mode === 'selected' ? '' : 'none';
+        }
+        radios.forEach(function (r) { r.addEventListener('change', sync); });
+        sync();
+    });
+
+    var root = document.getElementById('reg-clients-scope');
+    if (!root) return;
+    var radios = root.querySelectorAll('input[name="clientsScope"]');
+    var panels = root.querySelectorAll('.reg-clients-panel');
+    function syncClients() {
+        var mode = 'none';
+        radios.forEach(function (r) { if (r.checked) mode = r.getAttribute('data-clients-mode') || 'none'; });
+        panels.forEach(function (p) {
+            p.style.display = p.getAttribute('data-panel') === mode ? '' : 'none';
+        });
+    }
+    radios.forEach(function (r) { r.addEventListener('change', syncClients); });
+    syncClients();
+})();
+</script>

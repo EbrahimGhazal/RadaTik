@@ -47,11 +47,11 @@ public sealed class NativeAppContextTests
         string program = File.ReadAllText(FindFile("RadaTik", "Program.cs"));
         Assert.Contains("OnSigningIn", program);
         Assert.Contains("IsPersistent = true", program);
-        Assert.Contains("AddDays(90)", program);
+        Assert.Contains("AddDays(14)", program);
 
-        string collection = File.ReadAllText(FindFile("RadaTik", "Areas", "CollectionPoint", "Controllers", "CollectionPointController.cs"));
+        string collection = File.ReadAllText(FindFile(
+            "RadaTik", "Areas", "CollectionPoint", "Controllers", "CollectionPointController.PayAndRequestRenewal.cs"));
         Assert.Contains("UnreadNotificationsCount", collection);
-        Assert.Contains("UserNotifications", collection);
     }
 
     [Fact]

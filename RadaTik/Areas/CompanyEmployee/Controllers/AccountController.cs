@@ -102,6 +102,20 @@ public class AccountController : Controller
             hasChanges = true;
         }
 
+        string? requestedAddress = string.IsNullOrWhiteSpace(model.Address) ? null : model.Address.Trim();
+        if (!string.Equals(user.Address, requestedAddress, StringComparison.Ordinal))
+        {
+            user.Address = requestedAddress;
+            hasChanges = true;
+        }
+
+        if (user.AddressLatitude != model.AddressLatitude || user.AddressLongitude != model.AddressLongitude)
+        {
+            user.AddressLatitude = model.AddressLatitude;
+            user.AddressLongitude = model.AddressLongitude;
+            hasChanges = true;
+        }
+
         if (!ModelState.IsValid)
         {
             ViewData["Title"] = "بروفايلي";
@@ -177,6 +191,9 @@ public class AccountController : Controller
             Email = user.Email,
             FullName = user.FullName,
             PhoneNumber = user.PhoneNumber,
+            Address = user.Address,
+            AddressLatitude = user.AddressLatitude,
+            AddressLongitude = user.AddressLongitude,
             Roles = roles.ToList()
         };
     }

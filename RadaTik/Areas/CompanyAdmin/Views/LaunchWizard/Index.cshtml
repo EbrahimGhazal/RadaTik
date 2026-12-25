@@ -1,0 +1,131 @@
+@model RadaTik.ViewModels.Onboarding.CompanyLaunchWizardViewModel
+@using RadaTik.ViewModels.Onboarding
+@{
+    ViewData["Title"] = Model.Title;
+    var current = Model.Steps.FirstOrDefault(s => s.IsCurrent);
+}
+
+<div class="container-fluid py-3" dir="rtl">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                <div>
+                    <h1 class="h4 mb-2">
+                        <i class="fas fa-route text-primary me-2"></i>@Model.Title
+                    </h1>
+                    @if (!string.IsNullOrWhiteSpace(Model.Subtitle))
+                    {
+                        <p class="text-muted mb-0">@Model.Subtitle</p>
+                    }
+                </div>
+                <form method="post" asp-action="Dismiss" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">إخفاء المعالج</button>
+                </form>
+            </div>
+
+            <partial name="_TempDataAlerts" />
+            <partial name="_Stepper" model="Model" />
+
+            <div class="mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-1 small">
+                    <span class="text-muted">تقدم الدليل الاختياري</span>
+                    <span class="fw-semibold">@Model.CompletedRequired / @Model.TotalRequired</span>
+                </div>
+                <div class="progress" style="height: 8px;" role="progressbar"
+                     aria-valuenow="@Model.ProgressPercent" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar bg-primary" style="width: @(Model.ProgressPercent)%"></div>
+                </div>
+            </div>
+
+            @if (current != null)
+            {
+                <div class="border rounded-3 p-4 mb-4 bg-light-subtle">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                        <div>
+                            <h2 class="h5 mb-2">
+                                @current.Title
+                                @if (current.Kind == CompanyLaunchStepKind.Recommended)
+                                {
+                                    <span class="badge bg-info-subtle text-info border ms-1">موصى به</span>
+                                }
+                                else if (current.Kind == CompanyLaunchStepKind.Optional)
+                                {
+                                    <span class="badge bg-light text-muted border ms-1">اختياري</span>
+                                }
+                            </h2>
+                            @if (!string.IsNullOrWhiteSpace(current.Description))
+                            {
+                                <p class="text-muted mb-0">@current.Description</p>
+                            }
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            @if (!current.IsCompleted && current.Key != CompanyLaunchStepKeys.Done)
+                            {
+                                <a class="btn btn-primary" href="@current.ActionUrl">
+                                    <i class="fas fa-arrow-left ms-1"></i>
+                                    @current.ActionLabel
+                                </a>
+                            }
+                            else if (current.Key == CompanyLaunchStepKeys.Done)
+                            {
+                                <a class="btn btn-success" href="@current.ActionUrl">@current.ActionLabel</a>
+                            }
+
+                            @if (!current.IsCompleted && current.Key != CompanyLaunchStepKeys.Done
+                                 && current.Kind != CompanyLaunchStepKind.Gate)
+                            {
+                                <form method="post" asp-action="Skip" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="key" value="@current.Key" />
+                                    <button type="submit" class="btn btn-outline-secondary">تخطي الآن</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <ul class="list-unstyled mb-0">
+                @foreach (var step in Model.Steps)
+                {
+                    <li class="d-flex align-items-start gap-3 py-2 border-bottom">
+                        <span class="mt-1" aria-hidden="true">
+                            @if (step.IsCompleted)
+                            {
+                                <i class="fas fa-check-circle text-success"></i>
+                            }
+                            else if (step.IsSkipped)
+                            {
+                                <i class="fas fa-forward text-muted"></i>
+                            }
+                            else if (step.IsCurrent)
+                            {
+                                <i class="fas fa-circle text-primary"></i>
+                            }
+                            else
+                            {
+                                <i class="far fa-circle text-muted"></i>
+                            }
+                        </span>
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                <div>
+                                    <strong>@step.Title</strong>
+                                    @if (!string.IsNullOrWhiteSpace(step.Description))
+                                    {
+                                        <p class="small text-muted mb-0 mt-1">@step.Description</p>
+                                    }
+                                </div>
+                                @if (!step.CountsAsDone && !step.IsCurrent)
+                                {
+                                    <a class="btn btn-sm btn-outline-primary" href="@step.ActionUrl">@step.ActionLabel</a>
+                                }
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>

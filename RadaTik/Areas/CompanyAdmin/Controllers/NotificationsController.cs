@@ -3,26 +3,36 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using global::RadaTik.Data;
+using global::RadaTik.Helpers;
 using global::RadaTik.Models;
 using global::RadaTik.Security;
+using global::RadaTik.Services.Notifications;
 
 namespace RadaTik.Areas.CompanyAdmin.Controllers;
 
 [Area("CompanyAdmin")]
 [Authorize(Roles = RoleNames.NetworkOrSystemAdministrator)]
-public class NotificationsController : Controller
+public partial class NotificationsController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IUserNotificationInboxService _inbox;
+    private readonly INotificationRequestDecisionService _requestDecision;
 
-    public NotificationsController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public NotificationsController(
+        ApplicationDbContext context,
+        UserManager<ApplicationUser> userManager,
+        IUserNotificationInboxService inbox,
+        INotificationRequestDecisionService requestDecision)
     {
         _context = context;
         _userManager = userManager;
+        _inbox = inbox;
+        _requestDecision = requestDecision;
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(bool unreadOnly = true)
+    public async Task<IActionResult> Index(bool unreadOnly = true, string? sort = null, int? type = null)
     {
         ViewData["Title"] = "التنبيهات";
 
@@ -32,22 +42,133 @@ public class NotificationsController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
 
-        IQueryable<UserNotification> q = _context.UserNotifications
-            .AsNoTracking()
-            .Where(n => n.UserId == user.Id);
-
-        if (unreadOnly)
+        UserNotificationInboxPageData inboxPage = await _inbox.GetInboxPageAsync(new UserNotificationInboxQuery
         {
-            q = q.Where(n => !n.IsRead);
+            UserId = user.Id,
+            UnreadOnly = unreadOnly,
+            Sort = sort,
+            Type = type
+        });
+
+        string normalizedSort = inboxPage.NormalizedSort;
+        List<NotificationTypeChoice> typeChoices = inboxPage.TypeChoices.ToList();
+        int filteredCount = inboxPage.FilteredCount;
+        DateTime utcNow = DateTime.UtcNow;
+        List<UserNotification> rows = inboxPage.Rows.ToList();
+
+        Dictionary<int, string> topUpClientNames = await ResolveClientTopUpNamesAsync(rows);
+        Dictionary<int, SubscriptionBillingNoticePreview> billingPreviews =
+            await ResolveSubscriptionBillingPreviewsAsync(rows);
+
+        List<NotificationInboxItem> items = new(rows.Count);
+        foreach (UserNotification n in rows)
+        {
+            string title = n.Title;
+            string message = n.Message;
+            string? highlightName = null;
+
+            if (n.Type == NotificationType.ClientTopUpSubmitted)
+            {
+                int? clientId = NotificationInbox.TryParseEntityId(n.Key);
+                if (clientId is int cid)
+                {
+                    topUpClientNames.TryGetValue(cid, out highlightName);
+                }
+            }
+            else if (n.Type == NotificationType.SubscriptionExpiring)
+            {
+                int? subscriptionId = n.NetworkServiceSubscriptionId
+                    ?? (n.Key?.StartsWith("SubBillDue3d:", StringComparison.OrdinalIgnoreCase) == true
+                        ? NotificationInbox.TryParseEntityId(n.Key)
+                        : null);
+                if (subscriptionId is int sid && billingPreviews.TryGetValue(sid, out SubscriptionBillingNoticePreview? preview))
+                {
+                    title = $"تنبيه: قرب استحقاق «{preview.ServiceName}»";
+                    message = preview.ShortMessage;
+                    highlightName = preview.ServiceName;
+                }
+            }
+
+            items.Add(new NotificationInboxItem
+            {
+                Id = n.Id,
+                Title = title,
+                Message = message,
+                MessageHtml = NotificationInbox.HighlightMessageHtml(message, highlightName),
+                IsRead = n.IsRead,
+                TypeLabel = NotificationInbox.TypeLabel(n.Type),
+                Icon = NotificationInbox.TypeIcon(n.Type),
+                Tone = NotificationInbox.TypeTone(n.Type),
+                WhenText = NotificationInbox.FormatWhen(n.CreatedAt, utcNow),
+                WhenTitle = NotificationInbox.FormatExact(n.CreatedAt),
+                DayGroup = NotificationInbox.DayGroupLabel(n.CreatedAt, utcNow)
+            });
         }
 
-        List<UserNotification> list = await q
-            .OrderByDescending(n => n.CreatedAt)
-            .Take(200)
-            .ToListAsync();
+        NotificationInboxPage page = new()
+        {
+            Items = items,
+            UnreadOnly = unreadOnly,
+            Sort = normalizedSort,
+            Type = inboxPage.ActiveTypeValue,
+            TypeLabel = inboxPage.ActiveTypeLabel,
+            UnreadCount = typeChoices.Sum(c => c.Unread),
+            TotalCount = typeChoices.Sum(c => c.Count),
+            FilteredCount = filteredCount,
+            Truncated = filteredCount > rows.Count,
+            Types = typeChoices
+        };
 
-        ViewBag.UnreadOnly = unreadOnly;
-        return View(list);
+        return View(page);
+    }
+
+    private async Task<Dictionary<int, string>> ResolveClientTopUpNamesAsync(IReadOnlyList<UserNotification> rows)
+    {
+        List<int> clientIds = rows
+            .Where(n => n.Type == NotificationType.ClientTopUpSubmitted)
+            .Select(n => NotificationInbox.TryParseEntityId(n.Key))
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        if (clientIds.Count == 0)
+        {
+            return new Dictionary<int, string>();
+        }
+
+        return await _context.Clients
+            .AsNoTracking()
+            .Where(c => clientIds.Contains(c.Id) && c.Name != null && c.Name != "")
+            .ToDictionaryAsync(c => c.Id, c => c.Name!);
+    }
+
+    private async Task<Dictionary<int, SubscriptionBillingNoticePreview>> ResolveSubscriptionBillingPreviewsAsync(
+        IReadOnlyList<UserNotification> rows)
+    {
+        List<int> subscriptionIds = rows
+            .Where(n => n.Type == NotificationType.SubscriptionExpiring)
+            .Select(n => n.NetworkServiceSubscriptionId
+                ?? (n.Key?.StartsWith("SubBillDue3d:", StringComparison.OrdinalIgnoreCase) == true
+                    ? NotificationInbox.TryParseEntityId(n.Key)
+                    : null))
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        Dictionary<int, SubscriptionBillingNoticePreview> result = new();
+        foreach (int subscriptionId in subscriptionIds)
+        {
+            SubscriptionBillingNoticePreview? preview =
+                await SubscriptionBillingNoticeHelper.BuildPreviewAsync(_context, subscriptionId);
+            if (preview != null)
+            {
+                result[subscriptionId] = preview;
+            }
+        }
+
+        return result;
     }
 
     [HttpGet]
@@ -59,10 +180,7 @@ public class NotificationsController : Controller
             return Json(new { count = 0 });
         }
 
-        int count = await _context.UserNotifications
-            .AsNoTracking()
-            .CountAsync(n => n.UserId == user.Id && !n.IsRead);
-
+        int count = await _inbox.GetUnreadCountAsync(user.Id);
         return Json(new { count });
     }
 
@@ -76,15 +194,11 @@ public class NotificationsController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
 
-        UserNotification? row = await _context.UserNotifications.FirstOrDefaultAsync(n => n.Id == id && n.UserId == user.Id);
-        if (row == null)
+        UserNotificationMutationResult markResult = await _inbox.MarkReadAsync(user.Id, id);
+        if (markResult.NotFound)
         {
             return NotFound();
         }
-
-        row.IsRead = true;
-        row.ReadAt = DateTime.Now;
-        await _context.SaveChangesAsync();
 
         if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
         {
@@ -94,8 +208,9 @@ public class NotificationsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpGet]
-    public async Task<IActionResult> Open(int id)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkReadSelected(int[]? ids, bool unreadOnly = true, string? sort = null, int? type = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -103,169 +218,132 @@ public class NotificationsController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
 
-        UserNotification? row = await _context.UserNotifications
-            .FirstOrDefaultAsync(n => n.Id == id && n.UserId == user.Id);
-        if (row == null)
+        int[] selected = (ids ?? [])
+            .Where(id => id > 0)
+            .Distinct()
+            .Take(NotificationInbox.PageSize)
+            .ToArray();
+
+        if (selected.Length == 0)
+        {
+            TempData["Info"] = "حدد تنبيهاً واحداً على الأقل.";
+            return RedirectToInbox(unreadOnly, sort, type);
+        }
+
+        UserNotificationMutationResult selectedResult = await _inbox.MarkReadManyAsync(user.Id, selected);
+        if (selectedResult.AffectedCount > 0)
+        {
+            TempData["Success"] = $"تم تعليم {selectedResult.AffectedCount} تنبيهاً كمقروء.";
+        }
+        else
+        {
+            TempData["Info"] = "التنبيهات المحددة مقروءة مسبقاً.";
+        }
+
+        return RedirectToInbox(unreadOnly, sort, type);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkAllRead(bool unreadOnly = true, string? sort = null, int? type = null)
+    {
+        ApplicationUser? user = await _userManager.GetUserAsync(User);
+        if (user == null)
+        {
+            return RedirectToAction("Login", "Account", new { area = "" });
+        }
+
+        UserNotificationMutationResult allResult = await _inbox.MarkAllReadAsync(user.Id, type);
+        if (allResult.AffectedCount == 0)
+        {
+            TempData["Info"] = "لا توجد تنبيهات غير مقروءة.";
+        }
+        else if (allResult.TypeLabel == null)
+        {
+            TempData["Success"] = $"تم تعليم {allResult.AffectedCount} تنبيهاً كمقروء.";
+        }
+        else
+        {
+            TempData["Success"] = $"تم تعليم تنبيهات «{allResult.TypeLabel}» كمقروءة ({allResult.AffectedCount}).";
+        }
+
+        return RedirectToInbox(unreadOnly, sort, type);
+    }
+
+    [HttpGet]
+    public IActionResult Open(int id) => RedirectToAction(nameof(Details), new { id });
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, string? returnUrl = null)
+    {
+        ApplicationUser? user = await _userManager.GetUserAsync(User);
+        if (user == null)
+        {
+            return RedirectToAction("Login", "Account", new { area = "" });
+        }
+
+        UserNotificationMutationResult deleteResult = await _inbox.DeleteAsync(user.Id, id);
+        if (deleteResult.NotFound)
         {
             return NotFound();
         }
 
-        if (!row.IsRead)
-        {
-            row.IsRead = true;
-            row.ReadAt = DateTime.Now;
-            await _context.SaveChangesAsync();
-        }
+        TempData["Success"] = "تم حذف التنبيه.";
 
-        string? targetUrl = await ResolveNotificationTargetUrlAsync(row);
-        if (!string.IsNullOrWhiteSpace(targetUrl) && Url.IsLocalUrl(targetUrl))
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
         {
-            return Redirect(targetUrl);
+            return Redirect(returnUrl);
         }
 
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<string?> ResolveNotificationTargetUrlAsync(UserNotification notification)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteSelected(int[]? ids, bool unreadOnly = true, string? sort = null, int? type = null)
     {
-        if (!string.IsNullOrWhiteSpace(notification.Key) &&
-            notification.Key.StartsWith("EmployeeSectorCreatePending:", StringComparison.OrdinalIgnoreCase))
+        ApplicationUser? user = await _userManager.GetUserAsync(User);
+        if (user == null)
         {
-            string[] parts = (notification.Key ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length >= 2 && int.TryParse(parts[1], out int sectorId))
-            {
-                int? requestId = await _context.NetworkServiceRequests
-                    .AsNoTracking()
-                    .Where(r =>
-                        r.Status == NetworkServiceRequestStatus.Pending &&
-                        r.FeatureKey == FeatureKeys.Sectors &&
-                        r.Notes != null &&
-                        r.Notes.Contains($"SECTOR_CREATE_PENDING:{sectorId}"))
-                    .OrderByDescending(r => r.RequestedAt)
-                    .Select(r => (int?)r.Id)
-                    .FirstOrDefaultAsync();
-
-                if (requestId.HasValue)
-                {
-                    return Url.Action("Index", "EmployeeServiceApprovals", new { area = "CompanyAdmin", focusRequestId = requestId.Value });
-                }
-            }
-
-            return Url.Action("Index", "EmployeeServiceApprovals", new { area = "CompanyAdmin" });
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
-        if (!string.IsNullOrWhiteSpace(notification.Key) &&
-            notification.Key.StartsWith("EmployeeApprovalPending:", StringComparison.OrdinalIgnoreCase))
-        {
-            string[] parts = (notification.Key ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length >= 3 && int.TryParse(parts[2], out int requestId))
-            {
-                return Url.Action("Index", "EmployeeServiceApprovals", new { area = "CompanyAdmin", focusRequestId = requestId });
-            }
+        int[] selected = (ids ?? [])
+            .Where(id => id > 0)
+            .Distinct()
+            .Take(NotificationInbox.PageSize)
+            .ToArray();
 
-            return Url.Action("Index", "EmployeeServiceApprovals", new { area = "CompanyAdmin" });
+        if (selected.Length == 0)
+        {
+            TempData["Info"] = "حدد تنبيهاً واحداً على الأقل للحذف.";
+            return RedirectToInbox(unreadOnly, sort, type);
         }
 
-        switch (notification.Type)
+        UserNotificationMutationResult deleteMany = await _inbox.DeleteManyAsync(user.Id, selected);
+        if (deleteMany.AffectedCount == 0)
         {
-            case NotificationType.SubscriptionExpiring:
-                {
-                    // جميع الخدمات مجانية في التجربة، لذا نوجّه إلى صفحة الخدمات مباشرةً.
-                    return Url.RouteUrl("networkManager-features");
-                }
-            case NotificationType.MaintenanceRequestSubmitted:
-                return Url.RouteUrl("networkManager-requestsManagement", new { action = "MaintenanceRequests" });
-            case NotificationType.SpeedChangeRequestSubmitted:
-                {
-                    // محاولة إيجاد رقم العميل من خلال رقم الطلب المخزن في مفتاح الإشعار
-                    // تنسيق المفتاح من خدمة الإشعارات: "SpeedChangeRequestSubmitted:{request.Id}"
-                    try
-                    {
-                        string[] parts = (notification.Key ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);
-                        if (parts.Length >= 2 && int.TryParse(parts[1], out int parsedRequestId))
-                        {
-                            // الانتقال المفضل: تفاصيل طلب تغيير السرعة مباشرة
-                            return Url.RouteUrl("networkManager-requestsManagement", new
-                            {
-                                action = "SpeedChangeRequestDetails",
-                                id = parsedRequestId
-                            });
-                        }
-                    }
-                    catch
-                    {
-                        // نتجاهل أي خطأ في التحليل ونستخدم المسار الاحتياطي
-                    }
-
-                    // في حال لم نتمكن من تحديد العميل، نعود إلى صفحة إدارة طلبات تغيير السرعة
-                    return Url.RouteUrl("networkManager-requestsManagement", new { action = "SpeedChangeRequests" });
-                }
-            case NotificationType.ClientTopUpSubmitted:
-                {
-                    int? clientId = TryParseEntityId(notification.Key);
-                    if (clientId.HasValue)
-                    {
-                        return Url.RouteUrl("networkManager-clients", new { action = "Details", id = clientId.Value });
-                    }
-
-                    return Url.RouteUrl("networkManager-clients", new { action = "Index" });
-                }
-            case NotificationType.ClientJoinRequestSubmitted:
-            case NotificationType.EmployeeJoinRequestSubmitted:
-                return Url.Action("Index", "JoinRequests", new { area = "", type = "Client" });
-            case NotificationType.CollectionPointTopUpRequestSubmitted:
-                return Url.RouteUrl("networkManager-collectionpoints", new { action = "TopUpRequests" });
-            case NotificationType.ClientWalletTopUpRequestSubmitted:
-                {
-                    int? requestId = TryParseEntityId(notification.Key);
-                    if (requestId.HasValue)
-                    {
-                        int? clientId = await _context.ClientWalletTopUpRequests
-                            .AsNoTracking()
-                            .Where(r => r.Id == requestId.Value)
-                            .Select(r => (int?)r.ClientId)
-                            .FirstOrDefaultAsync();
-
-                        if (clientId.HasValue)
-                        {
-                            return Url.RouteUrl("networkManager-clients", new { action = "Details", id = clientId.Value });
-                        }
-                    }
-
-                    return Url.RouteUrl("networkManager-clients", new { action = "Index" });
-                }
-            case NotificationType.MaintenanceInvoiceIssued:
-                {
-                    int? invoiceId = TryParseEntityId(notification.Key);
-                    if (invoiceId.HasValue)
-                    {
-                        return Url.RouteUrl("clientPortal-actions", new { action = "MaintenanceInvoices", id = invoiceId.Value });
-                    }
-
-                    return Url.RouteUrl("clientPortal-actions", new { action = "MaintenanceInvoices" });
-                }
-            case NotificationType.MaintenanceInvoicePaid:
-                return Url.RouteUrl("networkManager-requestsManagement", new { action = "MaintenanceRequests" });
-            case NotificationType.ErpTaskAssigned:
-                return Url.RouteUrl("employee-my-tasks");
-            case NotificationType.ErpRewardPenaltyPending:
-                return Url.RouteUrl("networkManager-erp-rewards");
-            case NotificationType.ErpRewardPenaltyReviewed:
-                return Url.RouteUrl("employee-my-payroll");
-            default:
-                return Url.RouteUrl("networkManager-notifications");
+            TempData["Info"] = "لم يتم العثور على التنبيهات المحددة.";
+            return RedirectToInbox(unreadOnly, sort, type);
         }
+
+        TempData["Success"] = $"تم حذف {deleteMany.AffectedCount} تنبيهاً.";
+        return RedirectToInbox(unreadOnly, sort, type);
     }
 
-    private static int? TryParseEntityId(string? key)
+    private IActionResult RedirectToInbox(bool unreadOnly, string? sort, int? type)
     {
-        string[] parts = (key ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2)
+        string normalized = NotificationInbox.NormalizeSort(sort);
+        if (NotificationInbox.TryGetTypeFilter(type, out NotificationType? singleType, out bool isSmartPayGroup))
         {
-            return null;
+            int typeValue = isSmartPayGroup
+                ? NotificationInbox.SmartPayGroupFilter
+                : (int)singleType!.Value;
+            return RedirectToAction(nameof(Index), new { unreadOnly, sort = normalized, type = typeValue });
         }
 
-        return int.TryParse(parts[1], out int id) ? id : null;
+        return RedirectToAction(nameof(Index), new { unreadOnly, sort = normalized });
     }
+
 }
-

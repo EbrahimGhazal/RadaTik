@@ -76,7 +76,13 @@
                                 <td>
                                     @if (r.Status == CollectionPointRenewalStatus.Pending)
                                     {
-                                        <form asp-action="Approve" method="post" class="d-inline" onsubmit="return confirm('قبول الطلب وتمديد اشتراك العميل؟');">
+                                        <form asp-action="Approve" method="post" class="d-inline"
+                                              data-radatik-confirm
+                                              data-confirm-title="قبول طلب التجديد"
+                                              data-confirm-message="سيتم تمديد اشتراك العميل 30 يوماً."
+                                              data-confirm-client="@(r.Client?.Name ?? r.Client?.UserName ?? "—")"
+                                              data-confirm-amount="@r.Amount.ToString("0.##")"
+                                              data-confirm-label="قبول وتمديد">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@r.Id" />
                                             <input type="hidden" name="renewDays" value="30" />

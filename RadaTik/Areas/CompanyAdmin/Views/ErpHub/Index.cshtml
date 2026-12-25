@@ -1,3 +1,4 @@
+@using RadaTik.Helpers
 @using RadaTik.Security
 @using RadaTik.Services
 @{
@@ -11,73 +12,141 @@
     bool canPayroll = ViewBag.CanPayroll == true;
 
     ViewBag.FinancialHeroIcon = "fas fa-sitemap";
-    ViewBag.FinancialHeroTheme = "default";
+    ViewBag.FinancialHeroTheme = "erp";
     ViewBag.FinancialHeroSubtitle = companyName;
-    ViewBag.FinancialHeroChips = new[] { ("fas fa-building", "ERP متكامل") };
+    ViewBag.FinancialHeroChips = new[] { ("fas fa-building", "ERP متكامل"), ("fas fa-link", "مالية وتشغيل") };
+    ViewBag.FinancialHeroActions = @"<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.RouteUrl("networkManager-erp-accounting") + @"""><i class=""fas fa-calculator""></i> المحاسبة</a>
+<a class=""btn btn-outline-secondary micro-btn"" href=""" + Url.RouteUrl("networkManager-financial-reconciliation") + @"""><i class=""fas fa-balance-scale""></i> جرد مالي</a>";
 }
 
 <div class="financial-page financial-hub-page erp-hub-page">
+    <partial name="_FinancialQuickNav" />
     <partial name="_FinancialSysHero" />
 
     @if (summary != null)
     {
-        <section class="mb-4">
-            <h2 class="h6 text-muted mb-3"><i class="fas fa-gauge-high me-1"></i> ملخص ERP</h2>
-            <div class="row g-3">
-                <div class="col-6 col-md-4 col-xl-2">
-                    <div class="card company-module-stat h-100">
-                        <div class="card-body py-3">
-                            <div class="company-module-stat__label"><i class="fas fa-user-tie"></i> موظفون</div>
-                            <div class="company-module-stat__value">@summary.ActiveEmployees</div>
+        <section class="erp-io" aria-label="مدخلات ومخرجات">
+            <article class="erp-io__col">
+                <span class="erp-io__kicker">مدخلات</span>
+                <h2>شراء وتشغيل</h2>
+                <ul class="erp-io__list">
+                    <li><span>موردون نشطون</span><strong>@summary.ActiveErpSuppliers</strong></li>
+                    <li><span>أصناف نشطة</span><strong>@summary.ActiveWarehouseItems</strong></li>
+                    <li><span>فواتير شراء غير مسدّدة</span><strong>@summary.UnpaidPurchaseInvoices</strong></li>
+                    <li><span>ذمم دائنة ل.س</span><strong>@SyrianCurrencyHelper.FormatNew(summary.UnpaidPurchaseTotalSyp)</strong></li>
+                    @if (summary.UnpaidPurchaseTotalUsd > 0)
+                    {
+                        <li><span>ذمم دائنة $</span><strong>@summary.UnpaidPurchaseTotalUsd.ToString("0.##")</strong></li>
+                    }
+                </ul>
+            </article>
+            <article class="erp-io__col">
+                <span class="erp-io__kicker">مخرجات</span>
+                <h2>بيع وتحصيل</h2>
+                <ul class="erp-io__list">
+                    <li><span>عملاء ERP</span><strong>@summary.ActiveErpCustomers</strong></li>
+                    <li><span>فواتير بيع مسدّدة</span><strong>@summary.PaidSalesInvoices</strong></li>
+                    <li><span>فواتير بيع غير مسدّدة</span><strong>@summary.UnpaidSalesInvoices</strong></li>
+                    <li><span>ذمم مدينة ل.س</span><strong>@SyrianCurrencyHelper.FormatNew(summary.UnpaidSalesTotalSyp)</strong></li>
+                    @if (summary.UnpaidSalesTotalUsd > 0)
+                    {
+                        <li><span>ذمم مدينة $</span><strong>@summary.UnpaidSalesTotalUsd.ToString("0.##")</strong></li>
+                    }
+                </ul>
+            </article>
+            <article class="erp-io__col">
+                <span class="erp-io__kicker">الأستاذ</span>
+                <h2>ما وصل إلى الدفاتر</h2>
+                <ul class="erp-io__list">
+                    <li><span>حسابات الدليل</span><strong>@summary.ChartOfAccountsCount</strong></li>
+                    <li><span>قيود مرحلة هذا الشهر</span><strong>@summary.PostedJournalEntriesThisMonth</strong></li>
+                    <li><span>موظفون في الرواتب</span><strong>@summary.ActivePayrollEmployees</strong></li>
+                    <li><span>مهام مفتوحة</span><strong>@summary.OpenTasks</strong></li>
+                </ul>
+            </article>
+        </section>
+    }
+
+    @if (summary != null)
+    {
+        <section class="erp-insights mb-4" aria-label="مخططات ملخص ERP">
+            <h2 class="h6 text-muted mb-3"><i class="fas fa-chart-pie me-1"></i> نظرة تشغيلية</h2>
+            <div class="erp-insights__grid">
+                <article class="card erp-insight-card erp-insight-card--wide">
+                    <div class="card-body">
+                        <h3 class="erp-insight-card__title"><i class="fas fa-users"></i> الأشخاص</h3>
+                        <div class="erp-insight-card__chart erp-insight-card__chart--bars">
+                            <canvas id="erpChartPeople" aria-label="مقارنة الموظفين والعملاء والموردين"></canvas>
                         </div>
                     </div>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <div class="card company-module-stat h-100">
-                        <div class="card-body py-3">
-                            <div class="company-module-stat__label"><i class="fas fa-handshake"></i> عملاء ERP</div>
-                            <div class="company-module-stat__value">@summary.ActiveErpCustomers</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <div class="card company-module-stat h-100">
-                        <div class="card-body py-3">
-                            <div class="company-module-stat__label"><i class="fas fa-tasks"></i> مهام مفتوحة</div>
-                            <div class="company-module-stat__value">@summary.OpenTasks</div>
+                </article>
+                <article class="card erp-insight-card">
+                    <div class="card-body">
+                        <h3 class="erp-insight-card__title">
+                            <i class="fas fa-tasks"></i> حالة المهام
                             @if (summary.OverdueTasks > 0)
                             {
-                                <span class="badge bg-danger mt-1">@summary.OverdueTasks متأخرة</span>
+                                <span class="badge bg-danger">@summary.OverdueTasks متأخرة</span>
                             }
+                        </h3>
+                        <div class="erp-insight-card__chart erp-insight-card__chart--donut">
+                            <canvas id="erpChartTasks" aria-label="توزيع حالات المهام"></canvas>
                         </div>
+                        <ul class="erp-insight-legend">
+                            <li data-href="@Url.RouteUrl("networkManager-erp-tasks")"><span class="swatch" style="--sw:#d97706"></span> بانتظار <strong>@summary.TasksPending</strong></li>
+                            <li data-href="@Url.RouteUrl("networkManager-erp-tasks")"><span class="swatch" style="--sw:#0F766E"></span> قيد التنفيذ <strong>@summary.TasksInProgress</strong></li>
+                            <li data-href="@Url.RouteUrl("networkManager-erp-tasks")"><span class="swatch" style="--sw:#0d9488"></span> مكتملة <strong>@summary.TasksCompleted</strong></li>
+                            <li data-href="@Url.RouteUrl("networkManager-erp-tasks")"><span class="swatch" style="--sw:#94a3b8"></span> ملغاة <strong>@summary.TasksCancelled</strong></li>
+                        </ul>
                     </div>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <div class="card company-module-stat h-100">
-                        <div class="card-body py-3">
-                            <div class="company-module-stat__label"><i class="fas fa-award"></i> مكافآت/عقوبات</div>
-                            <div class="company-module-stat__value">@summary.PendingRewardPenalties</div>
-                            <div class="company-module-stat__meta">بانتظار الاعتماد</div>
+                </article>
+                <article class="card erp-insight-card erp-insight-card--wide">
+                    <div class="card-body">
+                        <h3 class="erp-insight-card__title"><i class="fas fa-file-invoice-dollar"></i> المبيعات آخر 6 أشهر</h3>
+                        <div class="erp-insight-card__chart erp-insight-card__chart--bar">
+                            <canvas id="erpChartSales" aria-label="مبيعات محصّلة وغير مسدّدة"></canvas>
                         </div>
-                    </div>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <div class="card company-module-stat h-100">
-                        <div class="card-body py-3">
-                            <div class="company-module-stat__label"><i class="fas fa-calculator"></i> قيود مرحّلة</div>
-                            <div class="company-module-stat__value">@summary.PostedJournalEntriesThisMonth</div>
-                            <div class="company-module-stat__meta">هذا الشهر</div>
+                        @{
+                            var salesAllSyp = summary.PaidSalesTotalSyp + summary.UnpaidSalesTotalSyp;
+                            var salesAllUsd = summary.PaidSalesTotalUsd + summary.UnpaidSalesTotalUsd;
+                            var salesAll = salesAllSyp; // مقياس التحصيل حسب ل.س (لا تُخلط العملات)
+                            var collectedPct = salesAll > 0 ? (int)Math.Round(summary.PaidSalesTotalSyp * 100m / salesAll) : 0;
+                        }
+                        <div class="erp-insight-meter" role="img" aria-label="نسبة التحصيل @collectedPct%">
+                            <span class="erp-insight-meter__fill" style="width: @collectedPct%"></span>
                         </div>
+                        <p class="erp-insight-card__hint mb-0">
+                            التحصيل ل.س @collectedPct% · غير مسدّد
+                            <strong>@summary.UnpaidSalesInvoices</strong>
+                            فاتورة ·
+                            @SyrianCurrencyHelper.FormatNew(summary.UnpaidSalesTotalSyp) ل.س
+                            @if (summary.UnpaidSalesTotalUsd > 0 || summary.PaidSalesTotalUsd > 0)
+                            {
+                                <text> · $@summary.UnpaidSalesTotalUsd.ToString("0.##") غير مسدّد $</text>
+                            }
+                        </p>
                     </div>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <div class="card company-module-stat h-100">
-                        <div class="card-body py-3">
-                            <div class="company-module-stat__label"><i class="fas fa-file-invoice-dollar"></i> مبيعات غير مسدّدة</div>
-                            <div class="company-module-stat__value">@summary.UnpaidSalesInvoices</div>
+                </article>
+                <article class="card erp-insight-card erp-insight-card--trend">
+                    <div class="card-body">
+                        <h3 class="erp-insight-card__title"><i class="fas fa-calculator"></i> القيود المرحلة</h3>
+                        <div class="erp-insight-card__chart erp-insight-card__chart--bar">
+                            <canvas id="erpChartJournals" aria-label="عدد القيود المرحلة شهرياً"></canvas>
                         </div>
+                        <p class="erp-insight-card__hint mb-0">هذا الشهر: <strong>@summary.PostedJournalEntriesThisMonth</strong></p>
                     </div>
-                </div>
+                </article>
+                <article class="card erp-insight-card erp-insight-card--wide">
+                    <div class="card-body">
+                        <h3 class="erp-insight-card__title"><i class="fas fa-award"></i> مكافآت وعقوبات</h3>
+                        <div class="erp-insight-card__chart erp-insight-card__chart--bars">
+                            <canvas id="erpChartRewards" aria-label="مقارنة المكافآت والعقوبات"></canvas>
+                        </div>
+                        <p class="erp-insight-card__hint mb-0">
+                            بانتظار الاعتماد: <strong>@summary.PendingRewardPenalties</strong>
+                        </p>
+                    </div>
+                </article>
             </div>
         </section>
     }
@@ -85,6 +154,15 @@
     <section>
         <h2 class="h6 text-muted mb-3"><i class="fas fa-th-large me-1"></i> وحدات ERP</h2>
         <div class="row g-3">
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card company-module-link-card h-100">
+                    <div class="card-body">
+                        <h5 class="mb-2"><i class="fas fa-folder-open text-teal"></i> 0. الأضابير الإلكترونية</h5>
+                        <p class="small text-muted">ملف موحّد للموظف أو المشترك: رواتب، صيانة، تركيب، تغيير سرعة، وتاريخ الحركات.</p>
+                        <a class="btn btn-outline-dark btn-sm micro-btn" asp-route="networkManager-erp-dossier">فتح الأضابير</a>
+                    </div>
+                </div>
+            </div>
             <div class="col-12 col-md-6 col-lg-4">
                 <div class="card company-module-link-card h-100">
                     <div class="card-body">
@@ -215,3 +293,215 @@
         </div>
     </section>
 </div>
+
+@if (summary != null)
+{
+    var peopleLinks = new[]
+    {
+        Url.RouteUrl("networkManager-users-employees") ?? "",
+        Url.RouteUrl("networkManager-users-clients") ?? "",
+        Url.RouteUrl("networkManager-erp-customers") ?? "",
+        Url.RouteUrl("networkManager-erp-suppliers") ?? ""
+    };
+    var tasksUrl = Url.RouteUrl("networkManager-erp-tasks") ?? "";
+    var rewardsUrl = Url.RouteUrl("networkManager-erp-rewards") ?? "";
+    var salesUrl = Url.RouteUrl("networkManager-material-sales") ?? "";
+    var journalsUrl = Url.RouteUrl("networkManager-erp-accounting") ?? "";
+
+    <script type="application/json" id="erpInsightsData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        people = new[] { summary.ActiveEmployees, summary.ActivePortalClients, summary.ActiveErpCustomers, summary.ActiveErpSuppliers },
+        peopleLabels = new[] { "موظفون", "عملاء البوابة", "عملاء ERP", "موردون" },
+        peopleLinks = peopleLinks,
+        tasks = new[] { summary.TasksPending, summary.TasksInProgress, summary.TasksCompleted, summary.TasksCancelled },
+        taskLabels = new[] { "بانتظار", "قيد التنفيذ", "مكتملة", "ملغاة" },
+        tasksUrl = tasksUrl,
+        rewardPending = new[] { summary.RewardsPending, summary.PenaltiesPending },
+        rewardSettled = new[] { summary.RewardsSettled, summary.PenaltiesSettled },
+        rewardLabels = new[] { "مكافآت", "عقوبات" },
+        rewardsUrl = rewardsUrl,
+        salesLabels = summary.SalesLast6Months.Select(m => m.Label).ToArray(),
+        salesPaid = summary.SalesLast6Months.Select(m => m.PaidAmount).ToArray(),
+        salesUnpaid = summary.SalesLast6Months.Select(m => m.UnpaidAmount).ToArray(),
+        salesUrl = salesUrl,
+        journalLabels = summary.JournalsLast6Months.Select(m => m.Label).ToArray(),
+        journalCounts = summary.JournalsLast6Months.Select(m => m.Count).ToArray(),
+        journalsUrl = journalsUrl
+    }))</script>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+    <script>
+        (function () {
+            var node = document.getElementById('erpInsightsData');
+            if (!node || typeof Chart === 'undefined') return;
+            var data = JSON.parse(node.textContent || '{}');
+            var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+            var tick = dark ? '#cbd5e1' : '#475569';
+            var grid = dark ? 'rgba(148,163,184,.22)' : 'rgba(148,163,184,.28)';
+            var surface = dark ? '#0f172a' : '#fff';
+            var peopleColors = ['#0F766E', '#0d9488', '#7c3aed', '#d97706'];
+            var taskColors = ['#d97706', '#0F766E', '#0d9488', '#94a3b8'];
+
+            function tooltip() {
+                return { backgroundColor: surface, titleColor: tick, bodyColor: tick, borderColor: grid, borderWidth: 1 };
+            }
+
+            function go(url) {
+                if (!url) return;
+                window.location.href = url;
+            }
+
+            function clickIndex(urls) {
+                return function (_evt, elements) {
+                    if (!elements || !elements.length || !urls) return;
+                    go(urls[elements[0].index]);
+                };
+            }
+
+            function clickUrl(url) {
+                return function (_evt, elements) {
+                    if (!elements || !elements.length) return;
+                    go(url);
+                };
+            }
+
+            document.querySelectorAll('.erp-insight-legend li[data-href]').forEach(function (item) {
+                item.addEventListener('click', function () {
+                    go(item.getAttribute('data-href'));
+                });
+            });
+
+            var peopleEl = document.getElementById('erpChartPeople');
+            if (peopleEl) {
+                new Chart(peopleEl, {
+                    type: 'bar',
+                    data: {
+                        labels: data.peopleLabels,
+                        datasets: [{
+                            data: data.people,
+                            backgroundColor: peopleColors,
+                            borderRadius: 8,
+                            maxBarThickness: 48
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: clickIndex(data.peopleLinks),
+                        plugins: { legend: { display: false }, tooltip: tooltip() },
+                        scales: {
+                            x: { ticks: { color: tick }, grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { color: tick, precision: 0 }, grid: { color: grid } }
+                        }
+                    }
+                });
+            }
+
+            var tasksEl = document.getElementById('erpChartTasks');
+            if (tasksEl) {
+                new Chart(tasksEl, {
+                    type: 'doughnut',
+                    data: {
+                        labels: data.taskLabels,
+                        datasets: [{ data: data.tasks, backgroundColor: taskColors, borderWidth: 0, hoverOffset: 6 }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        onClick: clickUrl(data.tasksUrl),
+                        plugins: { legend: { display: false }, tooltip: tooltip() }
+                    }
+                });
+            }
+
+            var rewardsEl = document.getElementById('erpChartRewards');
+            if (rewardsEl) {
+                new Chart(rewardsEl, {
+                    type: 'bar',
+                    data: {
+                        labels: data.rewardLabels,
+                        datasets: [
+                            { label: 'بانتظار', data: data.rewardPending, backgroundColor: '#d97706', borderRadius: 8, maxBarThickness: 36 },
+                            { label: 'معتمدة', data: data.rewardSettled, backgroundColor: '#7c3aed', borderRadius: 8, maxBarThickness: 36 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: clickUrl(data.rewardsUrl),
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: tick, boxWidth: 12 } },
+                            tooltip: tooltip()
+                        },
+                        scales: {
+                            x: { ticks: { color: tick }, grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { color: tick, precision: 0 }, grid: { color: grid } }
+                        }
+                    }
+                });
+            }
+
+            var salesEl = document.getElementById('erpChartSales');
+            if (salesEl) {
+                new Chart(salesEl, {
+                    type: 'bar',
+                    data: {
+                        labels: data.salesLabels,
+                        datasets: [
+                            { label: 'محصّل', data: data.salesPaid, backgroundColor: '#0d9488', borderRadius: 8, maxBarThickness: 28 },
+                            { label: 'غير مسدّد', data: data.salesUnpaid, backgroundColor: '#e11d48', borderRadius: 8, maxBarThickness: 28 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: clickUrl(data.salesUrl),
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: tick, boxWidth: 12 } },
+                            tooltip: tooltip()
+                        },
+                        scales: {
+                            x: { stacked: true, ticks: { color: tick }, grid: { display: false } },
+                            y: { stacked: true, beginAtZero: true, ticks: { color: tick }, grid: { color: grid } }
+                        }
+                    }
+                });
+            }
+
+            var journalEl = document.getElementById('erpChartJournals');
+            if (journalEl) {
+                new Chart(journalEl, {
+                    type: 'line',
+                    data: {
+                        labels: data.journalLabels,
+                        datasets: [{
+                            label: 'قيود مرحلة',
+                            data: data.journalCounts,
+                            borderColor: '#0F766E',
+                            backgroundColor: 'rgba(15,118,110,.18)',
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#0F766E'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: clickUrl(data.journalsUrl),
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: tooltip()
+                        },
+                        scales: {
+                            x: { ticks: { color: tick }, grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { color: tick, precision: 0 }, grid: { color: grid } }
+                        }
+                    }
+                });
+            }
+        })();
+    </script>
+}

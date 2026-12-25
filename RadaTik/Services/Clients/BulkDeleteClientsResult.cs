@@ -6,6 +6,8 @@ public sealed class BulkDeleteClientsResult
     public string Message { get; init; } = string.Empty;
     public int RequestedCount { get; init; }
     public int DeletedCount { get; init; }
+    /// <summary>مشتركون أُزيل حضورهم من سيرفرات مختارة مع الإبقاء على السجل في قاعدة البيانات.</summary>
+    public int PresenceTrimmedCount { get; init; }
     public int FailedCount { get; init; }
     public int NotFoundCount { get; init; }
     public int MikroTikWarningCount { get; init; }
@@ -17,6 +19,7 @@ public sealed class BulkDeleteClientsResult
     public static BulkDeleteClientsResult Ok(
         int requested,
         int deleted,
+        int presenceTrimmed,
         int failed,
         int notFound,
         int mikroTikWarnings,
@@ -24,9 +27,10 @@ public sealed class BulkDeleteClientsResult
         IReadOnlyList<string>? errors = null) =>
         new()
         {
-            Success = deleted > 0,
+            Success = deleted > 0 || presenceTrimmed > 0,
             RequestedCount = requested,
             DeletedCount = deleted,
+            PresenceTrimmedCount = presenceTrimmed,
             FailedCount = failed,
             NotFoundCount = notFound,
             MikroTikWarningCount = mikroTikWarnings,

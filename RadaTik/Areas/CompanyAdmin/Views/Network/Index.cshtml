@@ -10,6 +10,7 @@
     var isFiltered = !string.IsNullOrEmpty(statusFilter);
     var isSysAdmin = (bool)(ViewBag.IsSystemAdmin ?? false);
     var managerNames = ViewBag.ManagerNames as Dictionary<int, string> ?? new Dictionary<int, string>();
+    var clientCounts = ViewBag.ClientCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
     var q = ViewBag.Query as string ?? "";
     var scopeFilter = (ViewBag.ScopeFilter as string ?? "all").Trim().ToLowerInvariant();
     if (scopeFilter != "all" && scopeFilter != "main" && scopeFilter != "sub")
@@ -319,7 +320,7 @@
                 var childNetworks = (company.ChildNetworks ?? Enumerable.Empty<RadaTik.Models.Network>())
                     .OrderBy(n => n.Name)
                     .ToList();
-                var clientsCount = company.Clients?.Count ?? 0;
+                var clientsCount = clientCounts.GetValueOrDefault(company.Id);
                 var statusClass = company.Status == RadaTik.Models.NetworkStatus.Active ? "active"
                     : company.Status == RadaTik.Models.NetworkStatus.Inactive ? "inactive" : "building";
 
@@ -445,7 +446,7 @@
                             </a>
                             @if (company.Status == RadaTik.Models.NetworkStatus.Active)
                             {
-                                <form asp-action="EditManagerStatus" method="post" class="d-inline" onsubmit="return confirm('تجميد الشركة: سيتم تعطيل حساب مدير الشركة وجميع الشبكات التابعة له. هل أنت متأكد؟');">
+                                <form asp-action="EditManagerStatus" method="post" class="d-inline" onsubmit="return confirm('تجميد الشركة: لن يتمكن المشتركين والموظفون من الدخول، ولن تظهر الشركة لدى نقاط التحصيل. هل أنت متأكد؟');">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="networkId" value="@company.Id" />
                                     <input type="hidden" name="isActive" value="false" />
@@ -455,9 +456,10 @@
                                     </button>
                                 </form>
                             }
-                            else
+                            else if (company.Status == RadaTik.Models.NetworkStatus.Inactive)
                             {
-                                <form asp-action="EditManagerStatus" method="post" class="d-inline">
+                                <form asp-action="EditManagerStatus" method="post" class="d-inline"
+                                      onsubmit="return confirm('إلغاء تجميد الشركة وإعادة السماح بالدخول وإظهارها لنقاط التحصيل؟');">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="networkId" value="@company.Id" />
                                     <input type="hidden" name="isActive" value="true" />

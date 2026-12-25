@@ -24,6 +24,10 @@ public sealed partial class ReportsController
         public string? FooterText { get; set; }
         public bool ShowGeneratedAt { get; set; } = true;
         public IFormFile? LogoFile { get; set; }
+        public IFormFile? StampFile { get; set; }
+        public IFormFile? SignatureFile { get; set; }
+        public bool RemoveStamp { get; set; }
+        public bool RemoveSignature { get; set; }
     }
 
     [HttpGet]
@@ -77,9 +81,19 @@ public sealed partial class ReportsController
             return RedirectToRoute("networkManager-network");
         }
 
-        if (form.LogoFile != null && ImageUploadRules.IsTooLarge(form.LogoFile))
+        if ((form.LogoFile != null && ImageUploadRules.IsTooLarge(form.LogoFile))
+            || (form.StampFile != null && ImageUploadRules.IsTooLarge(form.StampFile))
+            || (form.SignatureFile != null && ImageUploadRules.IsTooLarge(form.SignatureFile)))
         {
-            TempData["Error"] = ImageUploadRules.MaxNetworkLogoSizeMessage;
+            TempData["Error"] = ImageUploadRules.MaxImageSizeMessage;
+            return RedirectToAction(nameof(DocumentAppearance));
+        }
+
+        if ((form.LogoFile is { Length: > 0 } && !ImageUploadRules.IsAllowedLogoImage(form.LogoFile))
+            || (form.StampFile is { Length: > 0 } && !ImageUploadRules.IsAllowedLogoImage(form.StampFile))
+            || (form.SignatureFile is { Length: > 0 } && !ImageUploadRules.IsAllowedLogoImage(form.SignatureFile)))
+        {
+            TempData["Error"] = ImageUploadRules.UnsupportedLogoImageMessage;
             return RedirectToAction(nameof(DocumentAppearance));
         }
 
@@ -101,7 +115,11 @@ public sealed partial class ReportsController
                 StripedRows = form.StripedRows,
                 FooterText = form.FooterText,
                 ShowGeneratedAt = form.ShowGeneratedAt,
-                LogoFile = form.LogoFile
+                LogoFile = form.LogoFile,
+                StampFile = form.StampFile,
+                SignatureFile = form.SignatureFile,
+                RemoveStamp = form.RemoveStamp,
+                RemoveSignature = form.RemoveSignature
             });
 
         TempData["Success"] = "تم حفظ هوية مستندات شركتك. هذا التصميم خاص بشركتك ولا يظهر لدى الشركات الأخرى.";

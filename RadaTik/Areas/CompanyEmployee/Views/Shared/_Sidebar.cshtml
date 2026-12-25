@@ -1,41 +1,8 @@
 @using RadaTik.Navigation
 @{
-    var isAuthenticated = (bool?)(ViewData["Layout_IsAuthenticated"]) == true;
+    ViewData["AppSidebarRole"] = CompanySidebarRole.Employee;
+    ViewData["SidebarBrandSubtitle"] = "بوابة الموظف";
+    ViewData["SidebarAsideClass"] = "sidebar sidebar-pro sidebar-employee";
+    ViewData["SidebarShowWallet"] = false;
 }
-
-<aside class="sidebar sidebar-pro sidebar-employee" id="sidebar">
-    <div class="sidebar-header">
-        <div class="rt-sysadmin-brand">
-            @{
-                ViewData["RtBrandVariant"] = "sidebar";
-            }
-            <partial name="_RadaTikBrandLogo" />
-            <small class="sidebar-brand-sub" dir="rtl">بوابة الموظف</small>
-        </div>
-    </div>
-
-    <nav class="sidebar-nav" data-single-open="true">
-        @if (!isAuthenticated)
-        {
-            <div class="nav-section">
-                <div class="nav-section-title nav-section-toggle" role="button" tabindex="0" aria-expanded="true">
-                    <i class="fas fa-bars"></i>
-                    <span>القائمة</span>
-                    <i class="fas fa-chevron-down nav-section-chevron"></i>
-                </div>
-                <ul class="nav-list">
-                    <li class="nav-item">
-                        <a class="nav-link" asp-route="reglog-login">
-                            <span class="nav-icon"><i class="fas fa-sign-in-alt"></i></span>
-                            <span>تسجيل الدخول</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        }
-        else
-        {
-            @await Component.InvokeAsync("CompanySidebarNav", new { role = CompanySidebarRole.Employee })
-        }
-    </nav>
-</aside>
+<partial name="~/Views/Shared/_AppSidebar.cshtml" />

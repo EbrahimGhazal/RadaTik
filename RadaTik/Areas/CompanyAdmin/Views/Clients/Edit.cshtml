@@ -1,450 +1,467 @@
 @model RadaTik.Models.Client
+@using System.Globalization
+@using System.Text.Json
+@using Microsoft.AspNetCore.Mvc.Rendering
 @using RadaTik.Helpers
+@using RadaTik.Services.Clients
 
 @{
-    ViewData["Title"] = "تعديل بيانات العميل";
+    ViewData["Title"] = "تعديل بيانات المشترك";
     bool isEmployee = ViewBag.IsEmployee ?? false;
     bool isAdmin = User.IsInRole("SystemAdministrator") || User.IsInRole("NetworkAdministrator");
     bool applyMikroTikChanges = ViewBag.ApplyMikroTikChanges as bool? == true;
+    var editReceivers = ViewBag.EditReceivers as IReadOnlyList<ClientEditReceiverOption>
+        ?? Array.Empty<ClientEditReceiverOption>();
+    int? selectedSectorId = ViewBag.SelectedSectorId as int?;
+    string dbUserName = ViewBag.DbUserName as string ?? Model.UserName ?? "—";
+    Client summary = ViewBag.EditSummaryClient as Client ?? Model;
+    string receiversJson = JsonSerializer.Serialize(
+        editReceivers.Select(r => new { id = r.Id, name = r.Name, sectorId = r.SectorId, sectorName = r.SectorName }));
+    double initLat = Model.Latitude is > 0 or < 0 ? Model.Latitude.Value : 35.52;
+    double initLng = Model.Longitude is > 0 or < 0 ? Model.Longitude.Value : 35.78;
+    bool hasSavedCoords = Model.Latitude.HasValue && Model.Longitude.HasValue
+        && Model.Latitude.Value != 0 && Model.Longitude.Value != 0;
+    string profileLabel = summary.Profile?.Name ?? summary.ProfileName ?? "—";
+    string serverLabel = summary.MikroTikServer?.Name ?? "—";
+    string servingLabel = summary.ActiveServingServer?.Name ?? summary.MikroTikServer?.Name ?? "—";
+    string connectionLabel = string.IsNullOrWhiteSpace(summary.ConnectionStatus) ? "غير معروف" : summary.ConnectionStatus;
+    DateTime? subscriptionStart = summary.ServiceStartDate ?? summary.CreatedDate;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>
-        <i class="fas fa-edit text-warning"></i>
-        @ViewData["Title"]
-    </h2>
-    <a asp-action="Index" class="btn btn-secondary">
-        <i class="fas fa-arrow-right"></i> العودة للقائمة
-    </a>
-</div>
-
-@if (isEmployee)
-{
-    <div class="alert alert-info mb-4">
-        <i class="fas fa-info-circle"></i>
-        <strong>ملاحظة:</strong> تعديلك سيُسجل كطلب موافقة لمدير الشركة قبل تطبيقه على بيانات المشترك.
-    </div>
-}
-
-<div class="row">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header bg-warning text-white">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-edit"></i> تعديل البيانات
-                </h5>
+<div class="radtk-page-client-edit">
+    <div class="client-edit-hero">
+        <div>
+            <h1 class="client-edit-hero__title">
+                <i class="fas fa-user-edit"></i>
+                تعديل بيانات المشترك
+            </h1>
+            <p class="client-edit-hero__meta">
+                @(Model.Name ?? Model.UserName) · #@Model.Id
+                @if (!string.IsNullOrWhiteSpace(Model.PhoneNumber))
+                {
+                    <span>· @Model.PhoneNumber</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(summary.UserName))
+                {
+                    <span>· <span class="font-monospace">@summary.UserName</span></span>
+                }
+            </p>
+            <div class="client-edit-hero__badges">
+                <span class="client-edit-status @(summary.IsActive ? "client-edit-status--on" : "client-edit-status--off")">
+                    @(summary.IsActive ? "الحساب مفعّل" : "الحساب موقوف")
+                </span>
+                <span class="badge text-bg-secondary">@profileLabel</span>
+                <span class="badge text-bg-secondary">@serverLabel</span>
+                @if (summary.IsVip)
+                {
+                    <span class="badge text-bg-warning">VIP</span>
+                }
             </div>
-            <div class="card-body">
-                <form asp-action="Edit" class="radtk-form">
-                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-                    <input type="hidden" asp-for="Id" />
-                    <input type="hidden" asp-for="CreatedDate" />
+        </div>
+        <div class="client-edit-hero__actions">
+            <button type="submit" form="clientEditForm" class="btn btn-primary btn-sm">
+                <i class="fas fa-save"></i> حفظ التعديلات
+            </button>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-eye"></i> التفاصيل
+            </a>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-right"></i> القائمة
+            </a>
+        </div>
+    </div>
 
-                    @if (isAdmin)
-                    {
-                        <div class="form-check form-switch radtk-switch-left-label mb-3" dir="ltr">
-                            <label class="form-check-label" for="applyMikroTikChanges">تعديل بيانات المشترك على مايكروتك</label>
-                            <input class="form-check-input"
-                                   type="checkbox"
-                                   id="applyMikroTikChanges"
-                                   name="applyMikroTikChanges"
-                                   value="true"
-                                   @(applyMikroTikChanges ? "checked" : "") />
-                        </div>
-                        <div class="alert alert-primary mb-3" id="mikroTikEditHint">
-                            <i class="fas fa-network-wired"></i>
-                            <strong>بيانات MikroTik:</strong>
-                            <span class="js-mikrotik-hint-off">معروضة للقراءة فقط. فعّل الخيار أعلاه إذا أردت تعديل اسم المستخدم أو كلمة المرور أو السيرفر أو السرعة على الخادم.</span>
-                            <span class="js-mikrotik-hint-on d-none">التعديلات هنا ستُنفَّذ مباشرة على المايكروتك عند الحفظ.</span>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="alert alert-primary mb-3">
-                            <i class="fas fa-network-wired"></i>
-                            <strong>بيانات MikroTik:</strong> اسم المستخدم وكلمة المرور على السيرفر للقراءة فقط. لا يمكن للموظف تغييرهما.
-                        </div>
-                    }
+    @if (isEmployee)
+    {
+        <div class="alert alert-info mb-3">
+            <i class="fas fa-info-circle"></i>
+            تعديلك يُرسل كطلب موافقة لمدير الشركة قبل التطبيق.
+        </div>
+    }
 
-                    <fieldset id="mikroTikEditFields" class="border-0 p-0 m-0" @(!isAdmin || !applyMikroTikChanges ? "disabled" : null)>
-                    <div class="form-group mb-3">
-                        <label asp-for="UserName" class="form-label">اسم المستخدم (MikroTik)</label>
-                        <input asp-for="UserName" class="form-control" placeholder="اسم المستخدم على MikroTik" />
-                        <span asp-validation-for="UserName" class="text-danger"></span>
+    <form asp-action="Edit" method="post" class="radtk-form client-edit-form" id="clientEditForm">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="CreatedDate" />
+        <input type="hidden" asp-for="ServiceStartDate" />
+        <input type="hidden" asp-for="AccountExpirationDate" />
+        @if (isAdmin)
+        {
+            <div class="client-edit-mikrotik-optin">
+                <label class="client-edit-mikrotik-optin__toggle" for="applyMikroTikChanges">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           id="applyMikroTikChanges"
+                           name="applyMikroTikChanges"
+                           value="true"
+                           @(applyMikroTikChanges ? "checked" : null) />
+                    <span>
+                        <strong>تعديل بيانات المشترك على مايكروتك</strong>
+                        <span class="client-edit-mikrotik-optin__hint">
+                            <span class="js-mikrotik-hint-off">أُلغي تطبيق التعديل على المايكروتك. الحفظ يحدّث قاعدة البيانات فقط.</span>
+                            <span class="js-mikrotik-hint-on d-none">حفظ التعديلات يطبّق اسم المستخدم وكلمة المرور والسيرفر والسرعة والحالة على المايكروتك، ويحدّث قاعدة البيانات.</span>
+                        </span>
+                    </span>
+                </label>
+                <input type="hidden" name="applyMikroTikChanges" value="false" />
+            </div>
+        }
+        else
+        {
+            <input type="hidden" name="applyMikroTikChanges" value="false" />
+        }
+
+        @* Always round-trip locked MikroTik identity unless MikroTik edit is enabled *@
+        <input type="hidden" name="UserName" id="hiddenUserName" value="@Model.UserName" />
+        <input type="hidden" name="Password" id="hiddenPassword" value="" />
+        <input type="hidden" name="ProfileId" id="hiddenProfileId" value="@Model.ProfileId" />
+        <input type="hidden" name="MikroTikServerId" id="hiddenMikroTikServerId" value="@Model.MikroTikServerId" />
+        <input type="hidden" name="Service" id="hiddenService" value="@Model.Service" />
+        <input type="hidden" name="Address" id="hiddenAddress" value="@Model.Address" />
+        <input type="hidden" name="IsActive" id="hiddenIsActive" value="@(Model.IsActive ? "true" : "false")" />
+
+        <div class="row g-3">
+            <div class="col-lg-8">
+                <section class="form-section">
+                    <h2 class="form-section-title"><i class="fas fa-id-card"></i> الهوية والاتصال</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" placeholder="الاسم الثلاثي" autocomplete="name" />
+                            <span asp-validation-for="Name" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="SID" class="form-label"></label>
+                            <input asp-for="SID" class="form-control" id="SID" placeholder="الرقم الوطني" inputmode="numeric" />
+                            <span asp-validation-for="SID" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" class="form-control" id="PhoneNumber" placeholder="رقم الجوال" autocomplete="tel" />
+                            <partial name="~/Areas/CompanyAdmin/Views/Shared/_IdentityDuplicateAck.cshtml" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                        </div>
+                        @if (isAdmin)
+                        {
+                            <div class="col-md-6">
+                                <label asp-for="AccountCurrency" class="form-label"></label>
+                                <select asp-for="AccountCurrency" class="form-select" asp-items="CurrencyHelper.GetCompanyOperatingCurrencySelectItems(Model.AccountCurrency)"></select>
+                                <span asp-validation-for="AccountCurrency" class="text-danger"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <input type="hidden" asp-for="AccountCurrency" />
+                        }
+                        <div class="col-md-6">
+                            <label asp-for="Occupation" class="form-label"></label>
+                            <input asp-for="Occupation" class="form-control" placeholder="المهنة" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Workplace" class="form-label"></label>
+                            <input asp-for="Workplace" class="form-control" placeholder="مكان العمل" />
+                        </div>
+                    </div>
+                </section>
+
+                <section class="form-section">
+                    <h2 class="form-section-title"><i class="fas fa-home"></i> السكن والموقع</h2>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="ResidenceAddress" class="form-label">مكان السكن بالتفصيل</label>
+                            <textarea asp-for="ResidenceAddress" class="form-control" rows="2" placeholder="الحي، الشارع، أقرب معلم..."></textarea>
+                            <span asp-validation-for="ResidenceAddress" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Building" class="form-label"></label>
+                            <input asp-for="Building" class="form-control" placeholder="اسم أو رقم البناء" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Floor" class="form-label"></label>
+                            <input asp-for="Floor" class="form-control" placeholder="الطابق" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Apartment" class="form-label"></label>
+                            <input asp-for="Apartment" class="form-control" placeholder="رقم الشقة" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="PowerSource" class="form-label"></label>
+                            <input asp-for="PowerSource" class="form-control" placeholder="كهرباء عامة / مولدة / طاقة شمسية" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="SecondaryPowerSource" class="form-label"></label>
+                            <input asp-for="SecondaryPowerSource" class="form-control" placeholder="مولدة، بطارية، طاقة شمسية..." />
+                        </div>
                     </div>
 
-                    <div class="form-group mb-3">
-                        <label asp-for="Password" class="form-label">كلمة المرور (MikroTik)</label>
-                        <input asp-for="Password" type="password" class="form-control" placeholder="كلمة المرور على MikroTik" />
-                        <span asp-validation-for="Password" class="text-danger"></span>
+                    <div class="client-edit-map-wrap mt-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="fw-semibold small"><i class="fas fa-map-marker-alt text-danger me-1"></i> موقع السكن على الخريطة</span>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-secondary map-type-btn active" data-map-type="streets">شوارع</button>
+                                <button type="button" class="btn btn-outline-secondary map-type-btn" data-map-type="satellite">قمر</button>
+                            </div>
+                        </div>
+                        <div id="clientEditMap" class="client-edit-map" aria-label="خريطة موقع المشترك"></div>
+                        <p class="small text-muted mt-2 mb-2">انقر على الخريطة لتحديد الموقع — تُحدَّث خطوط الطول والعرض تلقائياً.</p>
+                        @{
+                            ViewData["CoordsPanelTitle"] = "إحداثيات السكن";
+                            ViewData["CoordsLatitude"] = Model.Latitude;
+                            ViewData["CoordsLongitude"] = Model.Longitude;
+                        }
+                        <partial name="_MapCoordinatesPanel" />
                     </div>
+                </section>
 
-                    <!-- خادم المايكروتك - فقط للمدير -->
+                <section class="form-section">
+                    <h2 class="form-section-title"><i class="fas fa-broadcast-tower"></i> الشبكة والربط</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="sectorSelect">المرسل</label>
+                            <select id="sectorSelect" class="form-select" asp-items="ViewBag.SectorId as SelectList">
+                                <option value="">كل المرسلات</option>
+                            </select>
+                            <small class="form-text text-muted">تصفية قائمة المستقبلات حسب المرسل.</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ReceiverId" class="form-label">المستقبل</label>
+                            <select asp-for="ReceiverId" class="form-select" id="receiverSelect">
+                                <option value="">اختر المستقبل (اختياري)</option>
+                                @foreach (var r in editReceivers)
+                                {
+                                    if (Model.ReceiverId == r.Id)
+                                    {
+                                        <option value="@r.Id" data-sector-id="@(r.SectorId?.ToString() ?? "")" data-sector="@r.SectorName" selected>@r.Name</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@r.Id" data-sector-id="@(r.SectorId?.ToString() ?? "")" data-sector="@r.SectorName">@r.Name</option>
+                                    }
+                                }
+                            </select>
+                            <span asp-validation-for="ReceiverId" class="text-danger"></span>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">المرسل المرتبط بالمستقبل</label>
+                            <input type="text" id="senderInfo" class="form-control" value="@(Model.Receiver?.Sector?.Name ?? "—")" readonly />
+                        </div>
+                    </div>
+                </section>
+
+                <partial name="~/Views/Shared/_ClientVipFields.cshtml" />
+            </div>
+
+            <div class="col-lg-4">
+                <div class="client-edit-side">
+                    <aside class="form-section client-edit-creds">
+                        <h2 class="form-section-title"><i class="fas fa-key"></i> بيانات الدخول</h2>
+
+                        <div class="cred-block">
+                            <div class="cred-block__label">على السيرفر (MikroTik)</div>
+                            <dl class="cred-block__list">
+                                <dt>اسم المستخدم</dt>
+                                <dd class="font-monospace">@(summary.UserName ?? Model.UserName ?? "—")</dd>
+                                <dt>كلمة المرور</dt>
+                                <dd class="font-monospace">••••••••</dd>
+                            </dl>
+                            <p class="small text-muted mb-2 js-mikrotik-hint-off">معروضة للقراءة فقط. خيار المايكروتك غير مفعّل، لذلك الحفظ لن يغيّر الخادم.</p>
+                            <p class="small text-muted mb-2 js-mikrotik-hint-on d-none">التعديلات في اللوحة أدناه تُحفظ على المايكروتك عند الضغط على حفظ التعديلات.</p>
+                            @if (isEmployee)
+                            {
+                                <p class="small text-muted mb-0">للعرض فقط — لا يمكن للموظف تعديل بيانات المايكروتك.</p>
+                            }
+                            @if (isAdmin)
+                            {
+                                <button type="button" class="btn btn-outline-primary w-100" id="btnToggleMikroTikEdit">
+                                    <i class="fas fa-network-wired me-1"></i>
+                                    <span class="js-mt-btn-label">تعديل بيانات المايكروتك</span>
+                                </button>
+                            }
+                        </div>
+
+                        <div class="cred-block mt-3">
+                            <div class="cred-block__label">على الموقع (قاعدة البيانات)</div>
+                            @if (isAdmin)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label" for="dbUserName">اسم المستخدم (قاعدة البيانات)</label>
+                                    <input type="text" name="dbUserName" id="dbUserName" class="form-control js-locked-cred" value="@dbUserName" placeholder="اسم الدخول للنظام" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly />
+                                </div>
+                                <div class="mb-0">
+                                    <label class="form-label" for="dbPassword">كلمة المرور (قاعدة البيانات)</label>
+                                    <input type="password" name="dbPassword" id="dbPassword" class="form-control" placeholder="اتركها فارغة إذا لا تريد التعديل" autocomplete="new-password" />
+                                </div>
+                                <p class="small text-muted mt-2 mb-0">هذا الحساب لبوابة المشترك في قاعدة البيانات، وهو مستقل عن كلمة مرور المايكروتك.</p>
+                            }
+                            else
+                            {
+                                <dl class="cred-block__list">
+                                    <dt>اسم المستخدم</dt>
+                                    <dd class="font-monospace">@dbUserName</dd>
+                                    <dt>كلمة المرور</dt>
+                                    <dd class="font-monospace">••••••••</dd>
+                                </dl>
+                                <p class="small text-muted mb-0">للعرض فقط.</p>
+                                <input type="hidden" name="dbUserName" value="@dbUserName" />
+                            }
+                        </div>
+                    </aside>
+
                     @if (isAdmin)
                     {
-                        <div class="form-group mb-3">
-                            <label asp-for="MikroTikServerId" class="form-label">السيرفر (MikroTik)</label>
-                            <select asp-for="MikroTikServerId" class="form-select" asp-items="ViewBag.MikroTikServerId" id="mikrotikServerSelect">
-                                <option value="">اختر خادم المايكروتك</option>
-                            </select>
-                            <span asp-validation-for="MikroTikServerId" class="text-danger"></span>
-                        </div>
-                    }
-                    else
-                    {
-                        <input type="hidden" asp-for="MikroTikServerId" />
-                    }
-
-                    <!-- البروفايل/السرعة - فقط للمدير -->
-                    @if (isAdmin)
-                    {
-                        <div class="form-group mb-3">
-                            <label asp-for="ProfileId" class="form-label">السرعة / البروفايل (MikroTik)</label>
-                            <select asp-for="ProfileId" class="form-select" asp-items="ViewBag.ProfileId" id="profileSelect">
-                                <option value="">اختر البروفايل</option>
-                            </select>
-                            <span asp-validation-for="ProfileId" class="text-danger"></span>
-                        </div>
+                        <aside class="form-section client-edit-mikrotik-panel @(applyMikroTikChanges ? "" : "d-none")" id="mikroTikEditPanel">
+                            <h2 class="form-section-title"><i class="fas fa-server"></i> تعديل MikroTik</h2>
+                            <div class="alert alert-warning small py-2">
+                                التعديلات هنا تُنفَّذ على الخادم عند الحفظ.
+                            </div>
+                            <div class="row g-3" id="mikroTikEditFields">
+                                <div class="col-12">
+                                    <label class="form-label" for="mtUserName">اسم المستخدم</label>
+                                    <input id="mtUserName" class="form-control js-mt-field js-locked-cred" value="@Model.UserName" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly data-original-username="@Model.UserName" />
+                                    <div class="form-text">مايكروتك حسّاس لحالة الأحرف. اكتب الاسم كما يجب أن يظهر على الخادم، مثل Ali وليس ali.</div>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="mtPassword">كلمة المرور</label>
+                                    <input id="mtPassword" type="password" class="form-control js-mt-field" value="" placeholder="اتركه فارغاً للإبقاء على كلمة المرور الحالية" autocomplete="new-password" />
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="mikrotikServerSelect">السيرفر</label>
+                                    <select id="mikrotikServerSelect" class="form-select js-mt-field" asp-items="ViewBag.MikroTikServerId as SelectList">
+                                        <option value="">اختر السيرفر</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="profileSelect">السرعة / البروفايل</label>
+                                    <select id="profileSelect" class="form-select js-mt-field" asp-items="ViewBag.ProfileId as SelectList">
+                                        <option value="">اختر البروفايل</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="mtService">الخدمة</label>
+                                    <select id="mtService" class="form-select js-mt-field">
+                                        @{
+                                            var svc = (Model.Service ?? "pppoe").Trim().ToLowerInvariant();
+                                        }
+                                        @if (svc == "pptp")
+                                        {
+                                            <option value="pppoe">PPPoE</option>
+                                            <option value="pptp" selected>PPTP</option>
+                                            <option value="l2tp">L2TP</option>
+                                        }
+                                        else if (svc == "l2tp")
+                                        {
+                                            <option value="pppoe">PPPoE</option>
+                                            <option value="pptp">PPTP</option>
+                                            <option value="l2tp" selected>L2TP</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="pppoe" selected>PPPoE</option>
+                                            <option value="pptp">PPTP</option>
+                                            <option value="l2tp">L2TP</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="mtAddress">عنوان IP</label>
+                                    <input id="mtAddress" class="form-control js-mt-field" value="@Model.Address" placeholder="اختياري" />
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch radtk-switch-left-label" dir="ltr">
+                                        <input class="form-check-input js-mt-field" type="checkbox" id="mtIsActive" @(Model.IsActive ? "checked" : null) />
+                                        <label class="form-check-label" for="mtIsActive">الحساب مفعّل على السيرفر</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary mt-3" id="btnCloseMikroTikEdit">إغلاق لوحة المايكروتك</button>
+                        </aside>
                     }
                     else
                     {
                         <input type="hidden" asp-for="ProfileId" />
-                        <div class="form-group mb-3">
-                            <label class="form-label">السرعة / البروفايل</label>
-                            <input type="text" class="form-control" value="@Model.Profile?.Name" disabled />
-                            <small class="form-text text-muted">لا يمكنك تغيير البروفايل</small>
-                        </div>
-                    }
-                    </fieldset>
-                    <input type="hidden" name="UserName" value="@Model.UserName" />
-                    <input type="hidden" name="Password" value="@Model.Password" />
-                    <input type="hidden" name="ProfileId" value="@Model.ProfileId" />
-                    <input type="hidden" name="MikroTikServerId" value="@Model.MikroTikServerId" />
-
-                    <hr />
-                    <div class="alert alert-secondary mb-3">
-                        <i class="fas fa-database"></i>
-                        <strong>بيانات قاعدة البيانات (تنظيم إداري):</strong> لا تؤثر مباشرة على إعدادات الإنترنت في المايكروتك.
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label asp-for="Name" class="form-label"></label>
-                        <input asp-for="Name" class="form-control" placeholder="أدخل الاسم الثلاثي" />
-                        <span asp-validation-for="Name" class="text-danger"></span>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label asp-for="SID" class="form-label"></label>
-                        <input asp-for="SID" class="form-control" placeholder="أدخل الرقم الوطني" />
-                        <span asp-validation-for="SID" class="text-danger"></span>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label class="form-label">اسم المستخدم (قاعدة البيانات)</label>
-                        <input type="text" name="dbUserName" class="form-control" value="@ViewBag.DbUserName" placeholder="اسم الدخول للنظام" />
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label class="form-label">كلمة المرور (قاعدة البيانات)</label>
-                        <input type="password" name="dbPassword" class="form-control" placeholder="اتركها فارغة إذا لا تريد التعديل" />
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label asp-for="PhoneNumber" class="form-label"></label>
-                        <input asp-for="PhoneNumber" class="form-control" placeholder="أدخل رقم الهاتف" />
-                        <span asp-validation-for="PhoneNumber" class="text-danger"></span>
-                    </div>
-
-                    @if (isAdmin)
-                    {
-                        <div class="form-group mb-3">
-                            <label asp-for="AccountCurrency" class="form-label"></label>
-                            <select asp-for="AccountCurrency" class="form-select" asp-items="CurrencyHelper.GetCompanyOperatingCurrencySelectItems(Model.AccountCurrency)"></select>
-                            <span asp-validation-for="AccountCurrency" class="text-danger"></span>
-                            <small class="form-text text-muted">ل.س.ج = السلوك الحالي. USD = رصيد الحساب بالدولار والتحصيل بالليرة بسعر صرف.</small>
-                        </div>
-                    }
-                    else
-                    {
-                        <input type="hidden" asp-for="AccountCurrency" />
+                        <input type="hidden" asp-for="MikroTikServerId" />
                     }
 
-                    <div class="form-group mb-3">
-                        <label asp-for="ReceiverId" class="form-label">المستقبل</label>
-                        <select asp-for="ReceiverId" class="form-select" asp-items="ViewBag.ReceiverId" id="receiverSelect">
-                            <option value="">اختر المستقبل (اختياري)</option>
-                        </select>
-                        <span asp-validation-for="ReceiverId" class="text-danger"></span>
-                        <small class="form-text text-muted">عند تغيير السيرفر سيتم تحديث قائمة المستقبلات تلقائياً.</small>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label class="form-label">المرسل المرتبط</label>
-                        <input type="text" id="senderInfo" class="form-control" value="@(Model.Receiver?.Sector?.Name ?? "-")" readonly />
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label asp-for="ResidenceAddress" class="form-label"></label>
-                        <input asp-for="ResidenceAddress" class="form-control" placeholder="مكان السكن" />
-                        <span asp-validation-for="ResidenceAddress" class="text-danger"></span>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group mb-3">
-                                <label asp-for="Occupation" class="form-label"></label>
-                                <input asp-for="Occupation" class="form-control" placeholder="موظف، تاجر، طالب..." />
-                                <span asp-validation-for="Occupation" class="text-danger"></span>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group mb-3">
-                                <label asp-for="Workplace" class="form-label"></label>
-                                <input asp-for="Workplace" class="form-control" placeholder="اسم الشركة أو الجهة" />
-                                <span asp-validation-for="Workplace" class="text-danger"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group mb-3">
-                                <label asp-for="Latitude" class="form-label"></label>
-                                <input asp-for="Latitude" class="form-control" placeholder="خط العرض" />
-                                <span asp-validation-for="Latitude" class="text-danger"></span>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group mb-3">
-                                <label asp-for="Longitude" class="form-label"></label>
-                                <input asp-for="Longitude" class="form-control" placeholder="خط الطول" />
-                                <span asp-validation-for="Longitude" class="text-danger"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- باقي الحقول - فقط للمدير -->
-                    @if (isAdmin)
-                    {
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label asp-for="Service" class="form-label"></label>
-                                    <select asp-for="Service" class="form-select js-mikrotik-gated">
-                                        <option value="pppoe">PPPoE</option>
-                                        <option value="pptp">PPTP</option>
-                                        <option value="l2tp">L2TP</option>
-                                    </select>
-                                    <span asp-validation-for="Service" class="text-danger"></span>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label asp-for="Address" class="form-label"></label>
-                                    <input asp-for="Address" class="form-control js-mikrotik-gated" placeholder="عنوان IP ثابت (اختياري)" />
-                                    <span asp-validation-for="Address" class="text-danger"></span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- حالة التنشيط - فقط للمدير -->
-                        <div class="form-check form-switch radtk-switch-left-label mb-3" dir="ltr">
-                            <label class="form-check-label" asp-for="IsActive"></label>
-                            <input class="form-check-input js-mikrotik-gated" asp-for="IsActive" />
-                        </div>
-                    }
-                    else
-                    {
-                        <input type="hidden" asp-for="Service" />
-                        <input type="hidden" asp-for="Address" />
-                        <input type="hidden" asp-for="IsActive" />
-                    }
-
-                    <partial name="~/Views/Shared/_ClientVipFields.cshtml" />
-
-                    <!-- أزرار الحفظ والإلغاء -->
-                    <div class="form-group">
-                        <button type="submit" class="btn btn-warning">
-                            <i class="fas fa-save"></i> حفظ التعديلات
-                        </button>
-                        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">
-                            <i class="fas fa-times"></i> إلغاء
-                        </a>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-lightbulb"></i> معلومات النظام
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="alert alert-info">
-                    <h6><i class="fas fa-info-circle"></i> معلومات العميل:</h6>
-                    <dl class="mb-0">
-                        <dt>تاريخ الإنشاء:</dt>
-                        <dd>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
-
-                        <dt>آخر تحديث:</dt>
-                        <dd>@Model.LastUpdated.ToString("yyyy/MM/dd HH:mm")</dd>
-                        
-                        @if (Model.AccountExpirationDate.HasValue)
-                        {
-                            <dt>انتهاء الاشتراك:</dt>
-                            <dd class="@(Model.AccountExpirationDate < DateTime.Now ? "text-danger" : "")">
-                                @Model.AccountExpirationDate?.ToString("yyyy/MM/dd")
-                            </dd>
-                        }
-                    </dl>
+                    <aside class="form-section">
+                        <h2 class="form-section-title"><i class="fas fa-info-circle"></i> ملخص</h2>
+                        <dl class="client-edit-summary" id="LiveSession">
+                            <dt>تاريخ الاشتراك</dt>
+                            <dd>@(subscriptionStart?.ToString("yyyy/MM/dd") ?? "—")</dd>
+                            <dt>تاريخ آخر تجديد</dt>
+                            <dd>@(summary.LastRenewalDate?.ToString("yyyy/MM/dd") ?? "—")</dd>
+                            <dt>تاريخ التجديد التالي</dt>
+                            <dd>@(summary.NextBillingDate?.ToString("yyyy/MM/dd") ?? "—")</dd>
+                            <dt>انتهاء الاشتراك</dt>
+                            <dd>@(summary.AccountExpirationDate?.ToString("yyyy/MM/dd") ?? "—")</dd>
+                            <dt>البروفايل الحالي</dt>
+                            <dd>@profileLabel</dd>
+                            <dt>السيرفر المتصل</dt>
+                            <dd>@servingLabel</dd>
+                            <dt>حالة الاتصال</dt>
+                            <dd>@connectionLabel</dd>
+                            @if (summary.LastSeenOnlineUtc.HasValue)
+                            {
+                                <dt>آخر ظهور</dt>
+                                <dd>@summary.LastSeenOnlineUtc.Value.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</dd>
+                            }
+                            <dt>تاريخ الإضافة</dt>
+                            <dd>@summary.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
+                            <dt>آخر تحديث</dt>
+                            <dd>@summary.LastUpdated.ToString("yyyy/MM/dd HH:mm")</dd>
+                        </dl>
+                    </aside>
                 </div>
-
-                @if (isEmployee)
-                {
-                    <div class="alert alert-warning mt-3">
-                        <h6><i class="fas fa-exclamation-triangle"></i> صلاحيات الموظف:</h6>
-                        <ul class="mb-0 small">
-                            <li>يمكنك تعديل البيانات الإدارية الخاصة بالمشترك</li>
-                            <li class="text-danger">لا يمكنك تغيير: البروفايل، الخادم، الحالة</li>
-                            <li class="text-danger">لا يمكنك تمديد الاشتراك</li>
-                        </ul>
-                    </div>
-                }
-                else
-                {
-                    <div class="alert alert-warning mt-3">
-                        <h6><i class="fas fa-exclamation-triangle"></i> ملاحظة:</h6>
-                        <p class="mb-0">الحفظ الافتراضي يحدّث البيانات الإدارية فقط. تعديل MikroTik يتم بعد تفعيل «تعديل بيانات المشترك على مايكروتك».</p>
-                    </div>
-                }
             </div>
         </div>
-    </div>
+
+        <div class="client-edit-actions">
+            <p class="client-edit-actions__hint">راجع البيانات ثم احفظ. ما دام خيار المايكروتك مفعّلاً يصل التعديل إلى الخادم.</p>
+            <div class="client-edit-actions__buttons">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="fas fa-save"></i> حفظ التعديلات
+                </button>
+                <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-lg">إلغاء</a>
+            </div>
+        </div>
+    </form>
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/client-edit.css" asp-append-version="true" />
+}
 
 @section Scripts {
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+    <script src="~/js/map-coordinates-panel.js" asp-append-version="true"></script>
     <script>
-        $(function() {
-            var receiverSelect = $('#receiverSelect');
-            var senderInfo = $('#senderInfo');
-            if (!receiverSelect.length || !senderInfo.length) {
-                return;
-            }
-
-            function updateSenderInfoSimple() {
-                var selected = receiverSelect.find('option:selected');
-                var sectorName = selected.data('sector');
-                if (typeof sectorName !== 'undefined' && sectorName !== null && sectorName !== '') {
-                    senderInfo.val(sectorName);
-                }
-            }
-
-            receiverSelect.on('change', updateSenderInfoSimple);
-            updateSenderInfoSimple();
-        });
+        window.ClientEditPage = {
+            receivers: @Html.Raw(receiversJson),
+            selectedSectorId: @(selectedSectorId?.ToString() ?? "null"),
+            hasSavedCoords: @(hasSavedCoords ? "true" : "false"),
+            initLat: @initLat.ToString(CultureInfo.InvariantCulture),
+            initLng: @initLng.ToString(CultureInfo.InvariantCulture),
+            isAdmin: @(isAdmin ? "true" : "false"),
+            applyMikroTik: @(applyMikroTikChanges ? "true" : "false"),
+            profilesUrl: '@Url.Action("GetProfilesByServer", "Clients")',
+            receiversUrl: '@Url.Action("GetReceiversByServer", "Clients")',
+            currentProfileId: '@Model.ProfileId',
+            currentReceiverId: '@(Model.ReceiverId?.ToString() ?? "")',
+            originalUserName: @Html.Raw(JsonSerializer.Serialize(Model.UserName ?? ""))
+        };
     </script>
+    <script src="~/js/client-edit.js" asp-append-version="true"></script>
     @if (isAdmin)
     {
+        <script src="~/js/identity-duplicate-guard.js" asp-append-version="true"></script>
         <script>
-            $(document).ready(function() {
-                var applyMikroTik = $('#applyMikroTikChanges');
-                var mikroTikFields = $('#mikroTikEditFields');
-
-                function syncMikroTikEditLock() {
-                    var enabled = applyMikroTik.is(':checked');
-                    mikroTikFields.prop('disabled', !enabled);
-                    $('.js-mikrotik-gated').prop('disabled', !enabled);
-                    $('.js-mikrotik-hint-off').toggleClass('d-none', enabled);
-                    $('.js-mikrotik-hint-on').toggleClass('d-none', !enabled);
-                }
-
-                applyMikroTik.on('change', syncMikroTikEditLock);
-                syncMikroTikEditLock();
-
-                var receiverSelect = $('#receiverSelect');
-                var senderInfo = $('#senderInfo');
-
-                function updateSenderInfo() {
-                    var selected = receiverSelect.find('option:selected');
-                    var sectorName = selected.data('sector') || '-';
-                    senderInfo.val(sectorName);
-                }
-
-                // عند تغيير خادم المايكروتك - تصفية البروفايلات والمستقبلات حسب الخادم
-                $('#mikrotikServerSelect').change(function() {
-                    var serverId = $(this).val();
-                    var profileSelect = $('#profileSelect');
-                    var currentProfileId = '@Model.ProfileId';
-                    var currentReceiverId = '@(Model.ReceiverId?.ToString() ?? "")';
-
-                    if (serverId) {
-                        profileSelect.html('<option value="">جاري تحميل البروفايلات...</option>');
-                        receiverSelect.html('<option value="">جاري تحميل المستقبلات...</option>');
-
-                        $.ajax({
-                            url: '@Url.Action("GetProfilesByServer", "Clients")',
-                            type: 'GET',
-                            data: { serverId: serverId },
-                            success: function(data) {
-                                if (data && data.length > 0) {
-                                    profileSelect.empty();
-                                    profileSelect.append('<option value="">اختر البروفايل</option>');
-                                    $.each(data, function(index, profile) {
-                                        var selected = (profile.id == currentProfileId) ? 'selected' : '';
-                                        profileSelect.append('<option value="' + profile.id + '" ' + selected + '>' + profile.name + '</option>');
-                                    });
-                                } else {
-                                    profileSelect.html('<option value="">لا توجد بروفايلات في هذا الخادم</option>');
-                                }
-                            },
-                            error: function(xhr, status, error) {
-                                console.error('خطأ في جلب البروفايلات:', error);
-                                profileSelect.html('<option value="">خطأ في جلب البروفايلات</option>');
-                            }
-                        });
-
-                        $.ajax({
-                            url: '@Url.Action("GetReceiversByServer", "Clients")',
-                            type: 'GET',
-                            data: { serverId: serverId },
-                            success: function(data) {
-                                receiverSelect.empty();
-                                receiverSelect.append('<option value="">اختر المستقبل (اختياري)</option>');
-                                if (data && data.length > 0) {
-                                    $.each(data, function(index, receiver) {
-                                        var selected = (receiver.id.toString() === currentReceiverId) ? 'selected' : '';
-                                        receiverSelect.append('<option value="' + receiver.id + '" data-sector="' + (receiver.sectorName || '-') + '" ' + selected + '>' + receiver.name + '</option>');
-                                    });
-                                }
-                                updateSenderInfo();
-                            },
-                            error: function() {
-                                receiverSelect.html('<option value="">خطأ في جلب المستقبلات</option>');
-                                senderInfo.val('-');
-                            }
-                        });
-                    } else {
-                        profileSelect.html('<option value="">اختر البروفايل</option>');
-                        receiverSelect.html('<option value="">اختر المستقبل (اختياري)</option>');
-                        senderInfo.val('-');
-                    }
-                });
-
-                receiverSelect.on('change', updateSenderInfo);
-
-                // تحميل القوائم تلقائياً إذا كان هناك خادم محدد مسبقاً
-                var initialServerId = $('#mikrotikServerSelect').val();
-                if (initialServerId) {
-                    $('#mikrotikServerSelect').trigger('change');
-                }
-                updateSenderInfo();
+            IdentityDuplicateGuard.init({
+                phoneInputId: 'PhoneNumber',
+                sidInputId: 'SID',
+                excludeClientId: @(Model?.Id ?? 0),
+                checkPhoneUrl: '@Url.Action("CheckPhoneDuplicate", "Clients")',
+                checkSidUrl: '@Url.Action("CheckSidDuplicate", "Clients")'
             });
         </script>
     }

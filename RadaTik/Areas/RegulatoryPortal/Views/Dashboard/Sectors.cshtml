@@ -1,0 +1,47 @@
+@model IReadOnlyList<RadaTik.Services.Regulatory.RegulatoryPortalSectorRow>
+@{
+    ViewData["Title"] = "الأبراج / المرسلات";
+    var showLocations = Model.Any(s => s.ShowLocation);
+}
+<div class="container-fluid py-3">
+    <h1 class="h4 mb-3"><i class="fas fa-broadcast-tower"></i> @ViewData["Title"] <span class="text-muted">(@Model.Count)</span></h1>
+    <a href="/regulatory/dashboard" class="btn btn-sm btn-outline-secondary mb-3">العودة</a>
+    @if (!showLocations)
+    {
+        <div class="alert alert-light border py-2 mb-3">مواقع الأبراج غير مسموح بعرضها حسب سياسة الشركة.</div>
+    }
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>الاسم</th>
+                    <th>الموقع</th>
+                    <th>الاتجاه</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var s in Model)
+            {
+                <tr>
+                    <td>@s.Id</td>
+                    <td>@s.Name</td>
+                    <td>
+                        @if (s.ShowLocation && s.Latitude.HasValue && s.Longitude.HasValue)
+                        {
+                            <span>@s.Latitude.Value.ToString("0.####"), @s.Longitude.Value.ToString("0.####")</span>
+                            <a class="ms-2 small" target="_blank" rel="noopener"
+                               href="https://www.google.com/maps?q=@s.Latitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),@s.Longitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)">خريطة</a>
+                        }
+                        else
+                        {
+                            <span class="text-muted">مخفي</span>
+                        }
+                    </td>
+                    <td>@s.Direction.ToString("0.#")°</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

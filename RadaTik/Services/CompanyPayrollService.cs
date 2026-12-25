@@ -66,7 +66,7 @@ public sealed class PayrollMonthLedger
 
 
 
-public sealed class CompanyPayrollService
+public sealed class CompanyPayrollService : ICompanyPayrollService
 
 {
 

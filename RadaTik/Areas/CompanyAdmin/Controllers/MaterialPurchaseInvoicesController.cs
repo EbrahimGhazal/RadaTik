@@ -154,8 +154,7 @@ public class MaterialPurchaseInvoicesController : Controller
           notes,
           postedLines,
           currency.Value,
-          erpSupplierId,
-          HttpContext.RequestAborted);
+          erpSupplierId: erpSupplierId, ct: HttpContext.RequestAborted);
 
         if (result.RequiresUnpaidOrCancelChoice)
         {
@@ -282,8 +281,7 @@ public class MaterialPurchaseInvoicesController : Controller
           isPaid,
           false,
           notes,
-          erpSupplierId,
-          HttpContext.RequestAborted);
+          erpSupplierId: erpSupplierId, ct: HttpContext.RequestAborted);
 
         if (!result.Success)
         {
@@ -340,6 +338,7 @@ public class MaterialPurchaseInvoicesController : Controller
 
         ViewBag.CompanyName = scope.CompanyNetworkName;
         ViewBag.PrintDate = DateTime.Today.ToString("yyyy-MM-dd");
+        await PrintStampSignatureHelper.ApplyToViewBagAsync(this, _context, scope.CompanyNetworkId);
         return View(invoice);
     }
 

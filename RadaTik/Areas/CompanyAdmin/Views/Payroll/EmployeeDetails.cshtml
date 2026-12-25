@@ -33,6 +33,22 @@
         </form>
         <a asp-action="Employees" class="btn btn-outline-secondary btn-sm micro-btn">قائمة الموظفين</a>
         <a asp-action="Index" asp-route-year="@Model.Year" asp-route-month="@Model.Month" class="btn btn-outline-secondary btn-sm micro-btn">رواتب الشهر</a>
+        @if (!string.IsNullOrEmpty(Model.LinkedApplicationUserId))
+        {
+            <a class="btn btn-outline-dark btn-sm micro-btn"
+               asp-route="networkManager-erp-dossier-employee"
+               asp-route-userId="@Model.LinkedApplicationUserId">
+                <i class="fas fa-folder-open"></i> الاضبارة
+            </a>
+        }
+        else
+        {
+            <a class="btn btn-outline-dark btn-sm micro-btn"
+               asp-route="networkManager-erp-dossier-employee"
+               asp-route-payrollEmployeeId="@Model.EmployeeId">
+                <i class="fas fa-folder-open"></i> الاضبارة
+            </a>
+        }
     </div>
 
     @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
@@ -172,7 +188,7 @@
                         @foreach (var t in Model.Transactions)
                         {
                             <tr>
-                                <td>@t.TransactionDate.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                                <td>@t.TransactionDate.ToDamascusTime().ToString("yyyy-MM-dd")</td>
                                 <td>@t.TypeLabel</td>
                                 <td>@t.Amount.ToString("N0")</td>
                                 <td class="small">@(t.Notes ?? "—")</td>
@@ -198,7 +214,7 @@
                         @foreach (var r in Model.SalaryRevisions)
                         {
                             <tr>
-                                <td>@r.EffectiveDate.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                                <td>@r.EffectiveDate.ToDamascusTime().ToString("yyyy-MM-dd")</td>
                                 <td>@r.AdjustmentDescription</td>
                                 <td>@r.PreviousSalary.ToString("N0")</td>
                                 <td class="fw-bold">@r.NewSalary.ToString("N0")</td>

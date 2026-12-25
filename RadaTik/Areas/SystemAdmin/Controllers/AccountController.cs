@@ -48,6 +48,8 @@ public class AccountController : Controller
             FullName = user.FullName,
             PhoneNumber = user.PhoneNumber,
             Address = user.Address,
+            AddressLatitude = user.AddressLatitude,
+            AddressLongitude = user.AddressLongitude,
             ShamCashQrCodePath = user.ShamCashQrCodePath,
             CreatedDate = user.CreatedDate
         };
@@ -65,8 +67,7 @@ public class AccountController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
 
-        // We allow updating a few personal fields only.
-        // Username is intentionally read-only.
+        // Username stays read-only. All other personal fields are editable. MikroTik is never updated here.
         if (!ModelState.IsValid)
         {
             // Preserve CreatedDate for display
@@ -129,8 +130,14 @@ public class AccountController : Controller
             }
         }
 
-        // Keep name/address immutable from profile screen.
-        // Only email, phone, and ShamCash QR are editable.
+        string? requestedFullName = string.IsNullOrWhiteSpace(model.FullName) ? null : model.FullName.Trim();
+        user.FullName = requestedFullName;
+
+        string? requestedAddress = string.IsNullOrWhiteSpace(model.Address) ? null : model.Address.Trim();
+        user.Address = requestedAddress;
+        user.AddressLatitude = model.AddressLatitude;
+        user.AddressLongitude = model.AddressLongitude;
+
         user.LastUpdated = DateTime.Now;
 
         if (!ModelState.IsValid)
@@ -184,6 +191,8 @@ public class AccountController : Controller
                 FullName = user.FullName,
                 PhoneNumber = user.PhoneNumber,
                 Address = user.Address,
+                AddressLatitude = user.AddressLatitude,
+                AddressLongitude = user.AddressLongitude,
                 ShamCashQrCodePath = user.ShamCashQrCodePath,
                 CreatedDate = user.CreatedDate
             };
@@ -207,6 +216,8 @@ public class AccountController : Controller
                 FullName = user.FullName,
                 PhoneNumber = user.PhoneNumber,
                 Address = user.Address,
+                AddressLatitude = user.AddressLatitude,
+                AddressLongitude = user.AddressLongitude,
                 ShamCashQrCodePath = user.ShamCashQrCodePath,
                 CreatedDate = user.CreatedDate
             };

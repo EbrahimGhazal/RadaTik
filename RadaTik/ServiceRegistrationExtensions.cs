@@ -40,6 +40,7 @@ internal static class ServiceRegistrationExtensions
         services.AddScoped<IRecurringServicePricingHandler, MoneyDiaryRecurringPricingHandler>();
         services.AddScoped<IRecurringServicePricingHandler, PayrollRecurringPricingHandler>();
         services.AddScoped<IRecurringServicePricingHandler, ErpRecurringPricingHandler>();
+        services.AddScoped<IRecurringServicePricingHandler, MikroTikProgrammingRecurringPricingHandler>();
         foreach (AiAgentFeatureCatalog.Definition aiDef in AiAgentFeatureCatalog.All)
         {
             AiAgentFeatureCatalog.Definition captured = aiDef;
@@ -269,6 +270,17 @@ internal static class ServiceRegistrationExtensions
         services.AddScoped<Services.Auth.IPasswordResetIdentityResolver, Services.Auth.PasswordResetIdentityResolver>();
         services.AddScoped<Services.Auth.IClientPortalCredentialAligner, Services.Auth.ClientPortalCredentialAligner>();
         services.AddScoped<Services.NetworkAccess.INetworkAccessService, Services.NetworkAccess.NetworkAccessService>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.PppoeScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.HotspotScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.IspEdgeScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.BasicNatScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.WifiRouterScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.OfficeVlansScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.MultiPppoeScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.CapsManScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.Composers.IScenarioScriptComposer, Services.MikroTikProgramming.Composers.CustomScenarioComposer>();
+        services.AddSingleton<Services.MikroTikProgramming.IRouterOsScriptGenerator, Services.MikroTikProgramming.RouterOsScriptGenerator>();
+        services.AddScoped<Services.MikroTikProgramming.IMikroTikProgrammingService, Services.MikroTikProgramming.MikroTikProgrammingService>();
         services.AddScoped<IClientWalletTopUpApprovalService, ClientWalletTopUpApprovalService>();
         services.AddScoped<Services.Clients.IClientSelectedExportService, Services.Clients.ClientSelectedExportService>();
         services.AddScoped<Services.Clients.IClientRowSnapshotService, Services.Clients.ClientRowSnapshotService>();

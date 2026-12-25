@@ -68,7 +68,7 @@ namespace RadaTik.Models
 
         public DateTime? DecidedAt { get; set; }
 
-        [StringLength(1000)]
+        [StringLength(4000)]
         public string? Notes { get; set; }
 
         public int? ChargeWalletTransactionId { get; set; }

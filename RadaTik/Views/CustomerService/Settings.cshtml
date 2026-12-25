@@ -1,0 +1,713 @@
+@model RadaTik.Models.NetworkCustomerServiceSettings
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = "إعدادات مساعد خدمة العملاء";
+    ViewData["BodyClass"] = "cs-settings-page";
+    var team = ViewBag.AiTeam as CustomerServiceAiTeamSnapshot;
+    var summaryTime = $"{Model.DailySummaryHourLocal:00}:{Model.DailySummaryMinuteLocal:00}";
+    var agents = team?.Agents ?? Array.Empty<NetworkCustomerServiceAiAgent>();
+    var knowledge = team?.Knowledge ?? Array.Empty<NetworkCustomerServiceKnowledgeEntry>();
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="cs-flash cs-flash--ok" role="status">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="cs-flash cs-flash--warn" role="alert">@TempData["Error"]</div>
+}
+
+<section class="cs-assist cs-settings" data-cs-settings>
+    <header class="cs-settings__hero">
+        <div class="cs-settings__hero-copy">
+            <a asp-action="Index" class="cs-assist__back"><i class="fas fa-arrow-right" aria-hidden="true"></i> صندوق الوارد</a>
+            <h1 class="cs-assist__title"><i class="fas fa-sliders-h" aria-hidden="true"></i> إعدادات خدمة العملاء</h1>
+            <p class="cs-assist__subtitle">عدّل ما تشاء ثم احفظ مرة واحدة — الإعدادات العامة، الفريق، والمعرفة معاً.</p>
+        </div>
+        <div class="cs-settings__hero-actions">
+            <a class="cs-btn cs-btn--ghost" asp-action="AiTeamReport">تقرير فريق AI</a>
+            <a class="cs-btn cs-btn--ghost" asp-action="AiTechnicalReports">التقارير التقنية</a>
+            <a class="cs-btn cs-btn--ghost" asp-action="AiStudyReports">تقارير الدراسات</a>
+            <a class="cs-btn cs-btn--ghost" asp-action="SocialPosts">منشورات السوشال</a>
+            <button type="submit" form="csSettingsForm" class="cs-btn cs-btn--primary" data-cs-save>
+                <i class="fas fa-save" aria-hidden="true"></i> حفظ الكل
+            </button>
+        </div>
+    </header>
+
+    @if (team?.Kpi != null)
+    {
+        <div class="cs-settings__kpi" role="status" aria-label="مؤشرات اليوم">
+            <div class="cs-settings__kpi-item">
+                <strong>@team.Kpi.AiRepliesToday</strong>
+                <span>ردود AI</span>
+            </div>
+            <div class="cs-settings__kpi-item">
+                <strong>@team.Kpi.HandoffsToday</strong>
+                <span>تحويل لبشر</span>
+            </div>
+            <div class="cs-settings__kpi-item">
+                <strong>@team.Kpi.TicketsToday</strong>
+                <span>تذاكر</span>
+            </div>
+            <div class="cs-settings__kpi-item">
+                <strong>@team.Kpi.DraftsToday</strong>
+                <span>مسودات</span>
+            </div>
+            <div class="cs-settings__kpi-item">
+                <strong>@team.Kpi.CopilotToday</strong>
+                <span>اقتراحات</span>
+            </div>
+            <div class="cs-settings__kpi-item">
+                <strong>@team.Kpi.ReferralsToday</strong>
+                <span>إحالات AI</span>
+            </div>
+            <div class="cs-settings__kpi-item">
+                <strong>@team.Kpi.SelfServePercent%</strong>
+                <span>حل ذاتي</span>
+            </div>
+        </div>
+    }
+
+    <nav class="cs-settings__toc" aria-label="أقسام الإعدادات">
+        <a href="#cs-sec-proactive" class="cs-settings__toc-link">الاستباقي</a>
+        <a href="#cs-sec-summary" class="cs-settings__toc-link">الملخص</a>
+        <a href="#cs-sec-channels" class="cs-settings__toc-link">القنوات</a>
+        <a href="#cs-sec-ai" class="cs-settings__toc-link">موظف AI</a>
+        <a href="#cs-sec-hours" class="cs-settings__toc-link">أوقات العمل</a>
+        <a href="#cs-sec-llm" class="cs-settings__toc-link">النموذج</a>
+        <a href="#cs-sec-team" class="cs-settings__toc-link">الفريق</a>
+        <a href="#cs-sec-knowledge" class="cs-settings__toc-link">المعرفة</a>
+    </nav>
+
+    <form id="csSettingsForm" asp-action="Settings" method="post" class="cs-settings__form" data-cs-dirty-form>
+        @Html.AntiForgeryToken()
+
+        <article class="cs-panel" id="cs-sec-proactive">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-user-clock" aria-hidden="true"></i> التوعية الاستباقية</h2>
+                    <p>متابعة المشتركين المنقطعين وفتح محادثة أو تنبيه تلقائي.</p>
+                </div>
+            </header>
+            <div class="cs-panel__body">
+                <label class="cs-toggle">
+                    <input asp-for="ProactiveOfflineEnabled" />
+                    <span class="cs-toggle__ui" aria-hidden="true"></span>
+                    <span class="cs-toggle__copy">
+                        <strong>@Html.DisplayNameFor(m => m.ProactiveOfflineEnabled)</strong>
+                        <em>يشمل انقطاع الاتصال وفصل/انتهاء الاشتراك. موظف الأعطال AI يرسل واتساب ضمن نافذة الساعات.</em>
+                    </span>
+                </label>
+
+                <div class="cs-fields cs-fields--3">
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.OfflineThresholdValue)</span>
+                        <input class="form-control" asp-for="OfflineThresholdValue" type="number" min="1" max="720" />
+                    </label>
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.OfflineThresholdUnit)</span>
+                        <select class="form-select" asp-for="OfflineThresholdUnit">
+                            <option value="@((int)OfflineThresholdUnit.Hour)">ساعة</option>
+                            <option value="@((int)OfflineThresholdUnit.Day)">يوم</option>
+                            <option value="@((int)OfflineThresholdUnit.Month)">شهر</option>
+                        </select>
+                    </label>
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.AiWhatsAppFromNumber)</span>
+                        <input class="form-control" asp-for="AiWhatsAppFromNumber" placeholder="9639xxxxxxxx" dir="ltr" />
+                    </label>
+                </div>
+
+                <div class="cs-fields cs-fields--2">
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.OfflineOutreachStartLocal) (دمشق)</span>
+                        <input class="form-control" asp-for="OfflineOutreachStartLocal" type="number" min="0" max="23" />
+                    </label>
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.OfflineOutreachEndLocal) (دمشق)</span>
+                        <input class="form-control" asp-for="OfflineOutreachEndLocal" type="number" min="0" max="23" />
+                    </label>
+                </div>
+                <p class="cs-train__meta" style="color:#64748b;font-size:.86rem;margin:.25rem 0 .75rem;">
+                    مثال: من 9 إلى 21 = التواصل بين التاسعة صباحاً والتاسعة مساءً فقط. تأكد من تفعيل إرسال واتساب وواجهة API من تذكير التجديد.
+                </p>
+
+                <div class="cs-toggle-stack">
+                    <label class="cs-toggle">
+                        <input asp-for="CreateConversationOnOffline" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.CreateConversationOnOffline)</strong></span>
+                    </label>
+                    <label class="cs-toggle">
+                        <input asp-for="NotifyStaffOnOffline" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.NotifyStaffOnOffline)</strong></span>
+                    </label>
+                    <label class="cs-toggle">
+                        <input asp-for="NotifyClientOnOffline" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy">
+                            <strong>@Html.DisplayNameFor(m => m.NotifyClientOnOffline)</strong>
+                            <em>يتطلب أيضاً تفعيل «إرسال ردود عبر واتساب» أدناه وواجهة API من تذكير التجديد.</em>
+                        </span>
+                    </label>
+                </div>
+            </div>
+        </article>
+
+        <article class="cs-panel" id="cs-sec-summary">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-headset" aria-hidden="true"></i> ملخص خدمة العملاء اليومي</h2>
+                    <p>تنبيه يومي في صندوق التنبيهات لمدير الشبكة وفريقه — بتوقيت دمشق.</p>
+                </div>
+            </header>
+            <div class="cs-panel__body cs-panel__body--split">
+                <label class="cs-toggle">
+                    <input asp-for="DailySummaryEnabled" />
+                    <span class="cs-toggle__ui" aria-hidden="true"></span>
+                    <span class="cs-toggle__copy">
+                        <strong>@Html.DisplayNameFor(m => m.DailySummaryEnabled)</strong>
+                        <em>عند التعطيل لن يُرسل الملخص.</em>
+                    </span>
+                </label>
+                <label class="cs-field">
+                    <span>وقت الإرسال (توقيت دمشق)</span>
+                    <input class="form-control" id="dailySummaryTimeInput" type="time" step="60"
+                           value="@summaryTime"
+                           oninput="window.csSyncDailySummaryTime && window.csSyncDailySummaryTime(this)"
+                           onchange="window.csSyncDailySummaryTime && window.csSyncDailySummaryTime(this)" />
+                    <input type="hidden" asp-for="DailySummaryHourLocal" />
+                    <input type="hidden" asp-for="DailySummaryMinuteLocal" />
+                </label>
+            </div>
+        </article>
+
+        <article class="cs-panel" id="cs-sec-channels">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-paper-plane" aria-hidden="true"></i> القنوات الخارجية</h2>
+                    <p>تفعيل الإرسال من المحادثة. التوكنات تُضبط من صفحة تذكير تجديد المشتركين.</p>
+                </div>
+            </header>
+            <div class="cs-panel__body">
+                <div class="cs-toggle-stack">
+                    <label class="cs-toggle">
+                        <input asp-for="OutboundTelegramEnabled" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.OutboundTelegramEnabled)</strong></span>
+                    </label>
+                    <label class="cs-toggle">
+                        <input asp-for="OutboundWhatsAppEnabled" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.OutboundWhatsAppEnabled)</strong></span>
+                    </label>
+                </div>
+                <div class="cs-note" dir="ltr">
+                    <span>Webhook تيليغرام الوارد</span>
+                    <code>POST https://radatik.com/api/cs/telegram/&lt;آخر_12_من_التوكن&gt;</code>
+                    <div class="mt-1">إن ضُبط CustomerService:TelegramWebhookSecret في التشغيل، يجب أن يرسل تيليغرام الترويسة X-Telegram-Bot-Api-Secret-Token.</div>
+                </div>
+            </div>
+        </article>
+
+        <article class="cs-panel" id="cs-sec-ai">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-robot" aria-hidden="true"></i> موظف AI</h2>
+                    <p>يرد على العملاء عبر تيليغرام/الصندوق. لا ينفّذ قطعاً أو خصماً مالياً — فقط رد، صيانة، أو تحويل.</p>
+                </div>
+            </header>
+            <div class="cs-panel__body">
+                <div class="cs-toggle-stack">
+                    <label class="cs-toggle">
+                        <input asp-for="AiEmployeeEnabled" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.AiEmployeeEnabled)</strong></span>
+                    </label>
+                    <label class="cs-toggle">
+                        <input asp-for="AiAutoReplyOnChannels" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.AiAutoReplyOnChannels)</strong></span>
+                    </label>
+                    <label class="cs-toggle">
+                        <input asp-for="AiVoiceRepliesEnabled" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy">
+                            <strong>@Html.DisplayNameFor(m => m.AiVoiceRepliesEnabled)</strong>
+                            <em>صوت مناسب للجنس عبر بوابة واتساب.</em>
+                        </span>
+                    </label>
+                    <label class="cs-toggle">
+                        <input asp-for="AiVoiceChatEnabled" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy">
+                            <strong>@Html.DisplayNameFor(m => m.AiVoiceChatEnabled)</strong>
+                            <em>زر الميكروفون في المحادثة: تسجيل → تفريغ → رد AI صوتي.</em>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="cs-fields cs-fields--3">
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.AiDisplayName)</span>
+                        <input class="form-control" asp-for="AiDisplayName" placeholder="مثال: سارة / أحمد" />
+                    </label>
+                    <div class="cs-field">
+                        <span id="csAiGenderLabel">@Html.DisplayNameFor(m => m.AiGender)</span>
+                        <div class="cs-gender" role="radiogroup" aria-labelledby="csAiGenderLabel">
+                            <label class="cs-gender__opt">
+                                <input type="radio" name="AiGender" value="@((int)AiEmployeeGender.Female)"
+                                       @(Model.AiGender != AiEmployeeGender.Male ? "checked" : null) />
+                                <span>أنثى</span>
+                            </label>
+                            <label class="cs-gender__opt">
+                                <input type="radio" name="AiGender" value="@((int)AiEmployeeGender.Male)"
+                                       @(Model.AiGender == AiEmployeeGender.Male ? "checked" : null) />
+                                <span>ذكر</span>
+                            </label>
+                        </div>
+                    </div>
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.AiWhatsAppFromNumber)</span>
+                        <input class="form-control" asp-for="AiWhatsAppFromNumber" placeholder="9639xxxxxxxx" dir="ltr" />
+                    </label>
+                </div>
+            </div>
+        </article>
+
+        <article class="cs-panel" id="cs-sec-hours">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-business-time" aria-hidden="true"></i> أوقات العمل والمسودة</h2>
+                    <p>تحكم بسلوك الرد داخل/خارج الدوام (ساعات دمشق 0–23).</p>
+                </div>
+            </header>
+            <div class="cs-panel__body">
+                <div class="cs-toggle-stack">
+                    <label class="cs-toggle">
+                        <input asp-for="AiDraftModeEnabled" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.AiDraftModeEnabled)</strong></span>
+                    </label>
+                    <label class="cs-toggle">
+                        <input asp-for="AiAfterHoursOnlyAutoReply" />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>@Html.DisplayNameFor(m => m.AiAfterHoursOnlyAutoReply)</strong></span>
+                    </label>
+                </div>
+                <div class="cs-fields cs-fields--2">
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.AiBusinessHoursStartLocal)</span>
+                        <input class="form-control" asp-for="AiBusinessHoursStartLocal" type="number" min="0" max="23" />
+                    </label>
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.AiBusinessHoursEndLocal)</span>
+                        <input class="form-control" asp-for="AiBusinessHoursEndLocal" type="number" min="0" max="23" />
+                    </label>
+                </div>
+                <p class="form-text mb-0">
+                    من هذه الساعات يُبنى جدول تنظيم عمل AI (استراحة + 3 وجبات + 3 ساعات تدريب) في صفحة
+                    <a asp-action="AiWorkforce">تنظيم عمل AI</a>. الجدول لا يوقف ردود العملاء.
+                </p>
+            </div>
+        </article>
+
+        <article class="cs-panel" id="cs-sec-llm">
+            <header class="cs-panel__head">
+                <div>
+                    <h2><i class="fas fa-key" aria-hidden="true"></i> اتصال نموذج اللغة</h2>
+                    <p>اختياري — اترك المفتاح فارغاً لاستخدام إعداد السيرفر العام.</p>
+                </div>
+            </header>
+            <div class="cs-panel__body">
+                <div class="cs-fields cs-fields--2">
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.AiModel)</span>
+                        <input class="form-control" asp-for="AiModel" placeholder="gemini-3.5-flash-lite" dir="ltr" />
+                    </label>
+                    <label class="cs-field">
+                        <span>@Html.DisplayNameFor(m => m.AiApiBaseUrl)</span>
+                        <input class="form-control" asp-for="AiApiBaseUrl" placeholder="https://generativelanguage.googleapis.com/v1beta/openai" dir="ltr" />
+                    </label>
+                </div>
+                <label class="cs-field">
+                    <span>@Html.DisplayNameFor(m => m.AiApiKey)</span>
+                    <input class="form-control" asp-for="AiApiKey" type="password" autocomplete="new-password" dir="ltr"
+                           placeholder="@(ViewBag.HasAiApiKey == true ? "•••• محفوظ — أدخل مفتاحاً جديداً للتحديث" : "sk-... أو اتركه فارغاً لاستخدام مفتاح السيرفر")" />
+                </label>
+            </div>
+        </article>
+
+        <section class="cs-settings__block" id="cs-sec-team">
+            <header class="cs-settings__block-head">
+                <h2 class="cs-assist__section-title"><i class="fas fa-users-cog" aria-hidden="true"></i> فريق موظفي AI</h2>
+                <p>عدّل الأدوار والصلاحيات هنا — تُحفظ مع زر «حفظ الكل» أسفل الصفحة.</p>
+            </header>
+            <div class="cs-assist__agent-grid">
+                @for (var i = 0; i < agents.Count; i++)
+                {
+                    var agent = agents[i];
+                    var roleTasks = CustomerServiceIntentRouter.RoleTasksArabic(agent.Role);
+                    var roleExplain = CustomerServiceIntentRouter.RoleExplanationArabic(agent.Role);
+                    var isCopilot = agent.Role == CustomerServiceAiAgentRole.InternalCopilot;
+                    <div class="cs-agent" data-agent-card="@agent.Id">
+                        <input type="hidden" name="agents[@i].Id" value="@agent.Id" />
+                        <input type="hidden" name="agents[@i].SortOrder" value="@agent.SortOrder" />
+                        <div class="cs-agent__top">
+                            <span class="cs-agent__role">@CustomerServiceIntentRouter.RoleLabelArabic(agent.Role)</span>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                @if (!isCopilot)
+                                {
+                                    <a class="btn btn-sm btn-outline-primary py-0 px-2"
+                                       asp-action="AiAgent" asp-route-id="@agent.Id"
+                                       title="صفحة الموظف">صفحة الموظف</a>
+                                }
+                                <label class="cs-toggle cs-toggle--compact">
+                                    <input type="checkbox" name="agents[@i].IsEnabled" value="true" id="agEn@(agent.Id)" @(agent.IsEnabled ? "checked" : null) />
+                                    <span class="cs-toggle__ui" aria-hidden="true"></span>
+                                    <span class="cs-toggle__copy"><strong>مفعّل</strong></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="cs-agent__info-btns" role="group" aria-label="معلومات الدور">
+                            <button type="button" class="cs-agent__info-btn"
+                                    data-panel="explain-@agent.Id"
+                                    aria-controls="explain-@agent.Id"
+                                    aria-expanded="false">
+                                <i class="fas fa-info-circle" aria-hidden="true"></i> شرح
+                            </button>
+                            <button type="button" class="cs-agent__info-btn"
+                                    data-panel="tasks-@agent.Id"
+                                    aria-controls="tasks-@agent.Id"
+                                    aria-expanded="false">
+                                <i class="fas fa-tasks" aria-hidden="true"></i> مهامي
+                            </button>
+                        </div>
+                        <div class="cs-agent__panel" id="explain-@agent.Id" hidden>
+                            <h3>شرح العمل</h3>
+                            <p>@roleExplain</p>
+                        </div>
+                        <div class="cs-agent__panel" id="tasks-@agent.Id" hidden>
+                            <h3>مهامي حسب الوظيفة</h3>
+                            <ul>
+                                @foreach (var task in roleTasks)
+                                {
+                                    <li>@task</li>
+                                }
+                            </ul>
+                        </div>
+                        <label class="cs-field">
+                            <span>الاسم الظاهر</span>
+                            <input class="form-control form-control-sm" name="agents[@i].DisplayName" value="@agent.DisplayName" required />
+                        </label>
+                        <div class="cs-field">
+                            <span id="csAgGenderLabel@(agent.Id)">الجنس</span>
+                            <div class="cs-gender" role="radiogroup" aria-labelledby="csAgGenderLabel@(agent.Id)">
+                                <label class="cs-gender__opt">
+                                    <input type="radio" name="agents[@i].Gender" value="@((int)AiEmployeeGender.Female)"
+                                           @(agent.Gender != AiEmployeeGender.Male ? "checked" : null) />
+                                    <span>أنثى</span>
+                                </label>
+                                <label class="cs-gender__opt">
+                                    <input type="radio" name="agents[@i].Gender" value="@((int)AiEmployeeGender.Male)"
+                                           @(agent.Gender == AiEmployeeGender.Male ? "checked" : null) />
+                                    <span>ذكر</span>
+                                </label>
+                            </div>
+                        </div>
+                        <label class="cs-field">
+                            <span>توجيه إضافي (اختياري)</span>
+                            <textarea class="form-control form-control-sm" name="agents[@i].SystemPromptOverride" rows="2"
+                                      placeholder="يُضاف فوق المهام الافتراضية لهذا الدور">@agent.SystemPromptOverride</textarea>
+                        </label>
+                        @if (!isCopilot)
+                        {
+                            <div class="cs-agent__flags">
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowReply" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.Reply) ? "checked" : null) />
+                                    <span>رد</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowCreateTicket" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.CreateTicket) ? "checked" : null) />
+                                    <span>صيانة</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowHandoff" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.Handoff) ? "checked" : null) />
+                                    <span>تحويل</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowCreateSocialPost" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.CreateSocialPost) ? "checked" : null) />
+                                    <span>منشور سوشال</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowReferPeer" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.ReferPeer) ? "checked" : null) />
+                                    <span>إحالة زميل</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowPublishTechnicalReport" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.PublishTechnicalReport) ? "checked" : null) />
+                                    <span>تقرير تقني</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowPublishStudyReport" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.PublishStudyReport) ? "checked" : null) />
+                                    <span>تقرير دراسات</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowDraftMikroTikScript" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.DraftMikroTikScript) ? "checked" : null) />
+                                    <span>مسودة MikroTik</span>
+                                </label>
+                                <label class="cs-chip">
+                                    <input type="checkbox" name="agents[@i].AllowReviewMikroTikScript" value="true"
+                                           @(agent.AllowedActions.HasFlag(CustomerServiceAiAllowedActions.ReviewMikroTikScript) ? "checked" : null) />
+                                    <span>مراجعة MikroTik</span>
+                                </label>
+                            </div>
+                        }
+                        else
+                        {
+                            <input type="hidden" name="agents[@i].AllowReply" value="true" />
+                            <input type="hidden" name="agents[@i].AllowCreateTicket" value="false" />
+                            <input type="hidden" name="agents[@i].AllowHandoff" value="false" />
+                            <input type="hidden" name="agents[@i].AllowCreateSocialPost" value="false" />
+                            <input type="hidden" name="agents[@i].AllowReferPeer" value="false" />
+                            <input type="hidden" name="agents[@i].AllowPublishTechnicalReport" value="false" />
+                            <input type="hidden" name="agents[@i].AllowPublishStudyReport" value="false" />
+                            <input type="hidden" name="agents[@i].AllowDraftMikroTikScript" value="false" />
+                            <input type="hidden" name="agents[@i].AllowReviewMikroTikScript" value="false" />
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="cs-settings__block" id="cs-sec-knowledge">
+            <header class="cs-settings__block-head">
+                <h2 class="cs-assist__section-title"><i class="fas fa-book" aria-hidden="true"></i> قاعدة معرفة الشركة</h2>
+                <p>عدّل البنود أو أضف بنداً جديداً — يُحفظ مع «حفظ الكل». الحذف فوري ومنفصل.</p>
+            </header>
+
+            <div class="cs-know-add">
+                <h3>إضافة بند جديد</h3>
+                <div class="cs-know-add__grid">
+                    <input class="form-control" name="newKnowledge.Title" placeholder="العنوان" />
+                    <input class="form-control" name="newKnowledge.Tags" placeholder="وسوم (اختياري)" />
+                    <textarea class="form-control" name="newKnowledge.Body" rows="2" placeholder="النص…"></textarea>
+                </div>
+                <div class="cs-know-add__actions">
+                    <label class="cs-toggle cs-toggle--compact">
+                        <input type="checkbox" name="newKnowledge.IsEnabled" value="true" id="knowNewEn" checked />
+                        <span class="cs-toggle__ui" aria-hidden="true"></span>
+                        <span class="cs-toggle__copy"><strong>مفعّل</strong></span>
+                    </label>
+                    <span class="cs-know-add__hint">يُضاف عند حفظ الكل إذا وُجد عنوان ونص</span>
+                </div>
+            </div>
+
+            <div class="cs-assist__know-list">
+                @for (var i = 0; i < knowledge.Count; i++)
+                {
+                    var k = knowledge[i];
+                    <div class="cs-know-item">
+                        <input type="hidden" name="knowledge[@i].Id" value="@k.Id" />
+                        <input type="hidden" name="knowledge[@i].SortOrder" value="@k.SortOrder" />
+                        <div class="cs-know-item__main">
+                            <input class="form-control form-control-sm" name="knowledge[@i].Title" value="@k.Title" required />
+                            <input class="form-control form-control-sm" name="knowledge[@i].Tags" value="@k.Tags" placeholder="وسوم" />
+                            <textarea class="form-control form-control-sm" name="knowledge[@i].Body" rows="3" required>@k.Body</textarea>
+                        </div>
+                        <div class="cs-know-item__side">
+                            <label class="cs-toggle cs-toggle--compact">
+                                <input type="checkbox" name="knowledge[@i].IsEnabled" value="true" id="knowEn@(k.Id)" @(k.IsEnabled ? "checked" : null) />
+                                <span class="cs-toggle__ui" aria-hidden="true"></span>
+                                <span class="cs-toggle__copy"><strong>مفعّل</strong></span>
+                            </label>
+                                    <button type="submit" class="cs-btn cs-btn--danger cs-btn--sm"
+                                    form="csDelKnow@(k.Id)">حذف</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <div class="cs-settings__bar" data-cs-save-bar>
+            <div class="cs-settings__bar-status">
+                <span class="cs-settings__dirty" data-cs-dirty-badge hidden>تعديلات غير محفوظة</span>
+                <span class="cs-settings__clean" data-cs-clean-badge>جاهز للحفظ عند التعديل</span>
+            </div>
+            <div class="cs-settings__bar-actions">
+                <button type="submit" class="cs-btn cs-btn--primary" data-cs-save>
+                    <i class="fas fa-save" aria-hidden="true"></i> حفظ الكل
+                </button>
+                <a class="cs-btn cs-btn--ghost" asp-action="Index">رجوع</a>
+            </div>
+        </div>
+    </form>
+
+    @foreach (var k in knowledge)
+    {
+        <form id="csDelKnow@(k.Id)" asp-action="DeleteKnowledge" method="post" class="cs-know-delete-form" hidden
+              data-radatik-confirm
+              data-confirm-title="حذف المعرفة"
+              data-confirm-message="سيتم حذف هذا العنصر من قاعدة المعرفة."
+              data-confirm-detail="@k.Title"
+              data-confirm-label="حذف"
+              data-confirm-danger="true">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@k.Id" />
+        </form>
+    }
+
+    <form asp-action="RunProactiveNow" method="post" class="cs-settings__test">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="cs-btn cs-btn--warn">
+            <i class="fas fa-bolt" aria-hidden="true"></i> تشغيل الدورة الآن (اختبار)
+        </button>
+    </form>
+</section>
+
+<script>
+    (function () {
+        function syncDailySummaryTime(el) {
+            if (!el) return;
+            var parts = (el.value || '08:00').split(':');
+            var hour = document.getElementById('DailySummaryHourLocal');
+            var minute = document.getElementById('DailySummaryMinuteLocal');
+            if (hour) hour.value = String(parseInt(parts[0], 10) || 0);
+            if (minute) minute.value = String(parseInt(parts[1], 10) || 0);
+        }
+        window.csSyncDailySummaryTime = syncDailySummaryTime;
+
+        var settingsForm = document.getElementById('csSettingsForm');
+        if (settingsForm) {
+            settingsForm.addEventListener('submit', function () {
+                syncDailySummaryTime(document.getElementById('dailySummaryTimeInput'));
+            });
+        }
+        syncDailySummaryTime(document.getElementById('dailySummaryTimeInput'));
+
+        function closeAgentPanels(card) {
+            if (!card) return;
+            card.querySelectorAll('.cs-agent__panel').forEach(function (p) {
+                p.setAttribute('hidden', 'hidden');
+            });
+            card.querySelectorAll('.cs-agent__info-btn').forEach(function (b) {
+                b.classList.remove('is-open');
+                b.setAttribute('aria-expanded', 'false');
+            });
+        }
+
+        document.querySelectorAll('.cs-agent__info-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var card = btn.closest('[data-agent-card]');
+                if (!card) return;
+                var panelId = btn.getAttribute('data-panel');
+                var panel = document.getElementById(panelId);
+                if (!panel) return;
+                var willOpen = panel.hasAttribute('hidden');
+                closeAgentPanels(card);
+                if (willOpen) {
+                    panel.removeAttribute('hidden');
+                    btn.classList.add('is-open');
+                    btn.setAttribute('aria-expanded', 'true');
+                }
+            });
+        });
+
+        document.querySelectorAll('[data-agent-card]').forEach(function (card) {
+            card.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                // لا تغلق لوحة الشرح/المهام أثناء اختيار الجنس أو أي حقل إدخال
+                var t = e.target;
+                if (t && (t.matches('input, select, textarea') || t.closest('.cs-gender'))) return;
+                closeAgentPanels(card);
+            });
+        });
+
+        // منع أي سلوك غريب من إغلاق لوحات الشرح عند تبديل الجنس
+        document.querySelectorAll('.cs-gender').forEach(function (group) {
+            group.addEventListener('click', function (e) { e.stopPropagation(); });
+            group.addEventListener('change', function (e) { e.stopPropagation(); });
+        });
+
+        // Dirty tracking — تعديل حر ثم حفظ مرة واحدة
+        if (settingsForm) {
+            var dirty = false;
+            var dirtyBadge = document.querySelector('[data-cs-dirty-badge]');
+            var cleanBadge = document.querySelector('[data-cs-clean-badge]');
+            var saveBar = document.querySelector('[data-cs-save-bar]');
+
+            function setDirty(on) {
+                dirty = !!on;
+                if (dirtyBadge) dirtyBadge.hidden = !dirty;
+                if (cleanBadge) cleanBadge.hidden = dirty;
+                if (saveBar) saveBar.classList.toggle('is-dirty', dirty);
+                document.querySelectorAll('[data-cs-save]').forEach(function (b) {
+                    b.classList.toggle('is-pulse', dirty);
+                });
+            }
+
+            settingsForm.addEventListener('input', function () { setDirty(true); });
+            settingsForm.addEventListener('change', function () { setDirty(true); });
+            settingsForm.addEventListener('submit', function () {
+                // مهم: إلغاء تحذير المغادرة قبل الإرسال حتى لا يقاطع الحفظ
+                setDirty(false);
+                syncDailySummaryTime(document.getElementById('dailySummaryTimeInput'));
+                document.querySelectorAll('[data-cs-save]').forEach(function (b) {
+                    b.setAttribute('aria-busy', 'true');
+                    b.classList.add('is-saving');
+                });
+            });
+
+            window.addEventListener('beforeunload', function (e) {
+                if (!dirty) return;
+                e.preventDefault();
+                e.returnValue = '';
+            });
+        }
+
+        // TOC smooth scroll + active state
+        var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.cs-settings__toc-link'));
+        tocLinks.forEach(function (a) {
+            a.addEventListener('click', function (e) {
+                var id = (a.getAttribute('href') || '').slice(1);
+                var el = document.getElementById(id);
+                if (!el) return;
+                e.preventDefault();
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+        if ('IntersectionObserver' in window && tocLinks.length) {
+            var map = {};
+            tocLinks.forEach(function (a) {
+                var id = (a.getAttribute('href') || '').slice(1);
+                if (id) map[id] = a;
+            });
+            var io = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (!entry.isIntersecting) return;
+                    tocLinks.forEach(function (l) { l.classList.remove('is-active'); });
+                    var link = map[entry.target.id];
+                    if (link) link.classList.add('is-active');
+                });
+            }, { rootMargin: '-20% 0px -65% 0px', threshold: 0.01 });
+            Object.keys(map).forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) io.observe(el);
+            });
+        }
+    })();
+</script>

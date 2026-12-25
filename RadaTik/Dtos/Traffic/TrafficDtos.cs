@@ -43,6 +43,70 @@ public sealed class ManagerMikroTikServerOptionDto
     public int NetworkId { get; set; }
 }
 
+public sealed class TrafficInterfaceCatalogEntryDto
+{
+    public string Name { get; set; } = "";
+    public string Type { get; set; } = "";
+    public bool Running { get; set; }
+    public bool IsBridge { get; set; }
+    public string? MemberOfBridge { get; set; }
+}
+
+public sealed class TrafficInterfaceCatalogDto
+{
+    public int ServerId { get; set; }
+    public string ServerName { get; set; } = "";
+    public string UpdatedAtUtcIso { get; set; } = "";
+    /// <summary>True after a catalog read that included dynamic PPPoE sessions, even if none were online.</summary>
+    public bool DynamicPppoeLoaded { get; set; }
+    public IReadOnlyList<TrafficInterfaceCatalogEntryDto> Interfaces { get; set; } =
+        Array.Empty<TrafficInterfaceCatalogEntryDto>();
+}
+
+public sealed class TrafficInterfacePeriodStatisticsDto
+{
+    public int ServerId { get; set; }
+    public string ServerName { get; set; } = "";
+    public string InterfaceName { get; set; } = "";
+    public string PeriodKey { get; set; } = "";
+    public string FromUtcIso { get; set; } = "";
+    public string ToUtcIso { get; set; } = "";
+    public int Samples { get; set; }
+    public double? RxMinBps { get; set; }
+    public double? RxAvgBps { get; set; }
+    public double? RxMaxBps { get; set; }
+    public double? TxMinBps { get; set; }
+    public double? TxAvgBps { get; set; }
+    public double? TxMaxBps { get; set; }
+}
+
+public sealed class TrafficInterfaceStatisticsOverviewDto
+{
+    public int ServerId { get; set; }
+    public string ServerName { get; set; } = "";
+    public string PeriodKey { get; set; } = "";
+    public string GeneratedAtUtcIso { get; set; } = "";
+    public IReadOnlyList<TrafficInterfacePeriodStatisticsDto> Interfaces { get; set; } =
+        Array.Empty<TrafficInterfacePeriodStatisticsDto>();
+}
+
+public sealed class TrafficSelectionStatisticsDto
+{
+    public string PeriodKey { get; set; } = "";
+    public string FromUtcIso { get; set; } = "";
+    public string ToUtcIso { get; set; } = "";
+    public string GeneratedAtUtcIso { get; set; } = "";
+    public int Samples { get; set; }
+    public double? RxMinBps { get; set; }
+    public double? RxAvgBps { get; set; }
+    public double? RxMaxBps { get; set; }
+    public double? TxMinBps { get; set; }
+    public double? TxAvgBps { get; set; }
+    public double? TxMaxBps { get; set; }
+    public IReadOnlyList<TrafficInterfacePeriodStatisticsDto> Interfaces { get; set; } =
+        Array.Empty<TrafficInterfacePeriodStatisticsDto>();
+}
+
 public sealed class TrafficPeriodStatisticsDto
 {
     public string PeriodKey { get; set; } = "";
@@ -106,6 +170,10 @@ public sealed class ClientLiveTrafficDto
     public long TxPackets { get; set; }
     public double RxBps { get; set; }
     public double TxBps { get; set; }
+    /// <summary>True when RX/TX rates come from at least two counter samples.</summary>
+    public bool RateReady { get; set; }
+    public string? ActiveUntilUtcIso { get; set; }
+    public int SecondsRemainingInTest { get; set; }
 }
 
 public sealed class ClientTrafficTestStatusDto
@@ -116,7 +184,22 @@ public sealed class ClientTrafficTestStatusDto
     public string? NextEligibleUtcIso { get; set; }
     public int DurationSeconds { get; set; }
     public int CooldownHours { get; set; }
+    public int CooldownMinutes { get; set; }
     public decimal ChargeAmount { get; set; }
+    public bool IsFreeTest { get; set; }
     public decimal CurrentBalance { get; set; }
     public int SecondsRemaining { get; set; }
+
+    /// <summary>جلسة PPP فعّالة على MikroTik (حتى لو المشترك خارج المنزل).</summary>
+    public bool SessionOnline { get; set; }
+
+    public bool InterfaceFound { get; set; }
+    public bool InterfaceRunning { get; set; }
+    public string? InterfaceName { get; set; }
+    public bool ConnectionReady { get; set; }
+    public string? ConnectionBlockReasonAr { get; set; }
+
+    public string MonthlyDownloadMonthKey { get; set; } = "";
+    public long MonthlyDownloadBytes { get; set; }
+    public string? MonthlyDownloadResetUtcIso { get; set; }
 }

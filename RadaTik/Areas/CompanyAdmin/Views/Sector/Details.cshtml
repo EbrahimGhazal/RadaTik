@@ -8,12 +8,14 @@
     ViewBag.PageHeroSubtitle = Model.Name;
     ViewBag.PageHeroBackUrl = Url.Action("Index");
     ViewBag.PageHeroBackText = "رجوع";
-    ViewBag.PageHeroExtraActions = new[]
+    var sectorHeroActions = new List<RadaTik.ViewModels.UI.PageHeroActionViewModel>();
+    if (await PermissionService.HasPermissionAsync(User, "Sectors.Edit"))
     {
-        new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "تعديل", Url = Url.Action("Edit", new { id = Model.Id })!, CssClass = "btn btn-warning btn-sm", IconClass = "fas fa-edit" },
-        new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "المستقبلات", Url = Url.Action("Receivers", new { id = Model.Id })!, CssClass = "btn btn-info btn-sm", IconClass = "fas fa-wifi" },
-        new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "المستخدمين", Url = Url.Action("Users", new { id = Model.Id })!, CssClass = "btn btn-primary btn-sm", IconClass = "fas fa-users" }
-    };
+        sectorHeroActions.Add(new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "تعديل", Url = Url.Action("Edit", new { id = Model.Id })!, CssClass = "btn btn-warning btn-sm", IconClass = "fas fa-edit" });
+    }
+    sectorHeroActions.Add(new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "المستقبلات", Url = Url.Action("Receivers", new { id = Model.Id })!, CssClass = "btn btn-info btn-sm", IconClass = "fas fa-wifi" });
+    sectorHeroActions.Add(new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "المستخدمين", Url = Url.Action("Users", new { id = Model.Id })!, CssClass = "btn btn-primary btn-sm", IconClass = "fas fa-users" });
+    ViewBag.PageHeroExtraActions = sectorHeroActions;
 }
 
 <partial name="_CrudPageHero" />
@@ -222,13 +224,14 @@
                     attribution: '© OpenStreetMap'
                 });
 
-                var satelliteLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
-                    maxZoom: 20,
-                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+                var satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    attribution: 'Esri'
                 });
 
-                var terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 17
+                var terrainLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    attribution: 'Esri'
                 });
 
                 streetLayer.addTo(map);

@@ -53,7 +53,7 @@
         <div class="row g-3">
             @foreach (var t in Model)
             {
-                var overdue = t.DueDate.HasValue && t.DueDate < DateTime.UtcNow
+                var overdue = t.DueDate.HasValue && t.DueDate.Value.Date < RadaTik.Helpers.AppClock.Today
                     && t.Status != CompanyEmployeeTaskStatus.Completed
                     && t.Status != CompanyEmployeeTaskStatus.Cancelled;
                 <div class="col-12 col-lg-6">

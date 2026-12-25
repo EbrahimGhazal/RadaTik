@@ -10,6 +10,7 @@ public static partial class RouteMappingExtensions
         app.MapEmployeeRoutes();
         app.MapCollectionPointRoutes();
         app.MapClientPortalRoutes();
+        app.MapRegulatoryPortalRoutes();
         app.MapPublicSiteRoutes();
         app.MapFallbackAndApiRoutes();
     }

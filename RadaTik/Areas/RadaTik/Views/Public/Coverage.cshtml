@@ -1,0 +1,418 @@
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = PublicSeo.TitleFor("Coverage");
+    ViewData["MetaDescription"] = PublicSeo.DescriptionFor("Coverage");
+}
+
+@section Styles {
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<style>
+    .rt-page-hero {
+        background: var(--rt-gradient);
+        padding: 140px 0 72px;
+        text-align: center;
+        color: #fff;
+    }
+
+    .rt-page-hero h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); margin-bottom: 12px; }
+    .rt-page-hero p { color: rgba(255,255,255,0.82); font-size: 1.08rem; max-width: 820px; margin: 0 auto; }
+
+    .rt-coverage { padding: 40px 0 72px; }
+
+    .rt-coverage-inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 24px;
+        display: grid;
+        gap: 18px;
+    }
+
+    .rt-coverage-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 14px 18px;
+        background: #fff;
+        border: 1px solid var(--rt-border);
+        border-radius: 18px;
+        padding: 18px 20px;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .rt-coverage-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1 1 240px;
+        margin: 0;
+    }
+
+    .rt-coverage-field span {
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: var(--rt-primary-deep);
+    }
+
+    .rt-coverage-field select {
+        min-height: 2.6rem;
+        border: 1px solid var(--rt-border);
+        border-radius: 12px;
+        padding: 0.55rem 0.85rem;
+        font-family: inherit;
+        font-weight: 600;
+        background: #fff;
+    }
+
+    .rt-coverage-meta {
+        color: var(--rt-muted);
+        font-size: 0.9rem;
+        font-weight: 600;
+        min-width: 10rem;
+    }
+
+    .rt-coverage-layout {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 16px;
+        align-items: stretch;
+    }
+
+    .rt-coverage-regions {
+        background: #fff;
+        border: 1px solid var(--rt-border);
+        border-radius: 18px;
+        padding: 16px;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
+        min-height: 320px;
+    }
+
+    .rt-coverage-regions h2 {
+        font-size: 1rem;
+        margin: 0 0 12px;
+        color: var(--rt-primary-deep);
+    }
+
+    .rt-coverage-region-list {
+        list-style: none;
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        max-height: 520px;
+        overflow: auto;
+    }
+
+    .rt-coverage-region-list li {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: #f3faf8;
+        border: 1px solid rgba(15, 118, 110, 0.12);
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--rt-text);
+    }
+
+    .rt-coverage-region-list li span {
+        color: var(--rt-muted);
+        font-weight: 600;
+        font-size: 0.82rem;
+    }
+
+    .rt-coverage-map-wrap {
+        position: relative;
+        border-radius: 20px;
+        overflow: hidden;
+        border: 1px solid var(--rt-border);
+        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+        background: #e8f5f2;
+        min-height: 520px;
+    }
+
+    #rtCoverageMap {
+        width: 100%;
+        height: min(70vh, 640px);
+        min-height: 480px;
+        z-index: 1;
+    }
+
+    .rt-coverage-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 18px;
+        padding: 14px 18px;
+        background: #fff;
+        border: 1px solid var(--rt-border);
+        border-radius: 14px;
+        color: var(--rt-muted);
+        font-size: 0.88rem;
+    }
+
+    .rt-coverage-legend strong { color: var(--rt-text); }
+
+    .rt-coverage-note {
+        color: var(--rt-muted);
+        font-size: 0.92rem;
+        line-height: 1.7;
+    }
+
+    .rt-coverage-empty {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        background: rgba(243, 250, 248, 0.92);
+        z-index: 2;
+        color: var(--rt-muted);
+        font-weight: 700;
+    }
+
+    .rt-coverage-empty.is-visible { display: flex; }
+
+    .rt-region-label {
+        background: rgba(15, 118, 110, 0.92);
+        color: #fff;
+        border: none;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-weight: 800;
+        font-size: 12px;
+        box-shadow: 0 8px 18px rgba(15, 118, 110, 0.28);
+    }
+
+    @@media (max-width: 960px) {
+        .rt-coverage-layout { grid-template-columns: 1fr; }
+        .rt-coverage-region-list { max-height: 220px; }
+        .rt-page-hero { padding: 120px 16px 48px; }
+        .rt-coverage-inner { padding: 0 16px; }
+        #rtCoverageMap { min-height: 380px; height: 55vh; }
+    }
+</style>
+}
+
+<section class="rt-page-hero">
+    <h1>خريطة التغطية</h1>
+    <p>
+        عرض مناطقي لتغطية كل شركة حسب المحافظات والمناطق المخدومة —
+        بدون تحديد مواقع الأبراج أو القطاعات على الخريطة.
+    </p>
+</section>
+
+<section class="rt-coverage">
+    <div class="rt-coverage-inner">
+        <div class="rt-coverage-toolbar">
+            <label class="rt-coverage-field" for="rtCoverageCompany">
+                <span><i class="fas fa-building" aria-hidden="true"></i> الشركة</span>
+                <select id="rtCoverageCompany">
+                    <option value="">جاري تحميل الشركات…</option>
+                </select>
+            </label>
+            <div class="rt-coverage-meta" id="rtCoverageMeta">—</div>
+        </div>
+
+        <div class="rt-coverage-layout">
+            <aside class="rt-coverage-regions" aria-label="المناطق المغطاة">
+                <h2>المناطق المغطاة</h2>
+                <ul class="rt-coverage-region-list" id="rtCoverageRegionList">
+                    <li>اختر شركة لعرض مناطق تغطيتها</li>
+                </ul>
+            </aside>
+
+            <div class="rt-coverage-map-wrap">
+                <div id="rtCoverageMap" role="img" aria-label="خريطة تغطية مناطقية للشركة المختارة"></div>
+                <div class="rt-coverage-empty is-visible" id="rtCoverageEmpty">اختر شركة لعرض تغطيتها حسب المناطق.</div>
+            </div>
+        </div>
+
+        <div class="rt-coverage-legend">
+            <span><strong>الدوائر الواسعة:</strong> نطاق تغطية تقريبي للمنطقة</span>
+            <span><strong>الأسماء:</strong> المحافظات/المناطق المخدومة</span>
+            <span><strong>الخصوصية:</strong> لا تُعرض مواقع الأبراج</span>
+        </div>
+
+        <p class="rt-coverage-note">
+            تُحسب المناطق من بيانات التشغيل الداخلية وتُعرض بشكل مجمّع فقط، دون مشاركة إحداثيات الأبراج.
+            راجع أيضاً
+            <a href="@Url.Action("Services", "Public", new { area = "RadaTik" })#coverage" style="color: var(--rt-primary); font-weight: 800; text-decoration: none;">شرح ميزة التغطية</a>.
+        </p>
+    </div>
+</section>
+
+@section Scripts {
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+<script>
+(function () {
+    var companiesUrl = '@Url.Action("CoverageCompanies", "Public", new { area = "RadaTik" })';
+    var mapUrlBase = '@Url.Action("CoverageMap", "Public", new { area = "RadaTik" })';
+    var selectEl = document.getElementById('rtCoverageCompany');
+    var metaEl = document.getElementById('rtCoverageMeta');
+    var emptyEl = document.getElementById('rtCoverageEmpty');
+    var listEl = document.getElementById('rtCoverageRegionList');
+    var map = null;
+    var layers = [];
+
+    function setEmpty(visible, text) {
+        if (!emptyEl) return;
+        emptyEl.textContent = text || 'اختر شركة لعرض تغطيتها حسب المناطق.';
+        emptyEl.classList.toggle('is-visible', !!visible);
+    }
+
+    function clearLayers() {
+        layers.forEach(function (layer) {
+            if (map && map.hasLayer(layer)) map.removeLayer(layer);
+        });
+        layers = [];
+    }
+
+    function renderRegionList(regions) {
+        listEl.innerHTML = '';
+        if (!regions || !regions.length) {
+            var empty = document.createElement('li');
+            empty.textContent = 'لا توجد مناطق تغطية مسجّلة لهذه الشركة بعد.';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        regions.forEach(function (region) {
+            var li = document.createElement('li');
+            var label = document.createElement('strong');
+            label.textContent = region.name;
+            var meta = document.createElement('span');
+            meta.textContent = region.sectorCount > 0
+                ? ('كثافة تشغيل: ' + region.sectorCount)
+                : 'معلنة في ملف الشركة';
+            li.appendChild(label);
+            li.appendChild(meta);
+            listEl.appendChild(li);
+        });
+    }
+
+    function ensureMap() {
+        if (map) return;
+        map = L.map('rtCoverageMap', { scrollWheelZoom: true }).setView([34.8, 38.0], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 12,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+    }
+
+    function drawRegion(region) {
+        if (!region.hasMapPoint || region.latitude == null || region.longitude == null) return;
+
+        var intensity = Math.min(1, 0.35 + (region.sectorCount || 0) * 0.08);
+        var radius = 22000 + Math.min(28000, (region.sectorCount || 1) * 3500);
+
+        var circle = L.circle([region.latitude, region.longitude], {
+            radius: radius,
+            color: '#0F766E',
+            weight: 1.5,
+            fillColor: '#14B8A6',
+            fillOpacity: 0.18 + intensity * 0.18,
+            interactive: true
+        }).bindPopup('<strong>' + region.name + '</strong><br>تغطية مناطقية تقريبية');
+
+        var label = L.marker([region.latitude, region.longitude], {
+            icon: L.divIcon({
+                className: '',
+                html: '<div class="rt-region-label">' + region.name + '</div>',
+                iconSize: [90, 24],
+                iconAnchor: [45, 12]
+            }),
+            interactive: false
+        });
+
+        layers.push(circle, label);
+        circle.addTo(map);
+        label.addTo(map);
+    }
+
+    async function loadCompanies() {
+        try {
+            var res = await fetch(companiesUrl, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            var companies = await res.json();
+            selectEl.innerHTML = '';
+            var placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = companies.length ? 'اختر شركة…' : 'لا توجد شركات نشطة حالياً';
+            selectEl.appendChild(placeholder);
+            companies.forEach(function (c) {
+                var opt = document.createElement('option');
+                opt.value = String(c.id);
+                opt.textContent = c.name;
+                selectEl.appendChild(opt);
+            });
+            setEmpty(true, companies.length ? 'اختر شركة لعرض تغطيتها حسب المناطق.' : 'لا توجد شركات نشطة للعرض حالياً.');
+            metaEl.textContent = companies.length ? (companies.length + ' شركة') : 'لا شركات';
+        } catch (e) {
+            selectEl.innerHTML = '<option value="">تعذر تحميل الشركات</option>';
+            setEmpty(true, 'تعذر تحميل قائمة الشركات. حاول لاحقاً.');
+            metaEl.textContent = 'خطأ في التحميل';
+        }
+    }
+
+    async function loadCoverage(companyId) {
+        ensureMap();
+        clearLayers();
+        if (!companyId) {
+            setEmpty(true);
+            metaEl.textContent = '—';
+            renderRegionList([]);
+            listEl.innerHTML = '<li>اختر شركة لعرض مناطق تغطيتها</li>';
+            return;
+        }
+
+        setEmpty(true, 'جاري تحميل التغطية المناطقية…');
+        try {
+            var res = await fetch(mapUrlBase + '?companyId=' + encodeURIComponent(companyId), {
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            var data = await res.json();
+            var regions = data.regions || [];
+            renderRegionList(regions);
+
+            if (!regions.length) {
+                setEmpty(true, 'لا توجد مناطق تغطية مسجّلة لهذه الشركة بعد.');
+                metaEl.textContent = '0 منطقة';
+                return;
+            }
+
+            var mappable = regions.filter(function (r) { return r.hasMapPoint && r.latitude != null && r.longitude != null; });
+            if (!mappable.length) {
+                setEmpty(true, 'المناطق معلنة نصياً فقط — لا توجد نقاط عرض على الخريطة.');
+                metaEl.textContent = regions.length + ' منطقة';
+                return;
+            }
+
+            setEmpty(false);
+            mappable.forEach(drawRegion);
+            var bounds = L.latLngBounds(mappable.map(function (r) { return [r.latitude, r.longitude]; }));
+            map.fitBounds(bounds, { padding: [56, 56], maxZoom: 8 });
+            metaEl.textContent = regions.length + ' منطقة';
+            setTimeout(function () { map.invalidateSize(); }, 80);
+        } catch (e) {
+            setEmpty(true, 'تعذر تحميل تغطية هذه الشركة.');
+            metaEl.textContent = 'خطأ';
+            renderRegionList([]);
+        }
+    }
+
+    selectEl.addEventListener('change', function () {
+        loadCoverage(selectEl.value || '');
+    });
+
+    ensureMap();
+    setEmpty(true);
+    loadCompanies();
+})();
+</script>
+}

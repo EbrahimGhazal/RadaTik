@@ -1,0 +1,456 @@
+@model IEnumerable<RadaTik.Models.Client>
+@using RadaTik.Helpers
+@using RadaTik.Models
+@using RadaTik.Services.Clients
+@{
+    var startOfMonth = new DateTime(AppClock.Now.Year, AppClock.Now.Month, 1);
+    var subscriptionCutoffMinutes = SubscriptionCutoff.ReadStoredMinutes(ViewData["SubscriptionCutoffMinutes"]);
+    var connectedClients = ViewBag.ConnectedClientIds as ISet<int> ?? new HashSet<int>();
+    var connectionsReady = ViewBag.ConnectionsReady as bool? ?? false;
+    var offlineUtcNow = DateTime.UtcNow;
+    var dbAccountMap = ViewBag.DbAccountMap as IDictionary<int, string> ?? new Dictionary<int, string>();
+    var pendingClientIds = ViewBag.PendingClientIds as ISet<int> ?? new HashSet<int>();
+    var multiPresenceClientIds = ViewBag.MultiPresenceClientIds as ISet<int> ?? new HashSet<int>();
+    var overdueInstallationClientIds = ViewBag.OverdueInstallationClientIds as ISet<int> ?? new HashSet<int>();
+    var pagePerms = ViewBag.ClientPagePermissions as IReadOnlyDictionary<string, bool>
+        ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+    bool HasPagePerm(string key) => pagePerms.TryGetValue(key, out var ok) && ok;
+    var canEditClients = HasPagePerm("Clients.Edit");
+    var canDeleteClients = HasPagePerm("Clients.Delete");
+    var canFreezeClients = HasPagePerm("Clients.Freeze");
+    var canRenewClients = HasPagePerm("Clients.Renew");
+    var canSyncMikroTik = HasPagePerm("Clients.SyncMikroTik");
+    var areaName = ViewContext.RouteData.Values["area"]?.ToString();
+    var isEmployeeAudience =
+        string.Equals(ViewData["ClientsAudience"] as string, "employee", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(areaName, "CompanyEmployee", StringComparison.OrdinalIgnoreCase)
+        || User.IsInRole("CompanyEmployee")
+        || User.IsInRole("EmployeeLegacy");
+    var canRevealPasswords = HasPagePerm("Clients.RevealPasswords")
+        || (!isEmployeeAudience && canEditClients);
+    var canCopyPassword = User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator");
+    var copyCredMode = canCopyPassword ? "both" : "user";
+    var copyCredTitle = canCopyPassword ? "نسخ الحساب وكلمة المرور" : "نسخ الحساب";
+    var emitWindowMeta = ViewData["ClientsWindowMeta"] as bool? == true;
+}
+
+@if (emitWindowMeta)
+{
+    <tr class="clients-ops-window-meta" hidden
+        data-clients-window-meta="1"
+        data-total="@(ViewData["ClientsWindowTotal"])"
+        data-matched="@(ViewData["ClientsWindowMatched"])"
+        data-has-more="@(ViewData["ClientsWindowHasMore"])"
+        data-count="@(ViewData["ClientsWindowCount"])"
+        data-skip="@(ViewData["ClientsWindowSkip"])"
+        data-page="@(ViewData["ClientsWindowPage"])"
+        data-page-size="@(ViewData["ClientsWindowPageSize"])"></tr>
+}
+
+@foreach (var item in Model)
+                    {
+                        var downloadSpeed = 0m;
+                        var uploadSpeed = 0m;
+                        var profileName = item.Profile?.Name ?? item.ProfileName;
+                        var uploadInferred = false;
+                        if (item.Profile != null)
+                        {
+                            downloadSpeed = item.Profile.DownloadSpeedMbps;
+                            uploadSpeed = item.Profile.EffectiveUploadSpeedMbps;
+                            uploadInferred = !item.Profile.UploadSpeed.HasValue;
+                        }
+                        else if (!string.IsNullOrEmpty(item.ProfileName))
+                        {
+                            var numbers = System.Text.RegularExpressions.Regex.Match(item.ProfileName, @"\d+");
+                            if (numbers.Success && int.TryParse(numbers.Value, out var parsedSpeed))
+                            {
+                                downloadSpeed = parsedSpeed;
+                                uploadSpeed = parsedSpeed;
+                                uploadInferred = true;
+                            }
+                        }
+
+                        var isConnected = connectionsReady && connectedClients.Contains(item.Id);
+                        var isPendingApproval = pendingClientIds.Contains(item.Id) ||
+                            string.Equals(item.ConnectionStatus, "معلق بانتظار موافقة مدير الشركة", StringComparison.OrdinalIgnoreCase);
+                        var hasMultiPresence = multiPresenceClientIds.Contains(item.Id)
+                            || item.IsCrossServerDuplicate
+                            || (item.ActiveServingServerId.HasValue
+                                && item.MikroTikServerId.HasValue
+                                && item.ActiveServingServerId.Value != item.MikroTikServerId.Value);
+                        var senderName = item.Receiver?.Sector?.Name ?? "-";
+                        var dbAccount = dbAccountMap.TryGetValue(item.Id, out var dbUser) ? dbUser : "-";
+                        var remainingDisplay = SubscriptionRemainingDisplay.FromExpiration(
+                            item.AccountExpirationDate,
+                            cutoffMinutes: subscriptionCutoffMinutes);
+var offlineLabel = ClientOfflineDuration.FormatArabicLabel(
+                            item.IsActive, isConnected, item.LastSeenOnlineUtc, offlineUtcNow);
+                        var lastSeenIso = item.LastSeenOnlineUtc.HasValue
+                            ? item.LastSeenOnlineUtc.Value.ToString("o", System.Globalization.CultureInfo.InvariantCulture)
+                            : "";
+                        var offlineDaysAttr = ClientOfflineDuration.FullOfflineDays(
+                            isConnected, item.LastSeenOnlineUtc, offlineUtcNow);
+                        var statusRank = item.IsActive ? 2 : (isPendingApproval ? 1 : 0);
+                        var connectionRank = isPendingApproval
+                            ? 1
+                            : (isConnected ? 3 : (item.IsActive ? (connectionsReady ? 0 : 2) : -1));
+                        var endSort = item.AccountExpirationDate?.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                        var startSort = item.ServiceStartDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                        var renewalSort = item.LastRenewalDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                        var createdSort = item.CreatedDate.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+                        var courtesyAt = item.LastCourtesyExtensionAt;
+                        var courtesySort = courtesyAt?.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                        var courtesyUsedThisMonth = courtesyAt.HasValue
+                            && courtesyAt.Value.Year == AppClock.Now.Year
+                            && courtesyAt.Value.Month == AppClock.Now.Month;
+
+                        <tr class="client-row"
+                            data-client-id="@item.Id"
+                            data-details-url="@Url.Action("Details", new { id = item.Id })"
+                            title="انقر لعرض التفاصيل"
+                            data-client-name="@(item.Name ?? item.UserName ?? ("#" + item.Id))"
+                            data-username="@(item.UserName ?? "")"
+                            data-search="@($"{item.Name} {item.PhoneNumber} {item.UserName} {dbAccount} {item.SID} {item.MikroTikServer?.Name} {item.Receiver?.Name} {senderName} {profileName}".Trim())"
+                            data-active="@item.IsActive.ToString().ToLower()"
+                            data-pending="@isPendingApproval.ToString().ToLower()"
+                            data-duplicate="@hasMultiPresence.ToString().ToLower()"
+                            data-vip="@item.IsVip.ToString().ToLower()"
+                            data-connected="@isConnected.ToString().ToLower()"
+                            data-connected-servers="[]"
+                            data-last-seen-utc="@lastSeenIso"
+                            data-offline-days="@(offlineDaysAttr?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+                            data-created="@item.CreatedDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+                            data-created-sort="@createdSort"
+                            data-end="@endSort"
+                            data-start="@startSort"
+                            data-renewal="@renewalSort"
+                            data-courtesy-extend="@courtesySort"
+                            data-courtesy-used-month="@courtesyUsedThisMonth.ToString().ToLower()"
+                            data-temp-speed="0"
+                            data-recurring-speed="0"
+                            data-status-rank="@statusRank"
+                            data-connection-rank="@connectionRank"
+                            data-new-this-month="@((item.CreatedDate >= startOfMonth).ToString().ToLower())"
+                            data-overdue-installation="@(overdueInstallationClientIds.Contains(item.Id).ToString().ToLower())"
+                            data-speed="@downloadSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            data-upload-speed="@uploadSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            data-profile-price="@((item.Profile?.Price ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                            data-server-id="@(item.MikroTikServerId?.ToString() ?? "")"
+                            data-serving-server-id="@(item.ActiveServingServerId?.ToString() ?? "")"
+                            data-server-name="@(item.MikroTikServer?.Name ?? "")"
+                            data-receiver-id="@(item.ReceiverId?.ToString() ?? item.Receiver?.Id.ToString() ?? "")"
+                            data-receiver="@(item.Receiver?.Name ?? "")"
+                            data-presence-servers="[]">
+                            <td class="clients-select-cell" data-label="">
+                                <label class="clients-select-hit" title="تحديد">
+                                    <input type="checkbox"
+                                           class="form-check-input client-select-check"
+                                           value="@item.Id"
+                                           aria-label="تحديد @item.Name" />
+                                </label>
+                            </td>
+                            <td data-col="fullName" data-label="الاسم الكامل">
+                                <div class="client-info">
+                                    <div class="client-avatar js-client-avatar @(isConnected ? "online" : (item.IsActive ? "away" : "offline"))">
+                                        @(item.Name?.Substring(0, 1).ToUpper() ?? "?")
+                                    </div>
+                                    <div class="client-info-text">
+                                        <div class="client-name">
+                                            <span class="client-name__text">@item.Name</span>
+                                            @if (item.IsVip)
+                                            {
+                                                var vipTitle = string.IsNullOrWhiteSpace(item.VipNote)
+                                                    ? ClientVipBenefitDisplay.DetailsText(item, 0m)
+                                                    : item.VipNote;
+                                                <span class="clients-dot clients-dot--vip"
+                                                      title="@vipTitle"
+                                                      aria-label="@ClientVipBenefitDisplay.BadgeText(item)">
+                                                    <i class="fas fa-crown" aria-hidden="true"></i>
+                                                </span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(item.SID))
+                                        {
+                                            <div class="client-sid">#@item.SID</div>
+                                        }
+                                        <div class="client-ops-meta">
+                                            @if (!string.IsNullOrWhiteSpace(item.UserName))
+                                            {
+                                                <code class="client-ops-account">@item.UserName</code>
+                                            }
+                                            <span class="client-ops-profile">@(string.IsNullOrWhiteSpace(profileName) ? "غير محدد" : profileName)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-col="phone" data-label="الجوال">
+                                <span class="text-muted">
+                                    <i class="fas fa-phone"></i> @item.PhoneNumber
+                                </span>
+                            </td>
+                            <td data-col="receiver" data-label="المستقبل">
+                                @if (item.Receiver != null)
+                                {
+                                    <span class="badge badge-info">@item.Receiver.Name</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(senderName) && senderName != "-")
+                                {
+                                    <small class="client-ops-sender">@senderName</small>
+                                }
+                            </td>
+                            <td data-col="sender" data-label="المرسل">
+                                <span class="badge badge-light">@senderName</span>
+                            </td>
+                            <td data-col="speed" data-label="السرعة">
+                                <div class="profile-info">
+                                    <span class="badge @(item.IsActive ? "badge-success" : "badge-secondary")">
+                                        @(profileName ?? "غير محدد")
+                                    </span>
+                                    <small class="speed-value" title="@(uploadInferred ? "الرفع غير محدد في البروفايل — اعتُبر مساوياً للتنزيل" : "تنزيل / رفع")">
+                                        ↓@downloadSpeed.ToString("0.##") / ↑@uploadSpeed.ToString("0.##") Mbps
+                                        @if (uploadInferred && downloadSpeed > 0)
+                                        {
+                                            <span class="text-muted">(رفع=تنزيل)</span>
+                                        }
+                                    </small>
+                                </div>
+                            </td>
+                            <td data-col="server" data-label="السيرفر">
+                                <partial name="_ClientServerCell" model="item" />
+                            </td>
+                            <td data-col="serverAccount" data-label="الحساب في السيرفر">
+                                <div class="client-cred-cell">
+                                    <code class="text-nowrap client-cred-user">@(string.IsNullOrWhiteSpace(item.UserName) ? "—" : item.UserName)</code>
+                                    @if (!string.IsNullOrWhiteSpace(item.UserName))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-icon btn-outline-secondary client-cred-toggle js-copy-cred"
+                                                data-copy-mode="@copyCredMode"
+                                                data-client-id="@item.Id"
+                                                title="@copyCredTitle"
+                                                aria-label="@copyCredTitle"
+                                                onclick="event.stopPropagation();">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                            <td data-col="duplicate" data-label="حضور" class="@(hasMultiPresence ? null : "clients-card-hide-empty")" data-order="@(hasMultiPresence ? 1 : 0)">
+                                @if (hasMultiPresence)
+                                {
+                                    <span class="badge bg-info text-dark" title="حساب PPPoE موجود على أكثر من سيرفر — سجل مشترك واحد للمحفظة والبوابة">
+                                        <i class="fas fa-network-wired"></i> متعدد السيرفرات
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td data-col="dbAccount" data-label="الحساب في قاعدة البيانات"><code class="text-nowrap">@dbAccount</code></td>
+                            <td data-col="startDate" data-label="تاريخ بدء الصلاحية">
+                                @(item.ServiceStartDate?.ToString("yyyy/MM/dd") ?? "-")
+                            </td>
+                            <td data-col="endDate" data-label="تاريخ انتهاء الصلاحية">
+                                <div class="client-validity-cell">
+                                    <span class="client-validity-end">@(item.AccountExpirationDate?.ToString("yyyy/MM/dd") ?? "-")</span>
+                                    @if (remainingDisplay != null)
+                                    {
+                                        <span class="client-validity-extra clients-days clients-days--@remainingDisplay.Tone @(remainingDisplay.UsesClockPrecision ? "clients-days--clock" : null)"
+                                              title="@remainingDisplay.Title"
+                                              aria-label="@remainingDisplay.Title">
+                                            @remainingDisplay.Text
+                                        </span>
+                                    }
+                                    @if (item.ServiceStartDate.HasValue)
+                                    {
+                                        <small class="client-validity-start text-muted">من @item.ServiceStartDate.Value.ToString("yyyy/MM/dd")</small>
+                                    }
+                                </div>
+                            </td>
+                            <td data-col="remainingDays" data-label="الأيام المتبقية">
+                                @if (remainingDisplay != null)
+                                {
+                                    <span class="clients-days clients-days--@remainingDisplay.Tone @(remainingDisplay.UsesClockPrecision ? "clients-days--clock" : null)"
+                                          title="@remainingDisplay.Title"
+                                          aria-label="@remainingDisplay.Title">
+                                        @remainingDisplay.Text
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td data-col="lastRenewal" data-label="آخر تجديد">
+                                @(item.LastRenewalDate?.ToString("yyyy/MM/dd") ?? "-")
+                                @if (item.LastRenewalDate.HasValue
+                                     && item.LastRenewalDate.Value.Year == DateTime.Now.Year
+                                     && item.LastRenewalDate.Value.Month == DateTime.Now.Month)
+                                {
+                                    <span class="badge bg-success ms-1">مجدّد هذا الشهر</span>
+                                }
+                            </td>
+                            <td data-col="location" data-label="الموقع">
+                                <div class="client-site-cell">
+                                    <span title="@item.ResidenceAddress">@(string.IsNullOrWhiteSpace(item.ResidenceAddress) ? "-" : item.ResidenceAddress)</span>
+                                    @if (item.Latitude.HasValue && item.Longitude.HasValue)
+                                    {
+                                        <small class="text-muted d-block">@item.Latitude.Value.ToString("F4"), @item.Longitude.Value.ToString("F4")</small>
+                                    }
+                                    <div class="client-site-extra">
+                                        @if (!string.IsNullOrWhiteSpace(item.Building))
+                                        {
+                                            <span>بناء: @item.Building</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(item.Floor))
+                                        {
+                                            <span>طابق: @item.Floor</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(item.PowerSource))
+                                        {
+                                            <span>كهرباء: @item.PowerSource</span>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-col="powerSource" data-label="مصدر الكهرباء">@(string.IsNullOrWhiteSpace(item.PowerSource) ? "-" : item.PowerSource)</td>
+                            <td data-col="building" data-label="البناء">@(string.IsNullOrWhiteSpace(item.Building) ? "-" : item.Building)</td>
+                            <td data-col="floor" data-label="الطابق">@(string.IsNullOrWhiteSpace(item.Floor) ? "-" : item.Floor)</td>
+                            <td data-col="status" data-label="الحالة">
+                                @if (item.IsActive)
+                                {
+                                    <span class="clients-dot clients-dot--active status-badge status-active"
+                                          title="مفعل"
+                                          aria-label="مفعل"></span>
+                                }
+                                else if (isPendingApproval)
+                                {
+                                    <span class="clients-dot clients-dot--awaiting status-badge status-awaiting"
+                                          title="بانتظار موافقة المدير"
+                                          aria-label="بانتظار موافقة المدير"></span>
+                                }
+                                else
+                                {
+                                    <span class="clients-dot clients-dot--inactive status-badge status-inactive"
+                                          title="معطل"
+                                          aria-label="معطل"></span>
+                                }
+                            </td>
+                            <td data-col="connection" data-label="الاتصال">
+                                @if (isPendingApproval)
+                                {
+                                    <span class="js-client-connection clients-dot clients-dot--awaiting status-badge status-awaiting"
+                                          title="قيد الاعتماد"
+                                          aria-label="قيد الاعتماد"></span>
+                                }
+                                else if (isConnected)
+                                {
+                                    <span class="js-client-connection clients-dot clients-dot--online status-badge status-online"
+                                          title="متصل"
+                                          aria-label="متصل"></span>
+                                }
+                                else if (item.IsActive)
+                                {
+                                    if (!connectionsReady)
+                                    {
+                                        <span class="js-client-connection clients-dot clients-dot--pending status-badge status-away"
+                                              title="جاري التحقق"
+                                              aria-label="جاري التحقق"></span>
+                                    }
+                                    else
+                                    {
+                                        var awayTitle = string.IsNullOrEmpty(offlineLabel) ? "غير متصل" : $"غير متصل · {offlineLabel}";
+                                        <span class="js-client-connection clients-dot clients-dot--away status-badge status-away"
+                                              title="@awayTitle"
+                                              aria-label="@awayTitle"></span>
+                                        if (!string.IsNullOrEmpty(offlineLabel))
+                                        {
+                                            <span class="clients-offline-age" title="@awayTitle">@offlineLabel</span>
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="js-client-connection text-muted">-</span>
+                                }
+                            </td>
+                            <td data-col="createdDate" data-label="تاريخ الإضافة">
+                                <span class="text-muted text-sm">@item.CreatedDate.ToString("yyyy/MM/dd")</span>
+                            </td>
+                            <td class="clients-actions-cell radtk-col-actions" data-label="إجراءات">
+                                <div class="action-buttons">
+                                    <button type="button"
+                                            class="clients-ops-open-drawer"
+                                            title="فتح لوحة التفاصيل والإجراءات"
+                                            aria-label="فتح لوحة التفاصيل والإجراءات"
+                                            data-ops-open-drawer
+                                            onclick="event.stopPropagation();">
+                                        <span class="clients-ops-open-drawer__label">لوحة</span>
+                                        <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                                    </button>
+                                    @* روابط ونماذج مخفية — تُستخدم من لوحة التفاصيل؛ تُحقن فقط عند وجود الصلاحية *@
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="clients-ops-src-link js-ops-details-link" hidden tabindex="-1">تفاصيل</a>
+                                    @if (canEditClients && (User.IsInRole("NetworkAdministrator") || User.IsInRole("CompanyEmployee") || User.IsInRole("Employee") || User.IsInRole("EmployeeLegacy")))
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="clients-ops-src-link js-ops-edit-link" hidden tabindex="-1">تعديل</a>
+                                    }
+                                    @if (canFreezeClients && (User.IsInRole("NetworkAdministrator") || isEmployeeAudience))
+                                    {
+                                        <form asp-action="Freeze" method="post" class="clients-action-form js-freeze-action-form" data-freeze="true" hidden>
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                        </form>
+                                    }
+                                    @if (canRenewClients && (User.IsInRole("NetworkAdministrator") || isEmployeeAudience))
+                                    {
+                                        <form asp-action="RenewOneMonth" method="post" class="clients-action-form js-renew-form" hidden
+                                              data-radatik-confirm
+                                              data-confirm-title="تجديد الاشتراك"
+                                              data-confirm-message="سيتم تجديد الاشتراك لمدة شهر من تاريخ الانتهاء الحالي."
+                                              data-confirm-client="@(item.Name ?? item.UserName)"
+                                              data-confirm-mikrotik="@(item.MikroTikServer?.Name ?? "غير محدد")"
+                                              data-confirm-label="تجديد شهر">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                        </form>
+                                    }
+                                    @if (canRevealPasswords)
+                                    {
+                                        <span class="clients-ops-src-flag js-ops-reveal-passwords" hidden data-ops-reveal-passwords="1"></span>
+                                    }
+                                    @if (canSyncMikroTik && item.MikroTikServerId.HasValue && !string.IsNullOrEmpty(item.UserName))
+                                    {
+                                        <form asp-action="SyncWithMikroTik" method="post" class="clients-action-form js-sync-form" hidden
+                                              data-radatik-confirm
+                                              data-confirm-title="مزامنة مع MikroTik"
+                                              data-confirm-message="سيتم إضافة المشترك إلى MikroTik إن لم يكن موجوداً، أو تحديث كلمة المرور والبروفايل من بيانات النظام."
+                                              data-confirm-client="@(item.Name ?? item.UserName)"
+                                              data-confirm-mikrotik="@(item.MikroTikServer?.Name ?? "غير محدد")"
+                                              data-confirm-label="مزامنة">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                        </form>
+                                    }
+                                    @if (canDeleteClients && (User.IsInRole("NetworkAdministrator") || isEmployeeAudience))
+                                    {
+                                        <form asp-action="Delete" method="post" class="clients-action-form js-delete-form" hidden
+                                              data-radatik-confirm
+                                              data-confirm-title="حذف المشترك"
+                                              data-confirm-message="سيتم حذف العميل نهائياً من قاعدة البيانات ومن خادم MikroTik."
+                                              data-confirm-client="@(item.Name ?? item.UserName)"
+                                              data-confirm-mikrotik="@(item.MikroTikServer?.Name ?? "غير محدد")"
+                                              data-confirm-label="حذف نهائي"
+                                              data-confirm-danger="true">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }

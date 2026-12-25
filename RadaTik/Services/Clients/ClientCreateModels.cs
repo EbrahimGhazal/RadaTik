@@ -18,6 +18,9 @@ public sealed class ClientCreateRequest
     public required int NetworkId { get; init; }
     public required string ActorUserId { get; init; }
     public required bool IsEmployee { get; init; }
+
+    /// <summary>موافقة صريحة عند وجود الجوال في شركة أخرى.</summary>
+    public bool AcknowledgeOtherCompanyPhone { get; init; }
 }
 
 public sealed class ClientValidationResult

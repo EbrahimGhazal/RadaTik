@@ -1,0 +1,116 @@
+@model RadaTik.Areas.CompanyAdmin.ViewModels.CompanySettingsOperationsFormViewModel
+@using RadaTik.Models
+@using RadaTik.Models.Business
+@{
+    ViewData["Title"] = ViewData["Title"] ?? "التشغيل والدفع";
+}
+
+<div class="container-fluid py-3 company-settings-hub company-business-page" dir="rtl">
+    <partial name="_HubNav" />
+    <partial name="_TempDataAlerts" />
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h4 mb-1"><i class="fas fa-gears me-2"></i>@ViewData["Title"]</h1>
+            <p class="text-muted small mb-0">تفضيلات سريعة لشام كاش وتجديد المتأخرات ويوم الانتهاء الموحّد لشركة @Model.CompanyName.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-sham-cash" asp-route-action="Settings">إعدادات شام كاش الكاملة</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-renewal-reminders">تذكير التجديد</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-features">الخدمات</a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form asp-action="Operations" method="post" class="radtk-form" style="max-width:40rem">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="CompanyName" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <div class="mb-3">
+                    <label asp-for="SmartPayEnabled" class="form-label"></label>
+                    <select asp-for="SmartPayEnabled" class="form-select">
+                        <option value="true">مفعّل — يظهر للمشتركين</option>
+                        <option value="false">متوقف</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="SmartPayAllocationPolicy" class="form-label"></label>
+                    <select asp-for="SmartPayAllocationPolicy" class="form-select">
+                        <option value="@((int)SmartPayAllocationPolicy.AutoAllocate)">تلقائي ذكي</option>
+                        <option value="@((int)SmartPayAllocationPolicy.WalletOnly)">محفظة فقط</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="SmartIntentTtlMinutes" class="form-label"></label>
+                    <input asp-for="SmartIntentTtlMinutes" class="form-control" type="number" min="5" max="1440" />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="OverdueRenewalPolicy" class="form-label"></label>
+                    <select asp-for="OverdueRenewalPolicy" class="form-select">
+                        <option value="@((int)OverdueRenewalPolicy.OneMonthOnly)">تجديد لمدة شهر فقط</option>
+                        <option value="@((int)OverdueRenewalPolicy.PayArrears)">التجديد بعد دفع الشهور السابقة</option>
+                    </select>
+                </div>
+
+                <div class="border rounded-3 p-3 mb-3 bg-light">
+                    <div class="form-check form-switch mb-3">
+                        <input asp-for="UnifiedSubscriptionEndDayEnabled" class="form-check-input" type="checkbox" role="switch" id="unifiedEndDayEnabled" />
+                        <label asp-for="UnifiedSubscriptionEndDayEnabled" class="form-check-label" for="unifiedEndDayEnabled"></label>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        عند التفعيل: المشتركين الجدد يأخذون افتراضياً يوم/وقت الانتهاء في <strong>الشهر التالي</strong>،
+                        وعند التجديد تُحاذى التواريخ لنفس اليوم والساعة دون تقصير المدة المدفوعة
+                        (مثلاً اليوم 6 الساعة 23:59).
+                    </p>
+                    <div id="unifiedEndDayField">
+                        <div class="mb-3">
+                            <label asp-for="UnifiedSubscriptionEndDay" class="form-label"></label>
+                            <input asp-for="UnifiedSubscriptionEndDay" class="form-control" type="number" min="1" max="31" placeholder="مثال: 6" />
+                            <div class="form-text">للأشهر القصيرة يُستخدم آخر يوم متاح في الشهر (مثل 28/29 شباط).</div>
+                            <span asp-validation-for="UnifiedSubscriptionEndDay" class="text-danger"></span>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label asp-for="UnifiedSubscriptionEndHour" class="form-label"></label>
+                                <input asp-for="UnifiedSubscriptionEndHour" class="form-control" type="number" min="0" max="23" placeholder="23" />
+                                <span asp-validation-for="UnifiedSubscriptionEndHour" class="text-danger"></span>
+                            </div>
+                            <div class="col-6">
+                                <label asp-for="UnifiedSubscriptionEndMinute" class="form-label"></label>
+                                <input asp-for="UnifiedSubscriptionEndMinute" class="form-control" type="number" min="0" max="59" placeholder="59" />
+                                <span asp-validation-for="UnifiedSubscriptionEndMinute" class="text-danger"></span>
+                            </div>
+                        </div>
+                        <div class="form-text mt-2">مثال: يوم 6 والساعة 23 والدقيقة 59 → ينتهي الاشتراك في 6 من كل شهر الساعة 23:59.</div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>حفظ</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index">العودة للنظرة العامة</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var toggle = document.getElementById('unifiedEndDayEnabled');
+            var field = document.getElementById('unifiedEndDayField');
+            if (!toggle || !field) return;
+            function sync() {
+                field.style.opacity = toggle.checked ? '1' : '0.55';
+            }
+            toggle.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+}

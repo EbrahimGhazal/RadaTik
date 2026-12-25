@@ -1,0 +1,257 @@
+@model RadaTik.Services.Clients.ClientsIndexViewState
+@using RadaTik.Helpers
+@using RadaTik.Models
+@using RadaTik.Services.Clients
+@{
+    var subscriptionCutoffLabel = Model.SubscriptionCutoffLabel;
+    var connectedClients = Model.ConnectedClients;
+    var connectionsReady = Model.ConnectionsReady;
+    var totalClients = Model.TotalClients;
+    var activeClients = Model.ActiveClients;
+    var inactiveClients = Model.InactiveClients;
+    var duplicateClients = Model.DuplicateClients;
+    var vipClients = Model.VipClients;
+    var newThisMonthClients = Model.NewThisMonthClients;
+    var disconnectedActiveClients = Model.DisconnectedActiveClients;
+    var connectedActiveClients = Model.ConnectedActiveClients;
+    var offlineOver1Clients = Model.OfflineOver1Clients;
+    var offlineOver2Clients = Model.OfflineOver2Clients;
+    var offlineOver3Clients = Model.OfflineOver3Clients;
+    var offlineUnknownClients = Model.OfflineUnknownClients;
+    var initialStatusFilter = Model.InitialStatusFilter;
+    var initialOfflineDays = Model.InitialOfflineDays;
+    var initialServerId = Model.InitialServerId;
+    var initialReceiverId = Model.InitialReceiverId;
+    var initialReceiverName = Model.InitialReceiverName;
+    var canCopyPassword = Model.CanCopyPassword;
+    var copyCredMode = Model.CopyCredMode;
+    var copyCredTitle = Model.CopyCredTitle;
+    var isEmployeeAudience = Model.IsEmployeeAudience;
+    var canCreateClients = Model.CanCreateClients;
+    var canEditClients = Model.CanEditClients;
+    var canDeleteClients = Model.CanDeleteClients;
+    var canImportFromServer = Model.CanImportFromServer;
+    var canImportInfo = Model.CanImportInfo;
+    var canFreezeClients = Model.CanFreezeClients;
+    var canRenewClients = Model.CanRenewClients;
+    var canCourtesyExtend = Model.CanCourtesyExtend;
+    var canChangeSpeed = Model.CanChangeSpeed;
+    var canSetExpiration = Model.CanSetExpiration;
+    var canCopyToTower = Model.CanCopyToTower;
+    var canWalletTopUp = Model.CanWalletTopUp;
+    var canExportClients = Model.CanExportClients;
+    var canViewExpiringLists = Model.CanViewExpiringLists;
+    var isNetworkOrSystemAdmin = Model.IsNetworkOrSystemAdmin;
+    var canManageVip = Model.CanManageVip;
+    var canRevealPasswords = Model.CanRevealPasswords;
+    var canSyncMikroTik = Model.CanSyncMikroTik;
+    var canBulkSyncMikroTik = Model.CanBulkSyncMikroTik;
+    var hasAnyServiceBulk = Model.HasAnyServiceBulk;
+    var canEditVipBenefits = Model.CanEditVipBenefits;
+    var companyVipDefaultPercent = Model.CompanyVipDefaultPercent;
+    var newSubscriberRouteName = Model.NewSubscriberRouteName;
+    var totalDownloadSpeed = Model.TotalDownloadSpeed;
+    var totalUploadSpeed = Model.TotalUploadSpeed;
+    var activeSpeed = Model.ActiveSpeed;
+    var inactiveSpeed = Model.InactiveSpeed;
+    var connectedDownloadSpeed = Model.ConnectedDownloadSpeed;
+    var connectedUploadSpeed = Model.ConnectedUploadSpeed;
+    var disconnectedSpeed = Model.DisconnectedSpeed;
+    var averageDownloadSpeed = Model.AverageDownloadSpeed;
+    var averageUploadSpeed = Model.AverageUploadSpeed;
+    var activePercent = Model.ActivePercent;
+    var connectedPercent = Model.ConnectedPercent;
+    var dbAccountMap = Model.DbAccountMap;
+    var pendingClientIds = Model.PendingClientIds;
+    var copyTargetServers = Model.CopyTargetServers;
+    var multiPresenceClientIds = Model.MultiPresenceClientIds;
+    var clientIndexHasMore = Model.ClientIndexHasMore;
+    var clientIndexSkip = Model.ClientIndexSkip;
+    var clientIndexTake = Model.ClientIndexTake;
+    var clientIndexLoadedCount = Model.ClientIndexLoadedCount;
+    var clientIndexMatchedCount = Model.ClientIndexMatchedCount;
+    var clientIndexPage = Model.ClientIndexPage;
+    var clientIndexPageSize = Model.ClientIndexPageSize;
+    var clientIndexPageCount = Model.ClientIndexPageCount;
+    var clientIndexRangeFrom = Model.ClientIndexRangeFrom;
+    var clientIndexRangeTo = Model.ClientIndexRangeTo;
+    var pageClients = Model.Clients;
+}
+
+<!-- Clients Table -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-list"></i>
+            قائمة العملاء
+        </h3>
+        <div class="card-actions clients-card-actions">
+            <!-- فلاتر مكررة مخفية بصرياً في وضع declutter — البطاقات الإحصائية هي مصدر الفلترة -->
+            <div class="filter-buttons clients-legacy-filters" aria-hidden="true">
+                <button class="filter-btn filter-btn--all active" onclick="filterByStatus('all')" data-filter="all" title="جميع الحسابات على جميع سيرفرات الشركة" tabindex="-1">
+                    <span class="filter-btn__label">الكل</span>
+                    <span class="filter-count">@totalClients</span>
+                </button>
+                <button class="filter-btn filter-btn--active" onclick="filterByStatus('active')" data-filter="active" title="المشتركون الذين حسابهم ليس معطّلاً" tabindex="-1">
+                    <span class="filter-btn__label">نشط</span>
+                    <span class="filter-count">@activeClients</span>
+                </button>
+                <button class="filter-btn filter-btn--connected" onclick="filterByStatus('connected')" data-filter="connected" title="المشتركون غير المعطّلين والمتصلون حالياً بالإنترنت" tabindex="-1">
+                    <span class="filter-btn__label">متصل</span>
+                    <span class="filter-count" id="filterConnectedCount">@(connectionsReady ? connectedActiveClients.ToString() : "…")</span>
+                </button>
+                <button class="filter-btn filter-btn--disconnected" onclick="filterByStatus('disconnected')" data-filter="disconnected" title="المشتركون غير المعطّلين وغير المتصلين حالياً بالإنترنت" tabindex="-1">
+                    <span class="filter-btn__label">غير متصل</span>
+                    <span class="filter-count" id="filterDisconnectedCount">@(connectionsReady ? disconnectedActiveClients.ToString() : "…")</span>
+                </button>
+                <button class="filter-btn filter-btn--inactive" onclick="filterByStatus('inactive')" data-filter="inactive" title="المشتركون الذين حسابهم معطّل لأي سبب" tabindex="-1">
+                    <span class="filter-btn__label">معطل</span>
+                    <span class="filter-count">@inactiveClients</span>
+                </button>
+                <button class="filter-btn filter-btn--duplicate" onclick="filterByStatus('duplicate')" data-filter="duplicate" title="مشتركون لهم حساب على أكثر من سيرفر" tabindex="-1">
+                    <span class="filter-btn__label">متعدد السيرفرات</span>
+                    <span class="filter-count">@duplicateClients</span>
+                </button>
+                <button class="filter-btn filter-btn--vip" onclick="filterByStatus('vip')" data-filter="vip" title="المشتركون المميزون (VIP)" tabindex="-1">
+                    <span class="filter-btn__label">VIP</span>
+                    <span class="filter-count">@vipClients</span>
+                </button>
+                <button class="filter-btn filter-btn--new" onclick="filterByStatus('newThisMonth')" data-filter="newThisMonth" title="المشتركون المضافون منذ بداية الشهر الحالي" tabindex="-1">
+                    <span class="filter-btn__label">جدد الشهر</span>
+                    <span class="filter-count">@newThisMonthClients</span>
+                </button>
+            </div>
+            <div class="clients-active-filter-chip" id="clientsActiveFilterChip" title="الفلتر الحالي — غيّره من البطاقات أعلاه">
+                <i class="fas fa-filter"></i>
+                <span id="clientsActiveFilterLabel">الكل</span>
+            </div>
+            <div class="clients-card-tools d-none" aria-hidden="true"></div>
+        </div>
+    </div>
+    <div class="card-body clients-table-wrap">
+        <div class="clients-mobile-search" id="clientsMobileSearchBar">
+            <label class="visually-hidden" for="clientsMobileSearchInput">بحث في العملاء</label>
+            <div class="clients-mobile-search__toolbar">
+                <label class="clients-mobile-search__select-all" title="تحديد الظاهر">
+                    <input type="checkbox" id="clientsSelectAllMobile" class="form-check-input" />
+                    <span>الكل</span>
+                </label>
+                <div class="clients-mobile-search__field">
+                    <i class="fas fa-search clients-mobile-search__icon" aria-hidden="true"></i>
+                    <input type="search"
+                           class="form-control"
+                           id="clientsMobileSearchInput"
+                           placeholder="بحث بالاسم أو الجوال أو الحساب..."
+                           autocomplete="off"
+                           inputmode="search"
+                           enterkeyhint="search" />
+                    <button type="button" class="clients-mobile-search__clear" id="clientsMobileSearchClear" title="مسح البحث" aria-label="مسح البحث" hidden>
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="clients-table-meta">
+            <div class="clients-table-counts">
+                <span class="clients-count-chip clients-count-chip--records" title="عدد السجلات الظاهرة في الجدول بعد الفلتر والبحث">
+                    <i class="fas fa-list-ol"></i>
+                    السجلات
+                    <strong id="clientsVisibleCount">@totalClients</strong>
+                </span>
+                <span class="clients-count-chip clients-count-chip--selected" id="clientsSelectedCountChip" hidden title="عدد المشتركين المحددين">
+                    <i class="fas fa-check-square"></i>
+                    المحدد
+                    <strong id="clientsSelectedCount">0</strong>
+                </span>
+            </div>
+            <div class="clients-table-dt-controls" id="clientsTableDtControls" aria-label="بحث وعرض المدخلات"></div>
+        </div>
+        <div class="table-container table-responsive clients-table-scroll" id="clientsTableScroll">
+            <table class="table table-sm table-compact radtk-data-table radtk-data-table--cards" id="clientsTable">
+                <thead>
+                    <tr>
+                        <th class="no-sort clients-select-col" style="width:2.5rem;">
+                            <input type="checkbox" id="clientsSelectAll" class="form-check-input" title="تحديد الكل" />
+                        </th>
+                        <th data-col="fullName" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الاسم">الاسم</th>
+                        <th data-col="phone" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الجوال">الجوال</th>
+                        <th data-col="receiver" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب المستقبل">المستقبل</th>
+                        <th data-col="sender" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب المرسل">المرسل</th>
+                        <th data-col="speed" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب السرعة">السرعة</th>
+                        <th data-col="server" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب السيرفر">السيرفر</th>
+                        <th data-col="serverAccount" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الحساب">الحساب</th>
+                        <th data-col="duplicate" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الحضور">حضور</th>
+                        <th data-col="dbAccount" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب حساب القاعدة">الحساب في قاعدة البيانات</th>
+                        <th data-col="startDate" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب تاريخ البداية">تاريخ بدء الصلاحية</th>
+                        <th data-col="endDate" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب تاريخ الانتهاء">تاريخ انتهاء الصلاحية</th>
+                        <th data-col="remainingDays" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب المتبقي — عند اليوم الأخير تُعرض الساعات والدقائق">المتبقي</th>
+                        <th data-col="lastRenewal" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب آخر تجديد">تاريخ آخر تجديد</th>
+                        <th data-col="location" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الموقع">الموقع</th>
+                        <th data-col="powerSource" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب مصدر الكهرباء">مصدر الكهرباء</th>
+                        <th data-col="building" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب البناء">البناء</th>
+                        <th data-col="floor" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الطابق">الطابق</th>
+                        <th data-col="status" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الحالة">الحالة</th>
+                        <th data-col="connection" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب الاتصال">الاتصال</th>
+                        <th data-col="createdDate" class="clients-sortable" data-sortable="1" scope="col" title="ترتيب حسب تاريخ الإضافة">تاريخ الإضافة</th>
+                        <th class="no-sort clients-actions-col">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="clientsIndexTbody"
+                       data-load-more-url="@Url.Action("IndexRowsPartial")"
+                       data-matching-url="@Url.Action("IndexMatchingIdsJson")"
+                       data-presence-url="@Url.Action("PresenceServersJson")"
+                       data-total-count="@totalClients"
+                       data-matched-count="@clientIndexMatchedCount"
+                       data-loaded-count="@clientIndexLoadedCount"
+                       data-skip="@clientIndexSkip"
+                       data-take="@clientIndexTake"
+                       data-page="@clientIndexPage"
+                       data-page-size="@clientIndexPageSize"
+                       data-has-more="@(clientIndexHasMore ? "1" : "0")">
+                    <partial name="~/Areas/CompanyAdmin/Views/Clients/_ClientsIndexTableRows.cshtml" model="pageClients" />
+                </tbody>
+            </table>
+            @if (!pageClients.Any())
+            {
+                <div class="clients-ops-empty" role="status">لا يوجد مشتركون للعرض.</div>
+            }
+        </div>
+        <div class="clients-ops-pager" id="clientsOpsPager" aria-label="تقسيم صفحات المشتركين">
+            <label class="clients-ops-pager__size">
+                <span>عرض</span>
+                <select id="clientsOpsPageSize" aria-label="عدد السجلات في الصفحة">
+                    @if (clientIndexPageSize == 20) { <option value="20" selected>20</option> } else { <option value="20">20</option> }
+                    @if (clientIndexPageSize == 40) { <option value="40" selected>40</option> } else { <option value="40">40</option> }
+                    @if (clientIndexPageSize == 100) { <option value="100" selected>100</option> } else { <option value="100">100</option> }
+                    @if (clientIndexPageSize <= 0) { <option value="all" selected>الكل</option> } else { <option value="all">الكل</option> }
+                </select>
+            </label>
+            <div class="clients-ops-pager__nav">
+                <button type="button" class="clients-ops-pager__btn" id="clientsOpsPagePrev" @(clientIndexPage <= 1 ? "disabled" : null)>السابق</button>
+                <span class="clients-ops-pager__status" id="clientsOpsPagerStatus">
+                    @clientIndexRangeFrom–@clientIndexRangeTo من @clientIndexMatchedCount
+                </span>
+                <button type="button" class="clients-ops-pager__btn" id="clientsOpsPageNext" @(clientIndexPage >= clientIndexPageCount ? "disabled" : null)>التالي</button>
+            </div>
+        </div>
+    </div>
+    <div class="card-footer">
+        <div class="footer-stats">
+            <span class="footer-stat">
+                <i class="fas fa-bolt text-warning"></i>
+                <span id="currentSpeedLabel">المجموع:</span>
+                <strong id="currentSpeedValue">↓@totalDownloadSpeed.ToString("0.##") / ↑@totalUploadSpeed.ToString("0.##") Mbps</strong>
+            </span>
+            <span class="footer-stat">
+                <i class="fas fa-wifi text-success"></i>
+                <span id="currentConnectedCount">@connectedClients.Count متصل</span>
+            </span>
+            <span class="footer-stat" title="توقيت دمشق">
+                <i class="fas fa-clock text-muted"></i>
+                <span data-radatik-clock="time">@AppClock.Now.ToString("HH:mm:ss")</span>
+            </span>
+        </div>
+    </div>
+</div>
+</div>
+</div>

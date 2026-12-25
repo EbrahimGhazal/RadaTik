@@ -23,9 +23,14 @@ public sealed class ClientCreateFormViewData
     public required ClientCreatePricingViewData Pricing { get; init; }
 }
 
+public sealed record ClientEditReceiverOption(int Id, string Name, int? SectorId, string SectorName);
+
 public sealed class ClientEditFormViewData
 {
     public required SelectList ReceiverId { get; init; }
     public required SelectList MikroTikServerId { get; init; }
     public required SelectList ProfileId { get; init; }
+    public required SelectList SectorId { get; init; }
+    public required IReadOnlyList<ClientEditReceiverOption> Receivers { get; init; }
+    public int? SelectedSectorId { get; init; }
 }

@@ -32,7 +32,8 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
             IProfileFormViewDataService profileFormViewData,
             IProfileCompanyWalletService profileCompanyWallet,
             IProfileMikroTikSyncOrchestrator profileMikroTikSync,
-            IProfileBulkPricingService profileBulkPricing)
+            IProfileBulkPricingService profileBulkPricing,
+            IProfileSubscriberVisibilityService profileSubscriberVisibility)
             : base(
                 context,
                 mikroTikService,
@@ -46,7 +47,8 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
                 profileFormViewData,
                 profileCompanyWallet,
                 profileMikroTikSync,
-                profileBulkPricing)
+                profileBulkPricing,
+                profileSubscriberVisibility)
         {
         }
     }

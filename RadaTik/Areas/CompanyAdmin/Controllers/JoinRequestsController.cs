@@ -6,14 +6,12 @@ using global::RadaTik.Constants;
 using global::RadaTik.Data;
 using global::RadaTik.Models;
 using global::RadaTik.Security;
-using System.Linq;
-using System.Threading.Tasks;
+using global::RadaTik.Services.Auth;
 
 namespace RadaTik.Areas.CompanyAdmin.Controllers;
 
 /// <summary>
-/// Controller لإدارة طلبات استعادة كلمة المرور ضمن منطقة مدير الشركة (networkManager)
-/// ليبقى التصميم والـ sidebar موحدين مع باقي صفحات مدير الشركة.
+/// طلبات استعادة كلمة المرور لموظفي ومشتركي الشركة (مدير الشركة).
 /// </summary>
 [Area("CompanyAdmin")]
 [Authorize(Roles = RoleNames.NetworkOrSystemAdministrator)]
@@ -22,36 +20,36 @@ public class JoinRequestsController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IPasswordResetAudienceDirectory _audienceDirectory;
     private readonly ILogger<JoinRequestsController> _logger;
 
     public JoinRequestsController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
+        IPasswordResetAudienceDirectory audienceDirectory,
         ILogger<JoinRequestsController> logger)
     {
         _context = context;
         _userManager = userManager;
+        _audienceDirectory = audienceDirectory;
         _logger = logger;
     }
 
-    /// <summary>
-    /// إعادة توجيه Index إلى PasswordResets (للتوافق مع الروابط التي تستخدم /Index)
-    /// </summary>
-    public IActionResult Index() => RedirectToRoute("networkManager-joinRequests-passwordResets", new { action = nameof(PasswordResets) });
+    public IActionResult Index(int? openRequest = null) =>
+        RedirectToRoute("networkManager-joinRequests-passwordResets", new
+        {
+            action = nameof(PasswordResets),
+            openRequest
+        });
 
-    /// <summary>
-    /// توافق خلفي: بعض الروابط القديمة قد تشير إلى /networkManager/JoinRequests/Details/{id}
-    /// بينما صفحة مدير الشركة هنا مخصصة لطلبات استعادة كلمة المرور وتفاصيلها تُدار ضمن القائمة/Modal.
-    /// لذلك نعيد التوجيه إلى صفحة الطلبات بدل 404.
-    /// </summary>
     [HttpGet]
     public IActionResult Details(int id) =>
-        RedirectToRoute("networkManager-joinRequests-passwordResets", new { action = nameof(PasswordResets) });
+        RedirectToRoute("networkManager-joinRequests-passwordResets", new
+        {
+            action = nameof(PasswordResets),
+            openRequest = id
+        });
 
-    /// <summary>
-    /// توافق خلفي/حماية: بعض الروابط أو الفورمات القديمة قد تشير إلى /networkManager/JoinRequests/UpdateStatus
-    /// بينما "تحديث حالة طلب الانضمام" خاص بمدير النظام ضمن /systemAdmin/JoinRequests.
-    /// </summary>
     [HttpGet]
     public IActionResult UpdateStatus()
     {
@@ -60,18 +58,41 @@ public class JoinRequestsController : Controller
     }
 
     /// <summary>
-    /// تم تعطيل صفحة طلبات استعادة كلمة المرور ضمن واجهة مدير الشركة.
-    /// أي وصول مباشر لهذا المسار يُعاد توجيهه إلى الملف الشخصي.
+    /// طلبات يدوية من موظفي/مشتركي الشركة فقط (فلتر الشبكة يطبّق تلقائياً).
     /// </summary>
-    public IActionResult PasswordResets(PasswordResetStatus? status = null)
+    public async Task<IActionResult> PasswordResets(PasswordResetStatus? status = null, int? openRequest = null)
     {
-        TempData["Info"] = "تم إلغاء تبويب طلبات استعادة كلمة المرور من واجهة مدير الشركة.";
-        return RedirectToRoute("networkManager-account-profile");
+        HashSet<string> companyScopedUserIds =
+            await _audienceDirectory.GetRequesterUserIdsAsync(PasswordResetAudience.CompanyAdmin);
+
+        IQueryable<PasswordResetRequest> query = _audienceDirectory.FilterRequestsForAudience(
+            _context.PasswordResetRequests
+                .Include(p => p.User)
+                .Include(p => p.ProcessedByUser),
+            PasswordResetAudience.CompanyAdmin,
+            companyScopedUserIds);
+
+        if (status.HasValue)
+        {
+            query = query.Where(p => p.Status == status.Value);
+        }
+
+        List<PasswordResetRequest> requests = await query
+            .OrderByDescending(p => p.CreatedDate)
+            .Take(300)
+            .ToListAsync();
+
+        ViewBag.SelectedStatus = status;
+        ViewBag.OpenRequestId = openRequest;
+        ViewBag.PendingCount = await _audienceDirectory.FilterRequestsForAudience(
+                _context.PasswordResetRequests,
+                PasswordResetAudience.CompanyAdmin,
+                companyScopedUserIds)
+            .CountAsync(p => p.Status == PasswordResetStatus.Pending);
+
+        return View(requests);
     }
 
-    /// <summary>
-    /// عرض تفاصيل طلب استعادة كلمة مرور (إعادة التوجيه إلى قائمة الطلبات - الصفحة تستخدم Modal)
-    /// </summary>
     public async Task<IActionResult> PasswordResetDetails(int id)
     {
         PasswordResetRequest? request = await _context.PasswordResetRequests.FindAsync(id);
@@ -79,18 +100,25 @@ public class JoinRequestsController : Controller
         {
             return NotFound();
         }
-        return RedirectToRoute("networkManager-joinRequests-passwordResets", new { action = nameof(PasswordResets) });
+
+        return RedirectToRoute("networkManager-joinRequests-passwordResets", new
+        {
+            action = nameof(PasswordResets),
+            openRequest = id
+        });
     }
 
-    /// <summary>
-    /// إعادة تعيين كلمة مرور المستخدم
-    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ResetUserPassword(int requestId, string newPassword)
     {
-        PasswordResetRequest? request = await _context.PasswordResetRequests
-            .Include(p => p.User)
+        HashSet<string> companyScopedUserIds =
+            await _audienceDirectory.GetRequesterUserIdsAsync(PasswordResetAudience.CompanyAdmin);
+
+        PasswordResetRequest? request = await _audienceDirectory.FilterRequestsForAudience(
+                _context.PasswordResetRequests.Include(p => p.User),
+                PasswordResetAudience.CompanyAdmin,
+                companyScopedUserIds)
             .FirstOrDefaultAsync(p => p.Id == requestId);
 
         if (request == null || request.User == null)
@@ -106,7 +134,6 @@ public class JoinRequestsController : Controller
         }
 
         ApplicationUser? currentUser = await _userManager.GetUserAsync(User);
-
         string token = await _userManager.GeneratePasswordResetTokenAsync(request.User);
         IdentityResult result = await _userManager.ResetPasswordAsync(request.User, token, newPassword);
 
@@ -115,9 +142,13 @@ public class JoinRequestsController : Controller
             request.Status = PasswordResetStatus.Completed;
             request.ProcessedDate = DateTime.Now;
             request.ProcessedByUserId = currentUser?.Id;
+            request.VerificationCode = null;
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation($"تم إعادة تعيين كلمة مرور المستخدم {request.User.Email} بواسطة {currentUser?.UserName}");
+            _logger.LogInformation(
+                "CompanyAdmin reset password for user {UserId} from request {RequestId}",
+                request.UserId,
+                request.Id);
 
             TempData["Success"] = AppMessages.OperationSuccess;
         }
@@ -129,29 +160,31 @@ public class JoinRequestsController : Controller
         return RedirectToRoute("networkManager-joinRequests-passwordResets", new { action = nameof(PasswordResets) });
     }
 
-    /// <summary>
-    /// رفض طلب استعادة كلمة المرور
-    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RejectPasswordReset(int requestId, string? notes)
     {
-        PasswordResetRequest? request = await _context.PasswordResetRequests.FindAsync(requestId);
+        HashSet<string> companyScopedUserIds =
+            await _audienceDirectory.GetRequesterUserIdsAsync(PasswordResetAudience.CompanyAdmin);
+
+        PasswordResetRequest? request = await _audienceDirectory.FilterRequestsForAudience(
+                _context.PasswordResetRequests,
+                PasswordResetAudience.CompanyAdmin,
+                companyScopedUserIds)
+            .FirstOrDefaultAsync(p => p.Id == requestId);
         if (request == null)
         {
             return NotFound();
         }
 
         ApplicationUser? currentUser = await _userManager.GetUserAsync(User);
-
         request.Status = PasswordResetStatus.Cancelled;
-        request.Notes = notes;
+        request.Notes = string.IsNullOrWhiteSpace(notes) ? request.Notes : notes.Trim();
         request.ProcessedDate = DateTime.Now;
         request.ProcessedByUserId = currentUser?.Id;
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation($"تم رفض طلب استعادة كلمة المرور #{requestId}");
-
+        _logger.LogInformation("CompanyAdmin rejected password reset request {RequestId}", requestId);
         TempData["Success"] = AppMessages.OperationSuccess;
         return RedirectToRoute("networkManager-joinRequests-passwordResets", new { action = nameof(PasswordResets) });
     }

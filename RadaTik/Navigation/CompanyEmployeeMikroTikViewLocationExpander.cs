@@ -3,10 +3,20 @@ using Microsoft.AspNetCore.Mvc.Razor;
 namespace RadaTik.Navigation;
 
 /// <summary>
-/// شاشات المخدمات للموظف تستخدم عروض المدير مع تخطيط الموظف، لأن المنطق مشترك.
+/// شاشات الموظف المشتركة تستخدم عروض المدير عندما لا توجد نسخة خاصة بالموظف.
+/// التخطيط يبقى تخطيط الموظف عبر _ViewStart الخاص بمجلد العرض.
 /// </summary>
 public sealed class CompanyEmployeeMikroTikViewLocationExpander : IViewLocationExpander
 {
+    private static readonly HashSet<string> SharedControllers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "MikroTikServers",
+        "Clients",
+        "RequestsManagement",
+        "Receiver",
+        "Sector"
+    };
+
     public void PopulateValues(ViewLocationExpanderContext context)
     {
     }
@@ -16,7 +26,8 @@ public sealed class CompanyEmployeeMikroTikViewLocationExpander : IViewLocationE
         IEnumerable<string> viewLocations)
     {
         if (!string.Equals(context.AreaName, "CompanyEmployee", StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(context.ControllerName, "MikroTikServers", StringComparison.OrdinalIgnoreCase))
+            || string.IsNullOrWhiteSpace(context.ControllerName)
+            || !SharedControllers.Contains(context.ControllerName))
         {
             return viewLocations;
         }

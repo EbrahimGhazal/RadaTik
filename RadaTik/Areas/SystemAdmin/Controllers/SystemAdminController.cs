@@ -17,8 +17,9 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
             Microsoft.AspNetCore.Identity.UserManager<global::RadaTik.Models.ApplicationUser> userManager,
             ILogger<global::RadaTik.Controllers.SystemAdminController> logger,
             IConfiguration configuration,
-            global::RadaTik.Services.IOnboardingChecklistService onboardingChecklistService)
-            : base(context, userManager, logger, configuration, onboardingChecklistService)
+            global::RadaTik.Services.IOnboardingChecklistService onboardingChecklistService,
+            global::RadaTik.Services.SystemAdmin.ISystemAdminDashboardQueryService dashboardQueryService)
+            : base(context, userManager, logger, configuration, onboardingChecklistService, dashboardQueryService)
         {
         }
     }

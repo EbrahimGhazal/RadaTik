@@ -27,7 +27,7 @@ namespace RadaTik.Models
         [Display(Name = "العنوان")]
         public string Title { get; set; } = string.Empty;
 
-        [StringLength(2000)]
+        /// <summary>نص طويل (قوالب HTML للعقود وغيرها) — nvarchar(max).</summary>
         [Display(Name = "الوصف/المحتوى")]
         public string? Body { get; set; }
 

@@ -1,27 +1,40 @@
 <div class="radtk-page-emp-dashboard">
-<div class="radtk-page-emp-dashboard">
+@using RadaTik.Helpers
 @using RadaTik.Models
 @using RadaTik.Security
+@using RadaTik.Services.Clients
 @inject RadaTik.Services.IPermissionService PermissionService
 @inject RadaTik.Services.IFeatureAccessService FeatureAccess
 @{
     ViewData["Title"] = ViewData["Title"] ?? "لوحة تحكم الموظف";
-    var todayDate = DateTime.Today;
+    var todayDate = AppClock.Today;
 
     var maintenanceUntilToday = ViewBag.MaintenancePendingUntilToday as IEnumerable<MaintenanceRequest> ?? Enumerable.Empty<MaintenanceRequest>();
     var installationUntilToday = ViewBag.InstallationPendingUntilToday as IEnumerable<Client> ?? Enumerable.Empty<Client>();
     var maintenanceTomorrow = ViewBag.MaintenanceScheduledTomorrow as IEnumerable<MaintenanceRequest> ?? Enumerable.Empty<MaintenanceRequest>();
     var installationTomorrow = ViewBag.InstallationScheduledTomorrow as IEnumerable<Client> ?? Enumerable.Empty<Client>();
-    var maintenanceUntilTodaySorted = maintenanceUntilToday
-        .OrderByDescending(x => x.ScheduledVisitDate.HasValue && x.ScheduledVisitDate.Value.Date < todayDate)
-        .ThenBy(x => x.ScheduledVisitDate);
-    var installationUntilTodaySorted = installationUntilToday
-        .OrderByDescending(x => x.CreatedDate.Date < todayDate)
-        .ThenBy(x => x.CreatedDate);
-    var maintenanceOverdueCount = maintenanceUntilToday.Count(x => x.ScheduledVisitDate.HasValue && x.ScheduledVisitDate.Value.Date < todayDate);
-    var maintenanceTodayCount = maintenanceUntilToday.Count(x => x.ScheduledVisitDate.HasValue && x.ScheduledVisitDate.Value.Date == todayDate);
-    var installationOverdueCount = installationUntilToday.Count(x => x.CreatedDate.Date < todayDate);
-    var installationTodayCount = installationUntilToday.Count(x => x.CreatedDate.Date == todayDate);
+
+    var maintenanceOverdue = maintenanceUntilToday
+        .Where(x => x.ScheduledVisitDate.HasValue && x.ScheduledVisitDate.Value.Date < todayDate)
+        .OrderBy(x => x.ScheduledVisitDate)
+        .ToList();
+    var maintenanceToday = maintenanceUntilToday
+        .Where(x => x.ScheduledVisitDate.HasValue && x.ScheduledVisitDate.Value.Date == todayDate)
+        .OrderBy(x => x.ScheduledVisitDate)
+        .ToList();
+    var installationOverdue = installationUntilToday
+        .Where(x => ClientInstallationTaskRules.ResolveDueDate(x).Date < todayDate)
+        .OrderBy(x => ClientInstallationTaskRules.ResolveDueDate(x))
+        .ToList();
+    var installationToday = installationUntilToday
+        .Where(x => ClientInstallationTaskRules.ResolveDueDate(x).Date == todayDate)
+        .OrderBy(x => ClientInstallationTaskRules.ResolveDueDate(x))
+        .ToList();
+
+    var maintenanceOverdueCount = maintenanceOverdue.Count;
+    var maintenanceTodayCount = maintenanceToday.Count;
+    var installationOverdueCount = installationOverdue.Count;
+    var installationTodayCount = installationToday.Count;
     var maintenanceTomorrowCount = maintenanceTomorrow.Count();
     var installationTomorrowCount = installationTomorrow.Count();
     var overdueTotalCount = maintenanceOverdueCount + installationOverdueCount;
@@ -33,6 +46,9 @@
     var canViewSectors = await PermissionService.HasPermissionAsync(User, "Sectors.View");
     var canViewReceivers = await PermissionService.HasPermissionAsync(User, "Receivers.View");
     var canUsePayroll = await FeatureAccess.HasFeatureAsync(User, ViewContext.HttpContext, FeatureKeys.Payroll);
+    var showErpTasks = (bool?)(ViewBag.ShowErpTasks) == true;
+    var erpOpenCount = (int?)(ViewBag.ErpOpenTaskCount) ?? 0;
+    var erpOverdueCount = (int?)(ViewBag.ErpOverdueTaskCount) ?? 0;
 
     var dashboardFocus = ViewBag.DashboardFocus as EmployeeDashboardFocus? ?? EmployeeDashboardFocus.Balanced;
     var employeeDepartmentName = ViewBag.EmployeeDepartmentName as string ?? "غير محدد";
@@ -50,11 +66,21 @@
 
     string dashboardSubtitle = dashboardFocus switch
     {
-        EmployeeDashboardFocus.FieldTasks => "مهام الصيانة والتركيب — مواعيد اليوم والغد ضمن شبكتك.",
+        EmployeeDashboardFocus.FieldTasks => "مهامك المسندة إليك فقط — المتأخرة واليوم والغد.",
         EmployeeDashboardFocus.CustomerCare => "متابعة العملاء والطلبات المعلقة — اشتراكات منتهية أو على وشك الانتهاء.",
         EmployeeDashboardFocus.NetworkOps => "ملخص البنية التحتية — المرسلات والمستقبلات والعملاء في شبكتك.",
-        _ => "نظرة عامة على مهامك وخدمات شبكتك حسب صلاحياتك."
+        _ => "نظرة عامة على مهامك المسندة إليك وخدمات شبكتك حسب صلاحياتك."
     };
+
+    string AssigneeLabel(MaintenanceRequest r)
+    {
+        if (r.AssignedTo == null && string.IsNullOrEmpty(r.AssignedToId))
+        {
+            return "غير مسند";
+        }
+
+        return r.AssignedTo?.FullName ?? r.AssignedTo?.UserName ?? "—";
+    }
 }
 <div class="emp-dashboard">
     @{
@@ -86,7 +112,31 @@
                         راتبي ومحفظتي
                     </a>
                 }
+                @if (showErpTasks)
+                {
+                    <a class="btn btn-outline-primary" asp-route="employee-my-tasks">
+                        <i class="fas fa-clipboard-list"></i>
+                        مهامي (ERP)
+                    </a>
+                }
     </div>
+
+    @if (showErpTasks)
+    {
+        <div class="erp-strip mb-lg">
+            <div class="erp-strip-body">
+                <div class="erp-strip-title">
+                    <i class="fas fa-clipboard-list"></i>
+                    مهامي في ERP
+                </div>
+                <div class="erp-strip-stats">
+                    <span>مفتوحة: <strong>@erpOpenCount</strong></span>
+                    <span class="@(erpOverdueCount > 0 ? "text-danger" : "")">متأخرة: <strong>@erpOverdueCount</strong></span>
+                </div>
+            </div>
+            <a class="btn btn-sm btn-outline-primary" asp-route="employee-my-tasks">عرض مهامي</a>
+        </div>
+    }
 
     @if (showCustomerCare)
     {
@@ -148,53 +198,58 @@
 
     @if (showFieldTasks)
     {
+        <div class="scope-note mb-3">
+            تُعرض هنا <strong>مهام الصيانة المسندة إليك فقط</strong>. المهام غير المسندة والتركيبات تظهر لمدير الشركة لإسنادها.
+        </div>
+
         <div class="kpi-grid mb-lg">
             <div class="kpi-card kpi-danger">
-                <div class="kpi-label">إجمالي المهام المتأخرة</div>
+                <div class="kpi-label">مهامي المتأخرة</div>
                 <div class="kpi-value">@overdueTotalCount</div>
-                <div class="kpi-sub">
-                    صيانة: @maintenanceOverdueCount | تركيب: @installationOverdueCount
-                </div>
+                <div class="kpi-sub">صيانة مسندة إليك وموعدها قبل اليوم</div>
             </div>
             <div class="kpi-card kpi-primary">
-                <div class="kpi-label">مهام اليوم</div>
+                <div class="kpi-label">مهامي اليوم</div>
                 <div class="kpi-value">@todayTotalCount</div>
-                <div class="kpi-sub">
-                    صيانة: @maintenanceTodayCount | تركيب: @installationTodayCount
-                </div>
             </div>
             <div class="kpi-card kpi-warning">
-                <div class="kpi-label">مهام الغد</div>
+                <div class="kpi-label">مهامي الغد</div>
                 <div class="kpi-value">@tomorrowTotalCount</div>
-                <div class="kpi-sub">
-                    صيانة: @maintenanceTomorrowCount | تركيب: @installationTomorrowCount
-                </div>
             </div>
         </div>
 
-        <div class="appointments-row content-grid mb-lg">
-            <div class="card shadow-sm">
-                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h3 class="card-title mb-0">
-                        <i class="fas fa-wrench text-primary"></i>
-                        مهام الصيانة غير المنجزة حتى اليوم
-                    </h3>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <span class="summary-badge overdue">المتأخرة: @maintenanceOverdueCount</span>
-                        <span class="summary-badge today">اليوم: @maintenanceTodayCount</span>
-                        <a class="btn btn-sm btn-outline-secondary" asp-route="employee-requestsManagement" asp-route-action="MaintenanceRequests">
-                            كل الطلبات
-                        </a>
-                    </div>
-                </div>
-                <div class="card-body">
-                    @if (!maintenanceUntilToday.Any())
+        <div class="field-queue card shadow-sm mb-lg">
+            <div class="card-header field-queue-tabs">
+                <ul class="nav nav-pills flex-wrap gap-1" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tab-overdue" data-bs-toggle="tab" data-bs-target="#pane-overdue" type="button" role="tab">
+                            متأخرة
+                            <span class="badge bg-danger ms-1">@overdueTotalCount</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-today" data-bs-toggle="tab" data-bs-target="#pane-today" type="button" role="tab">
+                            اليوم
+                            <span class="badge bg-primary ms-1">@todayTotalCount</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-tomorrow" data-bs-toggle="tab" data-bs-target="#pane-tomorrow" type="button" role="tab">
+                            الغد
+                            <span class="badge bg-warning text-dark ms-1">@tomorrowTotalCount</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body tab-content">
+                <div class="tab-pane fade show active" id="pane-overdue" role="tabpanel">
+                    @if (overdueTotalCount == 0)
                     {
                         <div class="empty-state mb-0">
-                            <i class="fas fa-calendar-check text-muted"></i>
+                            <i class="fas fa-check-circle text-success"></i>
                             <div>
-                                <div class="fw-bold">لا توجد مهام صيانة غير منجزة حتى اليوم</div>
-                                <div class="text-muted small">يُحدَّد الموعد من تفاصيل طلب الصيانة (موعد الزيارة).</div>
+                                <div class="fw-bold">لا توجد مهام متأخرة مسندة إليك</div>
+                                <div class="text-muted small">غير المسندة والتركيبات يتابعها مدير الشركة.</div>
                             </div>
                         </div>
                     }
@@ -204,24 +259,23 @@
                             <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
                                 <thead>
                                     <tr>
+                                        <th>النوع</th>
                                         <th>الموعد</th>
                                         <th>العميل</th>
-                                        <th>النوع</th>
+                                        <th>التفاصيل</th>
+                                        <th>المسند إليه</th>
                                         <th class="text-end">إجراء</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var r in maintenanceUntilTodaySorted)
+                                    @foreach (var r in maintenanceOverdue)
                                     {
                                         var visit = r.ScheduledVisitDate!.Value;
-                                        var isOverdue = visit.Date < todayDate;
-                                        <tr class="@(isOverdue ? "row-overdue" : "")">
+                                        <tr class="row-overdue">
+                                            <td><span class="badge bg-primary">صيانة</span></td>
                                             <td class="text-nowrap fw-semibold">
                                                 @visit.ToString("yyyy/MM/dd HH:mm")
-                                                @if (isOverdue)
-                                                {
-                                                    <span class="badge bg-danger ms-1">متأخر</span>
-                                                }
+                                                <span class="badge bg-danger ms-1">متأخر</span>
                                             </td>
                                             <td>
                                                 <div class="d-flex flex-column">
@@ -230,6 +284,7 @@
                                                 </div>
                                             </td>
                                             <td class="text-nowrap small">@MaintenanceTypeLabel(r.Type)</td>
+                                            <td class="small">@AssigneeLabel(r)</td>
                                             <td class="text-end text-nowrap">
                                                 <a class="btn btn-sm btn-outline-primary" asp-route="employee-requestsManagement" asp-route-action="MaintenanceRequestDetails" asp-route-id="@r.Id">
                                                     <i class="fas fa-eye"></i> التفاصيل
@@ -237,64 +292,17 @@
                                             </td>
                                         </tr>
                                     }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-                </div>
-            </div>
-
-            <div class="card shadow-sm">
-                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h3 class="card-title mb-0">
-                        <i class="fas fa-hard-hat text-warning"></i>
-                        مهام التركيبات حتى اليوم
-                    </h3>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <span class="summary-badge overdue">المتأخرة: @installationOverdueCount</span>
-                        <span class="summary-badge today">اليوم: @installationTodayCount</span>
-                        @if (canViewClients)
-                        {
-                            <a class="btn btn-sm btn-outline-secondary" asp-controller="Clients" asp-action="Index">
-                                العملاء
-                            </a>
-                        }
-                    </div>
-                </div>
-                <div class="card-body">
-                    @if (!installationUntilToday.Any())
-                    {
-                        <div class="empty-state mb-0">
-                            <i class="fas fa-calendar-check text-muted"></i>
-                            <div>
-                                <div class="fw-bold">لا توجد مهام تركيب حتى اليوم</div>
-                                <div class="text-muted small">تظهر فقط مشتركي التجهيز الجدد (فاتورة تركيب مفتوحة). المستوردون من السيرفر لا يُحسبون مهمة تركيب.</div>
-                            </div>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
-                                <thead>
-                                    <tr>
-                                        <th>الموعد</th>
-                                        <th>العميل</th>
-                                        <th>الهاتف</th>
-                                        <th class="text-end">إجراء</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var c in installationUntilTodaySorted)
+                                    @foreach (var c in installationOverdue)
                                     {
-                                        var t = c.CreatedDate;
-                                        var isOverdue = t.Date < todayDate;
-                                        <tr class="@(isOverdue ? "row-overdue" : "")">
+                                        var due = ClientInstallationTaskRules.ResolveDueDate(c);
+                                        <tr class="row-overdue">
+                                            <td><span class="badge bg-warning text-dark">تركيب</span></td>
                                             <td class="text-nowrap fw-semibold">
-                                                @t.ToString("yyyy/MM/dd HH:mm")
-                                                @if (isOverdue)
+                                                @due.ToString("yyyy/MM/dd HH:mm")
+                                                <span class="badge bg-danger ms-1">متأخر</span>
+                                                @if (!c.ScheduledInstallationDate.HasValue)
                                                 {
-                                                    <span class="badge bg-danger ms-1">متأخر</span>
+                                                    <span class="badge bg-secondary ms-1">من الإضافة</span>
                                                 }
                                             </td>
                                             <td>
@@ -313,6 +321,7 @@
                                                     <span class="text-muted">—</span>
                                                 }
                                             </td>
+                                            <td class="small text-muted">—</td>
                                             <td class="text-end text-nowrap">
                                                 @if (canViewClients)
                                                 {
@@ -328,24 +337,14 @@
                         </div>
                     }
                 </div>
-            </div>
-        </div>
 
-        <div class="appointments-row content-grid mb-lg">
-            <div class="card shadow-sm">
-                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h3 class="card-title mb-0">
-                        <i class="fas fa-calendar-day text-primary"></i>
-                        مهام الصيانة ليوم الغد
-                    </h3>
-                </div>
-                <div class="card-body">
-                    @if (!maintenanceTomorrow.Any())
+                <div class="tab-pane fade" id="pane-today" role="tabpanel">
+                    @if (todayTotalCount == 0)
                     {
                         <div class="empty-state mb-0">
                             <i class="fas fa-calendar-check text-muted"></i>
                             <div>
-                                <div class="fw-bold">لا توجد مهام صيانة ليوم الغد</div>
+                                <div class="fw-bold">لا توجد مهام مسندة إليك لليوم</div>
                             </div>
                         </div>
                     }
@@ -355,17 +354,20 @@
                             <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
                                 <thead>
                                     <tr>
+                                        <th>النوع</th>
                                         <th>الموعد</th>
                                         <th>العميل</th>
-                                        <th>النوع</th>
+                                        <th>التفاصيل</th>
+                                        <th>المسند إليه</th>
                                         <th class="text-end">إجراء</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var r in maintenanceTomorrow)
+                                    @foreach (var r in maintenanceToday)
                                     {
                                         var visit = r.ScheduledVisitDate!.Value;
                                         <tr>
+                                            <td><span class="badge bg-primary">صيانة</span></td>
                                             <td class="text-nowrap fw-semibold">@visit.ToString("yyyy/MM/dd HH:mm")</td>
                                             <td>
                                                 <div class="d-flex flex-column">
@@ -374,6 +376,7 @@
                                                 </div>
                                             </td>
                                             <td class="text-nowrap small">@MaintenanceTypeLabel(r.Type)</td>
+                                            <td class="small">@AssigneeLabel(r)</td>
                                             <td class="text-end text-nowrap">
                                                 <a class="btn btn-sm btn-outline-primary" asp-route="employee-requestsManagement" asp-route-action="MaintenanceRequestDetails" asp-route-id="@r.Id">
                                                     <i class="fas fa-eye"></i> التفاصيل
@@ -381,48 +384,18 @@
                                             </td>
                                         </tr>
                                     }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-                </div>
-            </div>
-
-            <div class="card shadow-sm">
-                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h3 class="card-title mb-0">
-                        <i class="fas fa-calendar-day text-warning"></i>
-                        مهام التركيبات ليوم الغد
-                    </h3>
-                </div>
-                <div class="card-body">
-                    @if (!installationTomorrow.Any())
-                    {
-                        <div class="empty-state mb-0">
-                            <i class="fas fa-calendar-check text-muted"></i>
-                            <div>
-                                <div class="fw-bold">لا توجد مهام تركيب ليوم الغد</div>
-                            </div>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
-                                <thead>
-                                    <tr>
-                                        <th>الموعد</th>
-                                        <th>العميل</th>
-                                        <th>الهاتف</th>
-                                        <th class="text-end">إجراء</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var c in installationTomorrow)
+                                    @foreach (var c in installationToday)
                                     {
-                                        var t = c.CreatedDate;
+                                        var due = ClientInstallationTaskRules.ResolveDueDate(c);
                                         <tr>
-                                            <td class="text-nowrap fw-semibold">@t.ToString("yyyy/MM/dd HH:mm")</td>
+                                            <td><span class="badge bg-warning text-dark">تركيب</span></td>
+                                            <td class="text-nowrap fw-semibold">
+                                                @due.ToString("yyyy/MM/dd HH:mm")
+                                                @if (!c.ScheduledInstallationDate.HasValue)
+                                                {
+                                                    <span class="badge bg-secondary ms-1">من الإضافة</span>
+                                                }
+                                            </td>
                                             <td>
                                                 <div class="d-flex flex-column">
                                                     <span class="fw-semibold">@c.Name</span>
@@ -439,6 +412,98 @@
                                                     <span class="text-muted">—</span>
                                                 }
                                             </td>
+                                            <td class="small text-muted">—</td>
+                                            <td class="text-end text-nowrap">
+                                                @if (canViewClients)
+                                                {
+                                                    <a class="btn btn-sm btn-outline-primary" asp-controller="Clients" asp-action="Details" asp-route-id="@c.Id">
+                                                        <i class="fas fa-eye"></i> التفاصيل
+                                                    </a>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+
+                <div class="tab-pane fade" id="pane-tomorrow" role="tabpanel">
+                    @if (tomorrowTotalCount == 0)
+                    {
+                        <div class="empty-state mb-0">
+                            <i class="fas fa-calendar-day text-muted"></i>
+                            <div>
+                                <div class="fw-bold">لا توجد مهام مسندة إليك للغد</div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
+                                <thead>
+                                    <tr>
+                                        <th>النوع</th>
+                                        <th>الموعد</th>
+                                        <th>العميل</th>
+                                        <th>التفاصيل</th>
+                                        <th>المسند إليه</th>
+                                        <th class="text-end">إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var r in maintenanceTomorrow)
+                                    {
+                                        var visit = r.ScheduledVisitDate!.Value;
+                                        <tr>
+                                            <td><span class="badge bg-primary">صيانة</span></td>
+                                            <td class="text-nowrap fw-semibold">@visit.ToString("yyyy/MM/dd HH:mm")</td>
+                                            <td>
+                                                <div class="d-flex flex-column">
+                                                    <span class="fw-semibold">@(r.Client?.Name ?? "—")</span>
+                                                    <span class="text-muted small">@(r.Client?.UserName ?? "")</span>
+                                                </div>
+                                            </td>
+                                            <td class="text-nowrap small">@MaintenanceTypeLabel(r.Type)</td>
+                                            <td class="small">@AssigneeLabel(r)</td>
+                                            <td class="text-end text-nowrap">
+                                                <a class="btn btn-sm btn-outline-primary" asp-route="employee-requestsManagement" asp-route-action="MaintenanceRequestDetails" asp-route-id="@r.Id">
+                                                    <i class="fas fa-eye"></i> التفاصيل
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @foreach (var c in installationTomorrow)
+                                    {
+                                        var due = ClientInstallationTaskRules.ResolveDueDate(c);
+                                        <tr>
+                                            <td><span class="badge bg-warning text-dark">تركيب</span></td>
+                                            <td class="text-nowrap fw-semibold">
+                                                @due.ToString("yyyy/MM/dd HH:mm")
+                                                @if (!c.ScheduledInstallationDate.HasValue)
+                                                {
+                                                    <span class="badge bg-secondary ms-1">من الإضافة</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="d-flex flex-column">
+                                                    <span class="fw-semibold">@c.Name</span>
+                                                    <span class="text-muted small">@c.UserName</span>
+                                                </div>
+                                            </td>
+                                            <td class="text-nowrap">
+                                                @if (!string.IsNullOrEmpty(c.PhoneNumber))
+                                                {
+                                                    <a href="tel:@c.PhoneNumber">@c.PhoneNumber</a>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                            </td>
+                                            <td class="small text-muted">—</td>
                                             <td class="text-end text-nowrap">
                                                 @if (canViewClients)
                                                 {

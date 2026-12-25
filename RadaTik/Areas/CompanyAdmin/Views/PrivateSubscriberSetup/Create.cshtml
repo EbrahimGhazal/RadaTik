@@ -71,7 +71,8 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">الهاتف</label>
-                    <input asp-for="PhoneNumber" class="form-control" />
+                    <input asp-for="PhoneNumber" class="form-control" id="PhoneNumber" autocomplete="tel" />
+                    <partial name="~/Areas/CompanyAdmin/Views/Shared/_IdentityDuplicateAck.cshtml" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">العنوان</label>
@@ -145,5 +146,13 @@
                 loadProfiles(serverSelect.value);
             }
         })();
+    </script>
+    <script src="~/js/identity-duplicate-guard.js" asp-append-version="true"></script>
+    <script>
+        IdentityDuplicateGuard.init({
+            phoneInputId: 'PhoneNumber',
+            checkPhoneUrl: '@Url.Action("CheckPhoneDuplicate", "Clients", new { area = "CompanyAdmin" })',
+            checkSidUrl: '@Url.Action("CheckSidDuplicate", "Clients", new { area = "CompanyAdmin" })'
+        });
     </script>
 }

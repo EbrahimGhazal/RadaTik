@@ -41,7 +41,7 @@
                 <a class="nm-ops-btn nm-ops-btn--danger" asp-route="networkManager-clients" asp-route-action="ExpiredAccounts" asp-route-id="">
                     المنتهية
                 </a>
-                <a class="nm-ops-btn" asp-route="networkManager-clients" asp-route-action="ExpiringIn3Days" asp-route-id="">
+                <a class="nm-ops-btn" asp-route="networkManager-clients" asp-route-action="ExpiringIn7Days" asp-route-id="">
                     قريبة الانتهاء
                 </a>
             </div>
@@ -103,34 +103,42 @@
             <h2 class="nm-section__title"><i class="fas fa-chart-simple" aria-hidden="true"></i> ملخص سريع</h2>
         </header>
         <div class="nm-subscription-strip nm-subscription-strip--4">
-            <article class="nm-sub-pill @(Model.ExpiredSubscriptions > 0 ? "nm-sub-pill--alert" : "")">
+            <a class="nm-sub-pill nm-sub-pill--link @(Model.ExpiredSubscriptions > 0 ? "nm-sub-pill--alert" : "")"
+               asp-route="networkManager-clients" asp-route-action="ExpiredAccounts" asp-route-id=""
+               title="عرض الاشتراكات المنتهية">
                 <i class="fas fa-ban" aria-hidden="true"></i>
                 <div>
                     <strong>@Model.ExpiredSubscriptions</strong>
                     <span>منتهية</span>
                 </div>
-            </article>
-            <article class="nm-sub-pill @(Model.PendingRequests > 0 ? "nm-sub-pill--warn" : "")">
+            </a>
+            <a class="nm-sub-pill nm-sub-pill--link @(Model.PendingRequests > 0 ? "nm-sub-pill--warn" : "")"
+               asp-route="networkManager-requestsManagement" asp-route-action="Index" asp-route-id=""
+               title="عرض الطلبات المعلقة">
                 <i class="fas fa-inbox" aria-hidden="true"></i>
                 <div>
                     <strong>@Model.PendingRequests</strong>
                     <span>طلبات</span>
                 </div>
-            </article>
-            <article class="nm-sub-pill nm-sub-pill--growth">
+            </a>
+            <a class="nm-sub-pill nm-sub-pill--link nm-sub-pill--growth"
+               asp-route="networkManager-renewalRequests" asp-route-action="Index" asp-route-id=""
+               title="عرض طلبات تجديد نقاط التحصيل">
                 <i class="fas fa-cash-register" aria-hidden="true"></i>
                 <div>
                     <strong>@Model.PendingRenewalRequests</strong>
                     <span>تجديد نقاط</span>
                 </div>
-            </article>
-            <article class="nm-sub-pill">
+            </a>
+            <a class="nm-sub-pill nm-sub-pill--link"
+               asp-route="networkManager-client-wallet-topups" asp-route-action="Index" asp-route-id=""
+               title="عرض طلبات تغذية الرصيد">
                 <i class="fas fa-wallet" aria-hidden="true"></i>
                 <div>
                     <strong>@Model.PendingClientTopUps</strong>
                     <span>تغذية رصيد</span>
                 </div>
-            </article>
+            </a>
         </div>
     </section>
 </div>

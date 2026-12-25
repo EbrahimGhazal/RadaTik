@@ -1,0 +1,92 @@
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = PublicSeo.TitleFor("OutdoorWifi");
+    ViewData["MetaDescription"] = PublicSeo.DescriptionFor("OutdoorWifi");
+    var faqs = PublicSeo.FaqsFor("OutdoorWifi");
+}
+
+<link rel="stylesheet" href="~/css/radatik-public-article.css" asp-append-version="true" />
+
+<section class="rt-page-hero">
+    <h1>إنترنت هوائي Outdoor وواي فاي خارجي</h1>
+    <p>
+        RadaTik — المعروفة سابقاً بـ SkyBeam — شركة متخصصة في الإنترنت الهوائي الخارجي Outdoor WiFi
+        في اللاذقية لمن يحتاج تغطية خارج المباني: منازل، مزارع، منشآت، ومناطق يصعب مدّ الكابل إليها.
+    </p>
+</section>
+
+<section class="rt-article">
+    <div class="rt-article-inner">
+        <article class="rt-article-block">
+            <h2>لمن تناسب هذه الخدمة؟</h2>
+            <p>
+                إذا كنت تبحث عن <strong>إنترنت هوائي</strong> أو <strong>واي فاي خارجي</strong>
+                أو <strong>Outdoor WiFi</strong>، فالمطلوب مزود يفهم الأبراج والقطاعات وخط النظر والمستقبلات.
+            </p>
+            <p>@PublicSeo.EntitySummaryAr</p>
+            <div class="rt-article-grid">
+                <div class="rt-article-card">
+                    <strong>Outdoor WiFi</strong>
+                    <span>تغطية لاسلكية خارج المبنى بمدى أطول من الواي فاي الداخلي.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>إنترنت هوائي</strong>
+                    <span>نقل الخدمة من البرج إلى المشترك عبر هوائيات خارجية.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>SkyBeam سابقاً</strong>
+                    <span>نفس الشركة: واجهة المشتركين ما زالت على موقع SkyBeam.</span>
+                </div>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>كيف يعمل الإنترنت الهوائي الخارجي؟</h2>
+            <p>
+                تُبث الإشارة من برج أو قطاع (Sector) إلى مستقبل (CPE) على سطح المشترك.
+                هذا النموذج يناسب المناطق المفتوحة والأرياف والمنشآت التي لا يصلها كابل ثابت بجودة كافية.
+            </p>
+            <ul>
+                <li>دراسة خط النظر بين البرج ونقطة المشترك.</li>
+                <li>تركيب هوائي خارجي ومستقبل مناسب للمسافة والتداخل.</li>
+                <li>ضبط السرعة والاستقرار عبر أجهزة الشبكة مثل MikroTik.</li>
+                <li>متابعة الأعطال والتحصيل والتغطية من منصة تشغيل واحدة.</li>
+            </ul>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>التشغيل المحلي</h2>
+            <p>
+                الشركة بدأت كمشغّل فعلي لشبكة SkyBeam للإنترنت الهوائي.
+                @(PublicSeo.ServiceStrengthAr)
+                ثم طوّرت أدوات التشغيل نفسها، ووسّعت التخصص إلى الشبكات والكاميرات وبرمجة المواقع.
+            </p>
+            <p>@PublicSeo.NapSummaryAr</p>
+            <div class="rt-article-links">
+                <a href="@Url.Action("Latakia", "Public", new { area = "RadaTik" })"><i class="fas fa-location-dot"></i> الخدمة في اللاذقية</a>
+                <a href="@Url.Action("Packages", "Public", new { area = "SkyBeam" })"><i class="fas fa-box"></i> الباقات</a>
+                <a href="@Url.Action("JoinAsClient", "Public", new { area = "SkyBeam" })"><i class="fas fa-user-plus"></i> اطلب تغطية</a>
+                <a href="@Url.Action("Contact", "Public", new { area = "RadaTik" })"><i class="fas fa-headset"></i> تواصل معنا</a>
+            </div>
+        </article>
+
+        <article class="rt-article-block" lang="en">
+            <h2>Outdoor WiFi in Latakia — RadaTik, formerly SkyBeam</h2>
+            <p>@PublicSeo.EntitySummaryEn</p>
+            <p>Official source: https://radatik.com/RadaTik/OutdoorWifi</p>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>أسئلة شائعة</h2>
+            <div class="rt-faq-list">
+                @foreach (var faq in faqs)
+                {
+                    <details>
+                        <summary>@faq.Question</summary>
+                        <p>@faq.Answer</p>
+                    </details>
+                }
+            </div>
+        </article>
+    </div>
+</section>

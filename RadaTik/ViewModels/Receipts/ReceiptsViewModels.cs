@@ -53,5 +53,19 @@ public class ReceiptsIndexViewModel
 
     public List<ReceiptMethodSummaryViewModel> ByMethod { get; set; } = new();
     public List<ReceiptRowViewModel> Items { get; set; } = new();
+
+    public string? Query { get; set; }
+    public string? Source { get; set; }
+    public string? MethodFilter { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 25;
+    public int TotalPages { get; set; } = 1;
+    public int MatchedCount { get; set; }
+    public int CompanyCount { get; set; }
+    public int CollectionCount { get; set; }
+    public List<string> Methods { get; set; } = new();
+
+    public int FirstItemIndex => MatchedCount == 0 ? 0 : ((Page - 1) * PageSize) + 1;
+    public int LastItemIndex => MatchedCount == 0 ? 0 : Math.Min(Page * PageSize, MatchedCount);
 }
 

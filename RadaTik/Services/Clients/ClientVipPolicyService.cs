@@ -39,16 +39,61 @@ public sealed class ClientVipPolicyService(ApplicationDbContext db) : IClientVip
             client.VipDiscountPercent);
     }
 
+    public async Task<BillableInternetPackage> ResolveBillablePackageAsync(
+        Client client,
+        CancellationToken ct = default)
+    {
+        int? baseProfileId = await db.ClientTemporarySpeedSchedules.AsNoTracking()
+            .Where(s => s.ClientId == client.Id && s.Status == ClientTemporarySpeedStatus.Active)
+            .OrderByDescending(s => s.Id)
+            .Select(s => (int?)s.OriginalProfileId)
+            .FirstOrDefaultAsync(ct);
+
+        if (baseProfileId is null or <= 0)
+        {
+            baseProfileId = await db.ClientRecurringSpeedSchedules.AsNoTracking()
+                .Where(s => s.ClientId == client.Id
+                            && s.Status == ClientRecurringSpeedStatus.Active
+                            && s.IsCurrentlyApplied)
+                .OrderByDescending(s => s.Id)
+                .Select(s => (int?)s.OriginalProfileId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        if (baseProfileId is int originalId && originalId > 0 && originalId != client.ProfileId)
+        {
+            var original = await db.Profiles.AsNoTracking()
+                .Where(p => p.Id == originalId)
+                .Select(p => new { p.Id, p.Name, p.Price, p.VATPercentage })
+                .FirstOrDefaultAsync(ct);
+            if (original != null)
+            {
+                return new BillableInternetPackage(
+                    original.Id,
+                    original.Name,
+                    original.Price,
+                    original.VATPercentage,
+                    PricedFromBaseProfile: true);
+            }
+        }
+
+        return new BillableInternetPackage(
+            client.ProfileId,
+            client.Profile?.Name,
+            client.Profile?.Price ?? 0m,
+            client.Profile?.VATPercentage ?? 0m,
+            PricedFromBaseProfile: false);
+    }
+
     public async Task<(decimal BasePrice, decimal VatAmount, decimal Total)> ApplyMonthlyPriceAsync(
         Client client,
         CancellationToken ct = default)
     {
         CompanyVipPolicy policy = await GetCompanyPolicyAsync(client.NetworkId, ct);
-        decimal profilePrice = client.Profile?.Price ?? 0m;
-        decimal vatPercent = client.Profile?.VATPercentage ?? 0m;
+        BillableInternetPackage package = await ResolveBillablePackageAsync(client, ct);
         return ClientVipPricing.ApplyMonthlyPrice(
-            profilePrice,
-            vatPercent,
+            package.Price,
+            package.VatPercentage,
             client.IsVip,
             policy,
             client.VipBenefitKind,
@@ -66,6 +111,26 @@ public sealed class ClientVipPolicyService(ApplicationDbContext db) : IClientVip
         return ClientVipPricing.IsProtectedFromAutoDisable(
             client.IsVip,
             client.AccountExpirationDate,
+            policy,
+            now,
+            client.VipBenefitKind);
+    }
+
+    public async Task<bool> IsProtectedFromAutoDisableAsync(
+        Client client,
+        DateTime now,
+        DateTime effectiveExpiration,
+        CancellationToken ct = default)
+    {
+        if (!client.IsVip)
+        {
+            return false;
+        }
+
+        CompanyVipPolicy policy = await GetCompanyPolicyAsync(client.NetworkId, ct);
+        return ClientVipPricing.IsProtectedFromAutoDisable(
+            client.IsVip,
+            effectiveExpiration,
             policy,
             now,
             client.VipBenefitKind);

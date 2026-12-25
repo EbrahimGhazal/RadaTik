@@ -2,11 +2,12 @@ using Microsoft.AspNetCore.Identity;
 using RadaTik.Models;
 using RadaTik.Security;
 using RadaTik.Services;
+using RadaTik.Services.CompanySettings;
 
 namespace RadaTik.Middleware;
 
 /// <summary>
-/// يفرض على مدير الشركة: تغيير كلمة المرور، إنشاء الشبكة الأولى، ثم تمويل المحفظة بالحد الأدنى.
+/// يفرض على مدير الشركة: تغيير كلمة المرور، إنشاء الشبكة الأولى، تمويل المحفظة، ثم تهيئة إعدادات الشركة.
 /// </summary>
 public sealed class NetworkManagerSetupMiddleware(
     RequestDelegate next,
@@ -15,7 +16,8 @@ public sealed class NetworkManagerSetupMiddleware(
     public async Task InvokeAsync(
         HttpContext context,
         UserManager<ApplicationUser> userManager,
-        ICompanyWalletOnboardingFundingService fundingService)
+        ICompanyWalletOnboardingFundingService fundingService,
+        CompanySettingsService companySettingsService)
     {
         if (context.User?.Identity?.IsAuthenticated != true ||
             !context.User.IsInRole(RoleNames.NetworkAdministrator))
@@ -97,26 +99,47 @@ public sealed class NetworkManagerSetupMiddleware(
             return;
         }
 
-        if (!funding.RequiresFundingGate)
+        if (funding.RequiresFundingGate)
         {
+            if (NetworkManagerSetupAccess.IsAllowedDuringMandatoryWalletFunding(path))
+            {
+                await next(context);
+                return;
+            }
+
+            if (path.StartsWith("/networkManager", StringComparison.OrdinalIgnoreCase))
+            {
+                logger.LogInformation(
+                    "Redirecting network manager {UserName} to mandatory wallet top-up (blocked path: {Path}, min={Min}).",
+                    user.UserName,
+                    path,
+                    funding.MinimumRequiredSyp);
+                context.Response.Redirect("/networkManager/wallet/topup");
+                return;
+            }
+
             await next(context);
             return;
         }
 
-        if (NetworkManagerSetupAccess.IsAllowedDuringMandatoryWalletFunding(path))
+        // تهيئة إعدادات الشركة: تنبيه في الشريط الجانبي/أعلى الصفحة دون حظر التنقل،
+        // حتى يكمل المدير من /networkManager/companySettings/setup
+        try
         {
-            await next(context);
-            return;
+            bool setupCompleted = await companySettingsService.IsSetupCompletedAsync(
+                companyNetworkId, CancellationToken.None);
+            if (!setupCompleted
+                && path.StartsWith("/networkManager", StringComparison.OrdinalIgnoreCase)
+                && !NetworkManagerSetupAccess.IsCompanySettingsPath(path))
+            {
+                logger.LogDebug(
+                    "Company settings setup incomplete for network {NetworkId}; sidebar/banner alert will show (path: {Path}).",
+                    companyNetworkId,
+                    path);
+            }
         }
-
-        if (path.StartsWith("/networkManager", StringComparison.OrdinalIgnoreCase))
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            logger.LogInformation(
-                "Redirecting network manager {UserName} to mandatory wallet top-up (blocked path: {Path}, min={Min}).",
-                user.UserName,
-                path,
-                funding.MinimumRequiredSyp);
-            context.Response.Redirect("/networkManager/wallet/topup");
             return;
         }
 

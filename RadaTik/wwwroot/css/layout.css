@@ -3,30 +3,38 @@
    أنماط التخطيط
    ============================================ */
 
-/* App Container */
+/* App Container — desktop chrome in-flow; scroll isolated in shell-chrome. */
 .app-container {
     display: flex;
     min-height: 100vh;
+    width: 100%;
 }
 
 /* Main Content */
 .main-content {
-    flex: 1;
-    margin-right: var(--sidebar-width);
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    margin-right: 0;
+    margin-inline-end: 0;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    transition: margin var(--transition);
+    transition: flex-basis var(--transition), width var(--transition);
 }
 
 .main-content.sidebar-collapsed {
-    margin-right: var(--sidebar-collapsed);
+    margin-right: 0;
+    margin-inline-end: 0;
 }
 
 .page-content {
     flex: 1;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
     padding: var(--spacing-xl);
-    padding-top: calc(var(--header-height) + var(--spacing-xl));
 }
 
 .container {
@@ -74,17 +82,24 @@
     gap: var(--spacing-md);
 }
 
-/* Sidebar - الشريط الجانبي (لون موحد لجميع الأدوار) */
+/* Sidebar - الشريط الجانبي (لون موحد لجميع الأدوار)
+   Desktop: in-flow column (App Shell في shell-chrome).
+   Mobile (≤992): fixed overlay في media query أدناه. */
 .sidebar {
-    position: fixed;
-    top: 0;
-    right: 0;
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    flex: 0 0 var(--sidebar-width);
     width: var(--sidebar-width);
-    height: 100vh;
-    background: linear-gradient(180deg, #141E3A 0%, #0D47A1 55%, #0B3B78 100%);
+    max-width: var(--sidebar-width);
+    height: auto;
+    min-height: 100vh;
+    align-self: stretch;
+    background: linear-gradient(180deg, var(--color-30-chrome, #0D5C56) 0%, var(--color-10, #0F766E) 55%, var(--color-10-hover, #0B5C56) 100%);
     color: var(--text-white);
     z-index: 1000;
-    transition: width var(--transition), transform var(--transition);
+    transition: width var(--transition), flex-basis var(--transition), transform var(--transition);
     overflow-x: hidden;
     overflow-y: auto;
     box-shadow: var(--shadow-lg);
@@ -94,7 +109,9 @@
 }
 
 .sidebar.collapsed {
+    flex-basis: var(--sidebar-collapsed);
     width: var(--sidebar-collapsed);
+    max-width: var(--sidebar-collapsed);
 }
 
 .sidebar.collapsed .sidebar-brand {
@@ -114,7 +131,7 @@
 .sidebar.collapsed .nav-link-toggle span,
 .sidebar.collapsed .nav-chevron,
 .sidebar.collapsed .nav-badge {
-    display: none !important;
+    display: none;
 }
 
 .sidebar-pro.collapsed .nav-link .nav-icon,
@@ -166,7 +183,7 @@
 }
 
 .sidebar.collapsed .nav-sublist {
-    display: none !important;
+    display: none;
 }
 
 .sidebar.collapsed .sidebar-footer {
@@ -596,14 +613,14 @@
 .nav-sublist {
     list-style: none;
     margin: 0;
-    padding: 6px 0 6px 0;
+    padding: 2px 0;
     max-height: 0;
     overflow: hidden;
     transition: max-height var(--transition-slow);
     margin-right: var(--spacing-md);
     margin-left: var(--spacing-md);
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.08);
+    border-radius: 0;
+    background: transparent;
 }
 
 .nav-item.has-dropdown.open .nav-sublist {
@@ -679,12 +696,13 @@
     margin: 0;
 }
 
-/* Header - الهيدر */
+/* Header - الهيدر (داخل .main-content؛ التثبيت عبر App Shell) */
 .header {
-    position: fixed;
-    top: 0;
-    right: var(--sidebar-width);
+    position: relative;
+    top: auto;
+    right: 0;
     left: 0;
+    width: 100%;
     height: var(--header-height);
     background: var(--bg-header);
     border-bottom: 1px solid var(--border-color);
@@ -694,11 +712,11 @@
     padding: 0 var(--spacing-xl);
     z-index: 999;
     box-shadow: var(--shadow-sm);
-    transition: right var(--transition);
+    transition: none;
 }
 
 .main-content.sidebar-collapsed .header {
-    right: var(--sidebar-collapsed);
+    right: 0;
 }
 
 .header-left {
@@ -810,7 +828,7 @@
 
 .header-wallet-amount,
 .header-wallet-currency {
-    color: var(--primary, #0066CC);
+    color: var(--primary, #0F766E);
     white-space: nowrap;
 }
 
@@ -960,7 +978,7 @@
 }
 
 .header-wallet-balance--wallet .header-wallet-balance__head {
-    color: var(--primary, #0066CC);
+    color: var(--primary, #0F766E);
     opacity: 1;
 }
 
@@ -1084,17 +1102,48 @@ button.header-user:focus-visible {
     margin-inline-start: 6px;
 }
 
-/* قائمة المستخدم: Bootstrap + Popper (لا تُعرض يدوياً عبر display — يُدار عبر .dropdown-menu.show) */
-.dropdown-menu.header-user-dropdown {
-    min-width: min(280px, calc(100% - 24px));
-    max-width: calc(100% - 24px);
+/* قائمة المستخدم: مخفية دائماً إلا عند .show (نقرة على الاسم) */
+.dropdown-menu.header-user-dropdown,
+#userDropdown.dropdown-menu {
+    --bs-dropdown-min-width: 12.5rem;
+    min-width: 12.5rem;
+    width: max-content;
+    max-width: min(20rem, calc(100vw - 1.25rem));
     padding: 8px;
     margin-top: 8px !important;
     border: 1px solid var(--border-strong);
     border-radius: 14px;
     background: var(--dropdown-bg);
     box-shadow: var(--shadow-dropdown);
-    z-index: 1220;
+    z-index: 2000;
+    display: none !important;
+}
+
+.dropdown-menu.header-user-dropdown.show,
+#userDropdown.dropdown-menu.show {
+    display: block !important;
+}
+
+/* احتياطي إن فشل Popper أو قُصّت القائمة: تظهر ثابتة فوق الصفحة */
+.dropdown-menu.header-user-dropdown.header-user-dropdown--fallback-open,
+#userDropdown.dropdown-menu.header-user-dropdown--fallback-open {
+    display: block !important;
+    position: fixed !important;
+    inset: auto !important;
+    transform: none !important;
+    z-index: 3000 !important;
+}
+
+/* موضع القائمة تحت زر الاسم عند display=static */
+.header-user-wrapper.dropdown {
+    position: relative;
+}
+
+.header-user-wrapper .dropdown-menu.header-user-dropdown.show {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+    top: calc(100% + 0.35rem);
 }
 
 .dropdown-menu.header-user-dropdown .dropdown-item {
@@ -1302,8 +1351,8 @@ button.header-user:focus-visible {
 }
 
 [data-theme="dark"] #notificationBtn.has-notifications {
-    border-color: rgba(147, 197, 253, 0.44);
-    box-shadow: 0 12px 24px rgba(96, 165, 250, 0.34);
+    border-color: rgba(94, 234, 212, 0.44);
+    box-shadow: 0 12px 24px rgba(45, 212, 191, 0.34);
 }
 
 /* Responsive - التصميم المتجاوب */
@@ -1342,7 +1391,7 @@ button.header-user:focus-visible {
     display: none;
     position: fixed;
     inset: 0;
-    z-index: 999;
+    z-index: 1090;
     background: rgba(15, 23, 42, 0.45);
     backdrop-filter: blur(2px);
     -webkit-backdrop-filter: blur(2px);
@@ -1357,7 +1406,7 @@ body.sidebar-mobile-open {
     touch-action: none;
 }
 
-@media (min-width: 993px) {
+@media (min-width: 1200px) {
     .sidebar-backdrop {
         display: none !important;
     }
@@ -1368,22 +1417,39 @@ body.sidebar-mobile-open {
     }
 }
 
-@media (max-width: 992px) {
+/* Tablet + phone: drawer on the physical right edge (سلوك أندرويد/الافتراضي كما كان) */
+@media (max-width: 1199.98px) {
     .sidebar {
-        transform: translateX(100%);
-        width: min(360px, 88vw);
-        z-index: 1001;
+        position: fixed;
+        top: 0;
+        right: 0;
+        left: auto;
+        flex: none;
+        transform: translate3d(100%, 0, 0);
+        visibility: hidden;
+        pointer-events: none;
+        width: min(22rem, 88vw);
+        max-width: min(22rem, 88vw);
+        height: 100dvh;
+        max-height: 100dvh;
+        z-index: 1100;
+        border-radius: 1.15rem 0 0 1.15rem;
+        box-shadow: -18px 0 48px rgba(15, 23, 42, 0.28);
     }
     
     .sidebar.active {
-        transform: translateX(0);
+        transform: translate3d(0, 0, 0);
+        visibility: visible;
+        pointer-events: auto;
     }
     
     .sidebar.collapsed {
-        width: min(360px, 88vw);
+        width: min(22rem, 88vw);
+        max-width: min(22rem, 88vw);
+        flex-basis: auto;
     }
 
-    /* Ensure "collapsed" never hides content on tablets/mobiles */
+    /* Ensure "collapsed" never hides content on phones */
     .sidebar.collapsed .sidebar-brand,
     .sidebar.collapsed .network-selector,
     .sidebar.collapsed .sidebar-user-info {
@@ -1412,26 +1478,103 @@ body.sidebar-mobile-open {
     
     .main-content {
         margin-right: 0;
+        margin-inline-end: 0;
     }
     
     .header {
-        right: 0;
+        right: auto;
+        left: auto;
     }
     
     .page-content {
         padding: var(--spacing-md);
-        padding-top: calc(var(--header-height) + var(--spacing-md));
     }
     
 }
 
 @media (max-width: 576px) {
     .sidebar {
-        width: min(360px, 92vw);
+        width: min(22rem, 92vw);
+        max-width: min(22rem, 92vw);
     }
 
     .sidebar.collapsed {
-        width: min(360px, 92vw);
+        width: min(22rem, 92vw);
+        max-width: min(22rem, 92vw);
+    }
+}
+
+/* ——— iPhone/Safari فقط (html.rt-ios من layout.js) ——— */
+html.rt-ios .sidebar-backdrop {
+    z-index: 12040;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html.rt-ios body.sidebar-mobile-open {
+    touch-action: auto;
+}
+
+html.rt-ios body.sidebar-mobile-open .main-content {
+    pointer-events: none;
+}
+
+html.rt-ios body.sidebar-mobile-open #sidebar,
+html.rt-ios body.sidebar-mobile-open #sidebar * {
+    pointer-events: auto !important;
+}
+
+@media (max-width: 1199.98px) {
+    html.rt-ios .sidebar,
+    html.rt-ios body > .sidebar,
+    html.rt-ios #sidebar {
+        right: calc(-1 * min(22rem, 88vw) - 2rem);
+        transform: none;
+        transition: right 0.24s ease, visibility 0.24s;
+        z-index: 12050;
+        -webkit-overflow-scrolling: auto !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        filter: none !important;
+        -webkit-filter: none !important;
+    }
+
+    html.rt-ios .sidebar.active,
+    html.rt-ios body > .sidebar.active,
+    html.rt-ios #sidebar.active {
+        right: 0;
+        transform: none;
+    }
+
+    html.rt-ios .sidebar .sidebar-header,
+    html.rt-ios .sidebar .network-selector,
+    html.rt-ios .sidebar .sidebar-footer {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+
+    html.rt-ios .sidebar .nav-link,
+    html.rt-ios .sidebar .nav-link-sub,
+    html.rt-ios .sidebar .nav-link-toggle,
+    html.rt-ios .sidebar .nav-section-title,
+    html.rt-ios .sidebar .nav-section-toggle,
+    html.rt-ios .sidebar .sidebar-drawer-close,
+    html.rt-ios .sidebar .sidebar-rail__btn {
+        position: relative;
+        z-index: 5;
+        pointer-events: auto !important;
+        touch-action: manipulation !important;
+        cursor: pointer;
+    }
+
+    html.rt-ios .sidebar-backdrop.visible {
+        inset: auto !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: min(22rem, 88vw) !important;
+        width: auto !important;
     }
 }
 
@@ -1654,12 +1797,12 @@ body.sidebar-mobile-open {
 }
 
 [data-theme="dark"] .company-features .company-feature-card.is-target {
-    border-color: rgba(147, 197, 253, 0.62);
-    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24), var(--shadow-md);
+    border-color: rgba(94, 234, 212, 0.62);
+    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.24), var(--shadow-md);
 }
 
 [data-theme="dark"] .company-features .company-feature-card.is-target .company-feature-name {
-    color: #bfdbfe;
+    color: #A7F3D0;
 }
 
 .company-features .company-feature-card-header {
@@ -1920,8 +2063,8 @@ body.sidebar-mobile-open {
 }
 
 [data-theme="dark"] .sys-funding .sys-funding-title-icon {
-    background: rgba(96, 165, 250, 0.16);
-    border-color: rgba(96, 165, 250, 0.22);
+    background: rgba(45, 212, 191, 0.16);
+    border-color: rgba(45, 212, 191, 0.22);
 }
 
 .sys-funding .sys-funding-subtitle {
@@ -1982,8 +2125,8 @@ body.sidebar-mobile-open {
 }
 
 [data-theme="dark"] .sys-funding .sys-funding-stat {
-    background: rgba(96, 165, 250, 0.10);
-    border-color: rgba(96, 165, 250, 0.18);
+    background: rgba(45, 212, 191, 0.10);
+    border-color: rgba(45, 212, 191, 0.18);
 }
 
 .sys-funding .sys-funding-stat .k {
@@ -2091,7 +2234,7 @@ body.sidebar-mobile-open {
 .sys-funding .sys-funding-legend .dot-warning { background: rgba(255, 193, 7, 0.95); }
 .sys-funding .sys-funding-legend .dot-success { background: rgba(25, 135, 84, 0.95); }
 .sys-funding .sys-funding-legend .dot-danger { background: rgba(220, 53, 69, 0.95); }
-.sys-funding .sys-funding-legend .dot-primary { background: rgba(13, 110, 253, 0.95); }
+.sys-funding .sys-funding-legend .dot-primary { background: rgba(15, 118, 110, 0.95); }
 
 /* Mobile cards polish */
 .sys-funding .company-card {
@@ -2155,8 +2298,8 @@ body.sidebar-mobile-open {
 }
 
 [data-theme="dark"] .sys-funding .sys-funding-filter-pill.is-active {
-    background: rgba(96, 165, 250, 0.14);
-    border-color: rgba(96, 165, 250, 0.24);
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.24);
 }
 
 .sys-funding .sys-funding-filter-pill.is-warning { border-color: rgba(255, 152, 0, 0.22); }

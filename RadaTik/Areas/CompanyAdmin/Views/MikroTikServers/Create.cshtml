@@ -89,6 +89,14 @@
             </div>
 
             <div class="form-group mb-3">
+                <div class="form-check">
+                    <input asp-for="UseApiSsl" class="form-check-input" id="useApiSslCreate" />
+                    <label asp-for="UseApiSsl" class="form-check-label">اتصال API-SSL مشفّر (المنفذ 8729)</label>
+                </div>
+                <small class="text-muted">يشفر قناة الإدارة فقط ولا يغيّر كلمات مرور المشتركين على الراوتر. فعّل api-ssl قبل الحفظ.</small>
+            </div>
+
+            <div class="form-group mb-3">
                 <label asp-for="User" class="control-label">اسم المستخدم</label>
                 <input asp-for="User" class="form-control" />
                 <span asp-validation-for="User" class="text-danger"></span>
@@ -151,4 +159,12 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+    <script>
+        document.getElementById('useApiSslCreate')?.addEventListener('change', function () {
+            const port = document.getElementById('Port');
+            if (!port) return;
+            if (this.checked && port.value === '8728') port.value = '8729';
+            if (!this.checked && port.value === '8729') port.value = '8728';
+        });
+    </script>
 }

@@ -105,8 +105,8 @@ window.initReceiverMap = (function () {
             }
             coveragePoints.push([s.latitude, s.longitude]);
             L.polygon(coveragePoints, {
-                color: "#007bff",
-                fillColor: "#007bff",
+                color: "#0F766E",
+                fillColor: "#0F766E",
                 fillOpacity: 0.15,
                 weight: 1.5
             }).addTo(map);

@@ -7,16 +7,27 @@ public sealed class EmployeeReceiverIndexMobileViewTests
     [Fact]
     public void CompanyEmployeeReceiverIndex_FitsViewportOnCompactScreens()
     {
-        string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyEmployee", "Views", "Receiver", "Index.cshtml"));
-        Assert.Contains("radtk-page-emp-receiver-index", view);
-        Assert.Contains("employee-receiver-page", view);
+        string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "Receiver", "Index.cshtml"));
+        string viewStart = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "Receiver", "_ViewStart.cshtml"));
+        Assert.Contains("radtk-page-receiver-index", view);
         Assert.Contains("radtk-data-table--cards", view);
-        Assert.Contains("employee-receiver-cards.css", view);
         Assert.Contains("data-label=\"المستقبل\"", view);
-        Assert.Contains("data-label=\"IP\"", view);
         Assert.Contains("radtk-col-actions", view);
-        Assert.Contains("employee-receiver-actions__label", view);
-        Assert.Contains("id=\"employeeReceiversTable\"", view);
+        Assert.Contains("id=\"receiversTable\"", view);
+        Assert.Contains("receiverId", view);
+        Assert.Contains("عرض المشتركين المتصلين على هذا اللاقط", view);
+        Assert.Contains("Receivers.Create", view);
+        Assert.Contains("CompanyEmployee", viewStart);
+    }
+
+    [Fact]
+    public void CompanyAdminReceiverIndex_LinksUserCountToFilteredClients()
+    {
+        string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "Receiver", "Index.cshtml"));
+        Assert.Contains("receiverId = item.Id", view);
+        Assert.Contains("عرض المشتركين المتصلين على هذا اللاقط", view);
+        Assert.Contains("id=\"sectorFilter\"", view);
+        Assert.Contains("<th>الشبكة</th>", view);
     }
 
     [Fact]

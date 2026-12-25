@@ -19,8 +19,11 @@
         .meta { color: #64748b; font-size: 0.9rem; margin-bottom: 1rem; }
         .summary { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; font-size: 0.85rem; }
         .summary span { padding: 0.35rem 0.65rem; background: #f1f5f9; border-radius: 6px; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-        th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; }
+        table { display: table; width: 100%; border-collapse: collapse; table-layout: auto; font-size: 0.9rem; }
+        thead { display: table-header-group; }
+        tbody { display: table-row-group; }
+        tr { display: table-row; }
+        th, td { display: table-cell; width: auto; box-sizing: border-box; border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; white-space: normal; word-break: break-word; }
         th { background: #e2e8f0; font-weight: 700; }
         tr.warn td { background: #fef3c7; }
         tr.inactive td { color: #94a3b8; }
@@ -35,8 +38,8 @@
 </head>
 <body>
     <div class="no-print">
-        <button type="button" onclick="window.print()">طباعة</button>
-        <button type="button" onclick="window.close()" style="margin-right:8px;">إغلاق</button>
+        <button type="button" data-print-page="print">طباعة</button>
+        <button type="button" data-print-page="close" style="margin-right:8px;">إغلاق</button>
     </div>
     <h1>جرد المستودع</h1>
     <p class="meta">@companyName — @printDate</p>
@@ -77,5 +80,6 @@
         }
         </tbody>
     </table>
+    <partial name="_PrintStampSignature" />
 </body>
 </html>

@@ -4,127 +4,188 @@
    ============================================ */
 
 :root {
-    --brand-primary: #0f6bff;
-    --brand-primary-deep: #0b46a6;
-    --brand-accent: #8b5cf6;
-    --brand-sidebar-start: #0b1733;
-    --brand-sidebar-mid: #12478f;
-    --brand-sidebar-end: #1f2a6b;
-    --brand-glass-border: rgba(148, 163, 184, 0.26);
-    --brand-surface: rgba(255, 255, 255, 0.86);
-    --brand-shadow-soft: 0 14px 30px rgba(15, 23, 42, 0.09);
-    --brand-shadow-hover: 0 18px 38px rgba(15, 23, 42, 0.15);
+    /* 60/30/10 — السايدبار ضمن الـ 30% (كروم)، التمييز 10% فقط */
+    --brand-primary: var(--color-10, #0F766E);
+    --brand-primary-deep: var(--color-10-hover, #0B5C56);
+    --brand-accent: var(--color-10, #0F766E);
+    --brand-sidebar-start: var(--color-30-chrome, #0D5C56);
+    --brand-sidebar-mid: #0F766E;
+    --brand-sidebar-end: #0B5C56;
+    --brand-glass-border: color-mix(in srgb, var(--color-10, #0F766E) 16%, transparent);
+    --brand-surface: var(--color-30, #FFFFFF);
+    --brand-shadow-soft: 0 14px 30px rgba(16, 20, 28, 0.08);
+    --brand-shadow-hover: 0 18px 38px rgba(16, 20, 28, 0.14);
 }
 
 [data-theme="dark"] {
-    --brand-sidebar-start: #0a1228;
-    --brand-sidebar-mid: #102d5f;
-    --brand-sidebar-end: #1d275e;
-    --brand-glass-border: rgba(148, 163, 184, 0.22);
-    --brand-surface: rgba(30, 41, 59, 0.9);
+    --brand-primary: var(--color-10, #2DD4BF);
+    --brand-primary-deep: var(--color-10-hover, #5EEAD4);
+    --brand-accent: var(--color-10, #2DD4BF);
+    --brand-sidebar-start: var(--color-30-chrome, #0B3D38);
+    --brand-sidebar-mid: #0F766E;
+    --brand-sidebar-end: #0B5C56;
+    --brand-glass-border: color-mix(in srgb, var(--color-10, #2DD4BF) 18%, transparent);
+    --brand-surface: var(--color-30, #12201C);
     --brand-shadow-soft: 0 16px 34px rgba(2, 6, 23, 0.45);
     --brand-shadow-hover: 0 20px 40px rgba(2, 6, 23, 0.58);
 }
 
-/* SystemAdmin + مدير الشركة (/networkManager): نفس ألوان /app/admin */
+/* SystemAdmin + مدير الشركة: نفس 60/30/10 */
 .admin-dashboard-page,
 .company-dashboard-page {
-    --brand-primary: #2563eb;
-    --brand-primary-deep: #1e3a8a;
-    --brand-accent: #06b6d4;
+    --brand-primary: var(--color-10, #0F766E);
+    --brand-primary-deep: var(--color-10-hover, #0B5C56);
+    --brand-accent: var(--color-10, #0F766E);
 }
 
 [data-theme="dark"] .admin-dashboard-page,
 [data-theme="dark"] .company-dashboard-page {
-    --brand-primary: #3b82f6;
-    --brand-primary-deep: #2563eb;
-    --brand-accent: #22d3ee;
+    --brand-primary: var(--color-10, #2DD4BF);
+    --brand-primary-deep: var(--color-10-hover, #5EEAD4);
+    --brand-accent: var(--color-10, #2DD4BF);
 }
 
-/* Sidebar language unified across roles */
-.sidebar {
-    background: linear-gradient(180deg, var(--brand-sidebar-start) 0%, var(--brand-sidebar-mid) 56%, var(--brand-sidebar-end) 100%) !important;
-}
-
+/* ============================================
+   سايدبار موحّد لكل الأدوار = نمط مدير الشركة
+   نهاري: سطح أبيض + نص رمادي/تيلي
+   ليلي: سطح داكن + نص فاتح/تيلي
+   ============================================ */
 .sidebar.sidebar-pro,
 .company-dashboard-page .sidebar.sidebar-pro,
 .admin-dashboard-page .sidebar.sidebar-pro {
-    background: linear-gradient(180deg, var(--brand-sidebar-start) 0%, var(--brand-sidebar-mid) 56%, var(--brand-sidebar-end) 100%) !important;
-}
-
-/* مدير النظام: نفس منطق /app/admin — شريط جانبي فاتح/داكن نظيف */
-[data-theme="light"] .admin-dashboard-page .sidebar.sidebar-pro {
-    background: #ffffff !important;
-    border-inline-end: 1px solid #e5e7eb !important;
+    background: var(--color-30, #FFFFFF) !important;
+    border-inline-end: 1px solid var(--border-color, #D7E3DF) !important;
     box-shadow: 4px 0 24px rgba(15, 23, 42, 0.06);
 }
 
-[data-theme="dark"] .admin-dashboard-page .sidebar.sidebar-pro {
-    background: #1e293b !important;
-    border-inline-end: 1px solid #334155 !important;
+[data-theme="light"] .admin-dashboard-page .sidebar.sidebar-pro,
+[data-theme="light"] .company-dashboard-page .sidebar.sidebar-pro {
+    background: var(--color-30, #FFFFFF) !important;
+    border-inline-end: 1px solid var(--border-color, #D7E3DF) !important;
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .admin-dashboard-page .sidebar.sidebar-pro,
+[data-theme="dark"] .company-dashboard-page .sidebar.sidebar-pro {
+    background: var(--color-30, #12201C) !important;
+    border-inline-end: 1px solid var(--border-color, #2A3F39) !important;
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
 }
 
 [data-theme="light"] .admin-dashboard-page .sidebar .nav-link,
-[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-toggle {
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-toggle,
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-sub,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link-toggle,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link-sub {
     color: #374151 !important;
 }
 
 [data-theme="light"] .admin-dashboard-page .sidebar .nav-link:hover,
-[data-theme="light"] .admin-dashboard-page .sidebar .nav-link.active {
-    background: rgba(37, 99, 235, 0.08) !important;
-    color: #1d4ed8 !important;
-    border-inline-end-color: #2563eb !important;
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link.active,
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-sub:hover,
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-sub.active,
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-toggle:hover,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link:hover,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link.active,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link-sub:hover,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link-sub.active,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link-toggle:hover {
+    background: rgba(15, 118, 110, 0.08) !important;
+    color: #0F766E !important;
+    border-inline-end-color: #0F766E !important;
 }
 
-[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link.active {
-    background: rgba(59, 130, 246, 0.15) !important;
-    border-inline-end-color: #3b82f6 !important;
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link,
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link-toggle,
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link-sub,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link-toggle,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link-sub {
+    color: #e2e8f0 !important;
 }
 
-[data-theme="light"] .admin-dashboard-page .sidebar-pro .nav-section-title {
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link:hover,
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link.active,
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link-sub:hover,
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link-sub.active,
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link-toggle:hover,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link:hover,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link.active,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link-sub:hover,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link-sub.active,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link-toggle:hover {
+    color: #5EEAD4 !important;
+    background: rgba(45, 212, 191, 0.16) !important;
+    border-inline-end-color: #2DD4BF !important;
+}
+
+[data-theme="light"] .admin-dashboard-page .sidebar-pro .nav-section-title,
+[data-theme="light"] .company-dashboard-page .sidebar-pro .nav-section-title {
     color: #6b7280 !important;
-    border-inline-end-color: #2563eb !important;
+    border-inline-end-color: #0F766E !important;
 }
 
-[data-theme="light"] .admin-dashboard-page .sidebar-header {
+[data-theme="dark"] .admin-dashboard-page .sidebar-pro .nav-section-title,
+[data-theme="dark"] .company-dashboard-page .sidebar-pro .nav-section-title {
+    color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .admin-dashboard-page .sidebar-header,
+[data-theme="light"] .company-dashboard-page .sidebar-header {
     background: transparent !important;
     border-bottom-color: #e5e7eb !important;
 }
 
-[data-theme="dark"] .admin-dashboard-page .sidebar-header {
+[data-theme="dark"] .admin-dashboard-page .sidebar-header,
+[data-theme="dark"] .company-dashboard-page .sidebar-header {
     border-bottom-color: #334155 !important;
 }
 
-[data-theme="light"] .admin-dashboard-page .sidebar-brand-sub {
+[data-theme="light"] .admin-dashboard-page .sidebar-brand-sub,
+[data-theme="light"] .company-dashboard-page .sidebar-brand-sub {
     color: #6b7280 !important;
 }
 
-[data-theme="dark"] .admin-dashboard-page .sidebar-brand-sub {
+[data-theme="dark"] .admin-dashboard-page .sidebar-brand-sub,
+[data-theme="dark"] .company-dashboard-page .sidebar-brand-sub {
     color: #94a3b8 !important;
 }
 
 [data-theme="light"] .admin-dashboard-page .sidebar .nav-link .nav-icon,
-[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-toggle .nav-icon {
-    background: rgba(37, 99, 235, 0.08) !important;
-    color: #2563eb !important;
-    border-color: rgba(37, 99, 235, 0.22) !important;
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link-toggle .nav-icon,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link .nav-icon,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link-toggle .nav-icon {
+    background: rgba(15, 118, 110, 0.08) !important;
+    color: #0F766E !important;
+    border-color: rgba(15, 118, 110, 0.22) !important;
 }
 
 [data-theme="light"] .admin-dashboard-page .sidebar .nav-link:hover .nav-icon,
-[data-theme="light"] .admin-dashboard-page .sidebar .nav-link.active .nav-icon {
-    background: rgba(37, 99, 235, 0.16) !important;
-    border-color: rgba(37, 99, 235, 0.4) !important;
+[data-theme="light"] .admin-dashboard-page .sidebar .nav-link.active .nav-icon,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link:hover .nav-icon,
+[data-theme="light"] .company-dashboard-page .sidebar .nav-link.active .nav-icon {
+    background: rgba(15, 118, 110, 0.16) !important;
+    border-color: rgba(15, 118, 110, 0.4) !important;
+}
+
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link .nav-icon,
+[data-theme="dark"] .admin-dashboard-page .sidebar .nav-link-toggle .nav-icon,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link .nav-icon,
+[data-theme="dark"] .company-dashboard-page .sidebar .nav-link-toggle .nav-icon {
+    color: #2DD4BF !important;
+    background: rgba(45, 212, 191, 0.12) !important;
+    border-color: rgba(45, 212, 191, 0.28) !important;
 }
 
 .sidebar .nav-link,
 .sidebar .nav-link-toggle,
 .sidebar .nav-link-sub {
-    color: rgba(233, 245, 255, 0.88);
+    color: #374151;
 }
 
 .sidebar .nav-section-title {
-    border-right-color: rgba(139, 92, 246, 0.6);
+    border-right-color: rgba(15, 118, 110, 0.65);
 }
 
 .sidebar .nav-link:hover,
@@ -132,30 +193,30 @@
 .sidebar .nav-link-toggle:hover,
 .sidebar .nav-link-sub:hover,
 .sidebar .nav-link-sub.active {
-    border-right-color: rgba(139, 92, 246, 0.9);
+    border-right-color: rgba(15, 118, 110, 0.95);
 }
 
 .sidebar .nav-link .nav-icon,
 .sidebar .nav-link-toggle .nav-icon,
 .sidebar .sidebar-toggle-btn {
-    background: rgba(139, 92, 246, 0.14);
-    color: #e8f1ff;
-    border-color: rgba(139, 92, 246, 0.3);
+    background: rgba(15, 118, 110, 0.08);
+    color: #0F766E;
+    border-color: rgba(15, 118, 110, 0.22);
 }
 
 .sidebar .nav-link:hover .nav-icon,
 .sidebar .nav-link.active .nav-icon,
 .sidebar .nav-link-toggle:hover .nav-icon {
-    background: rgba(139, 92, 246, 0.24);
-    border-color: rgba(139, 92, 246, 0.5);
+    background: rgba(15, 118, 110, 0.16);
+    border-color: rgba(15, 118, 110, 0.4);
 }
 
 /* Keep header/cards identity consistent between roles */
 .header {
     border-bottom-color: var(--brand-glass-border);
     background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.86)),
-        radial-gradient(640px 180px at 100% -40%, rgba(139, 92, 246, 0.12), transparent 60%);
+        linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(244, 247, 251, 0.9)),
+        radial-gradient(640px 180px at 100% -40%, rgba(15, 118, 110, 0.1), transparent 60%);
     backdrop-filter: blur(10px);
 }
 
@@ -168,19 +229,20 @@
 }
 
 .card:hover {
-    border-color: rgba(15, 107, 255, 0.25);
+    border-color: rgba(15, 118, 110, 0.28);
     box-shadow: var(--brand-shadow-hover);
     transform: translateY(-2px);
 }
 
 .card-header {
-    background: linear-gradient(180deg, rgba(15, 107, 255, 0.06), rgba(15, 107, 255, 0.01));
+    background: linear-gradient(180deg, rgba(15, 118, 110, 0.06), rgba(15, 118, 110, 0.01));
     border-bottom: 1px solid var(--brand-glass-border);
 }
 
 .btn-primary {
-    background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-deep) 100%);
+    background: var(--btn-primary-bg, #0F766E);
     border: none;
+    color: var(--text-on-primary, #fff) !important;
 }
 
 .btn {
@@ -193,12 +255,12 @@
 }
 
 .table thead th {
-    background: linear-gradient(180deg, rgba(15, 107, 255, 0.08), rgba(15, 107, 255, 0.02));
+    background: linear-gradient(180deg, rgba(15, 118, 110, 0.08), rgba(15, 118, 110, 0.02));
     border-bottom-color: var(--brand-glass-border);
 }
 
 .table tbody tr:hover {
-    background: rgba(15, 107, 255, 0.055);
+    background: rgba(15, 118, 110, 0.05);
 }
 
 .status-badge,
@@ -225,12 +287,12 @@
 [data-theme="dark"] .header {
     background:
         linear-gradient(180deg, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.9)),
-        radial-gradient(640px 180px at 100% -40%, rgba(96, 165, 250, 0.14), transparent 60%);
+        radial-gradient(640px 180px at 100% -40%, rgba(45, 212, 191, 0.14), transparent 60%);
 }
 
 .sidebar .sidebar-logo {
     background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-accent) 100%);
-    box-shadow: 0 10px 20px rgba(15, 107, 255, 0.35);
+    box-shadow: 0 10px 20px rgba(15, 118, 110, 0.35);
 }
 
 .sidebar .sidebar-brand-name {
@@ -254,7 +316,7 @@
 
 .header-btn:hover,
 .header-user:hover {
-    border-color: rgba(15, 107, 255, 0.3);
+    border-color: rgba(15, 118, 110, 0.3);
 }
 
 .header {
@@ -323,39 +385,32 @@
     display: block;
 }
 
-/* Role-based subtle accents (same brand DNA) */
-.role-system-admin {
-    --role-accent: #2563eb;
-}
-
-.role-company-admin {
-    --role-accent: #0f6bff;
-}
-
-.role-company-employee {
-    --role-accent: #0ea5a4;
-}
-
-.role-client-portal {
-    --role-accent: #8b5cf6;
-}
-
+/* Role accents — نفس BrandKit لجميع الأدوار */
+.role-system-admin,
+.role-company-admin,
+.role-company-employee,
+.role-client-portal,
 .role-collection-point {
-    --role-accent: #f59e0b;
+    --role-accent: #0F766E;
 }
 
 .role-system-admin .sidebar.sidebar-pro .nav-link.active,
-.role-system-admin .sidebar.sidebar-pro .nav-link-sub.active,
 .role-company-admin .sidebar.sidebar-pro .nav-link.active,
-.role-company-admin .sidebar.sidebar-pro .nav-link-sub.active,
 .role-company-employee .sidebar.sidebar-pro .nav-link.active,
-.role-company-employee .sidebar.sidebar-pro .nav-link-sub.active,
 .role-client-portal .sidebar.sidebar-pro .nav-link.active,
-.role-client-portal .sidebar.sidebar-pro .nav-link-sub.active,
-.role-collection-point .sidebar.sidebar-pro .nav-link.active,
-.role-collection-point .sidebar.sidebar-pro .nav-link-sub.active {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--role-accent) 28%, transparent), rgba(139, 92, 246, 0.16));
+.role-collection-point .sidebar.sidebar-pro .nav-link.active {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--role-accent) 28%, transparent), rgba(15, 118, 110, 0.18));
     border-inline-end-color: var(--role-accent);
+}
+
+.role-system-admin .sidebar.sidebar-pro .nav-link-sub.active,
+.role-company-admin .sidebar.sidebar-pro .nav-link-sub.active,
+.role-company-employee .sidebar.sidebar-pro .nav-link-sub.active,
+.role-client-portal .sidebar.sidebar-pro .nav-link-sub.active,
+.role-collection-point .sidebar.sidebar-pro .nav-link-sub.active {
+    background: color-mix(in srgb, var(--role-accent) 12%, transparent);
+    border-inline-end-color: var(--role-accent);
+    box-shadow: none;
 }
 
 .role-system-admin .sidebar .nav-link .nav-icon,
@@ -403,10 +458,14 @@
     border-radius: 14px;
 }
 
-.sidebar.sidebar-pro .nav-link.active,
-.sidebar.sidebar-pro .nav-link-sub.active {
-    background: linear-gradient(135deg, rgba(15, 107, 255, 0.24), rgba(139, 92, 246, 0.22));
+.sidebar.sidebar-pro .nav-link.active {
+    background: linear-gradient(135deg, rgba(15, 118, 110, 0.24), rgba(15, 118, 110, 0.22));
     box-shadow: inset 0 0 0 1px rgba(191, 219, 254, 0.26);
+}
+
+.sidebar.sidebar-pro .nav-link-sub.active {
+    background: rgba(15, 118, 110, 0.14);
+    box-shadow: none;
 }
 
 .sidebar.sidebar-pro .nav-section-title {
@@ -415,9 +474,15 @@
 }
 
 [data-theme="light"] .admin-dashboard-page .sidebar.sidebar-pro .nav-link.active,
-[data-theme="light"] .admin-dashboard-page .sidebar.sidebar-pro .nav-link-sub.active {
-    background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(6, 182, 212, 0.12)) !important;
-    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.2);
+[data-theme="light"] .company-dashboard-page .sidebar.sidebar-pro .nav-link.active {
+    background: linear-gradient(135deg, rgba(15, 118, 110, 0.12), rgba(15, 118, 110, 0.12)) !important;
+    box-shadow: inset 0 0 0 1px rgba(15, 118, 110, 0.2);
+}
+
+[data-theme="light"] .admin-dashboard-page .sidebar.sidebar-pro .nav-link-sub.active,
+[data-theme="light"] .company-dashboard-page .sidebar.sidebar-pro .nav-link-sub.active {
+    background: rgba(15, 118, 110, 0.1) !important;
+    box-shadow: none !important;
 }
 
 /* AccessDenied page visual language */
@@ -440,8 +505,8 @@
     position: absolute;
     inset: 0;
     background:
-        radial-gradient(520px 180px at 100% -40%, rgba(139, 92, 246, 0.16), transparent 58%),
-        radial-gradient(520px 180px at 0% 0%, rgba(15, 107, 255, 0.14), transparent 56%);
+        radial-gradient(520px 180px at 100% -40%, rgba(15, 118, 110, 0.16), transparent 58%),
+        radial-gradient(520px 180px at 0% 0%, rgba(15, 118, 110, 0.14), transparent 56%);
     pointer-events: none;
 }
 
@@ -455,8 +520,8 @@
     justify-content: center;
     font-size: 2rem;
     color: var(--brand-primary);
-    background: rgba(15, 107, 255, 0.1);
-    border: 1px solid rgba(15, 107, 255, 0.22);
+    background: rgba(15, 118, 110, 0.1);
+    border: 1px solid rgba(15, 118, 110, 0.22);
 }
 
 .access-denied-code {
@@ -476,8 +541,8 @@
     gap: 0.2rem;
     padding: 0.5rem 0.8rem;
     border-radius: 999px;
-    background: rgba(15, 107, 255, 0.06);
-    border: 1px solid rgba(15, 107, 255, 0.16);
+    background: rgba(15, 118, 110, 0.06);
+    border: 1px solid rgba(15, 118, 110, 0.16);
     font-size: 0.85rem;
 }
 
@@ -489,8 +554,8 @@
     border-radius: 20px;
     border: 1px solid var(--brand-glass-border);
     background:
-        radial-gradient(900px 220px at 100% -20%, rgba(139, 92, 246, 0.2), transparent 55%),
-        radial-gradient(900px 220px at 0% 0%, rgba(15, 107, 255, 0.18), transparent 52%),
+        radial-gradient(900px 220px at 100% -20%, rgba(15, 118, 110, 0.2), transparent 55%),
+        radial-gradient(900px 220px at 0% 0%, rgba(15, 118, 110, 0.18), transparent 52%),
         linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72));
     box-shadow: var(--brand-shadow-soft);
     padding: 1rem 1.1rem;
@@ -501,8 +566,8 @@
 [data-theme="dark"] .page-content .sys-hero,
 [data-theme="dark"] .page-content .brand-hero {
     background:
-        radial-gradient(900px 220px at 100% -20%, rgba(139, 92, 246, 0.24), transparent 55%),
-        radial-gradient(900px 220px at 0% 0%, rgba(96, 165, 250, 0.22), transparent 52%),
+        radial-gradient(900px 220px at 100% -20%, rgba(15, 118, 110, 0.24), transparent 55%),
+        radial-gradient(900px 220px at 0% 0%, rgba(45, 212, 191, 0.22), transparent 52%),
         linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(30, 41, 59, 0.84));
 }
 
@@ -529,7 +594,7 @@
     justify-content: center;
     border-radius: 12px;
     margin-left: 0.35rem;
-    background: linear-gradient(135deg, rgba(15, 107, 255, 0.14), rgba(139, 92, 246, 0.18));
+    background: linear-gradient(135deg, rgba(15, 118, 110, 0.14), rgba(15, 118, 110, 0.18));
     color: var(--brand-primary);
 }
 
@@ -559,8 +624,8 @@
 
 .page-content .nav-tabs .nav-link:hover {
     color: var(--brand-primary);
-    border-color: rgba(15, 107, 255, 0.24);
-    background: rgba(15, 107, 255, 0.08);
+    border-color: rgba(15, 118, 110, 0.24);
+    background: rgba(15, 118, 110, 0.08);
 }
 
 .page-content .nav-tabs .nav-link.active {
@@ -568,7 +633,7 @@
     font-weight: 700;
     border-color: transparent;
     background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-accent) 100%);
-    box-shadow: 0 10px 22px rgba(15, 107, 255, 0.22);
+    box-shadow: 0 10px 22px rgba(15, 118, 110, 0.22);
 }
 
 .page-content .tab-content {
@@ -711,8 +776,8 @@
     border-radius: 20px !important;
     border: 1px solid var(--brand-glass-border) !important;
     background:
-        radial-gradient(900px 220px at 100% -20%, rgba(139, 92, 246, 0.2), transparent 55%),
-        radial-gradient(900px 220px at 0% 0%, rgba(15, 107, 255, 0.18), transparent 52%),
+        radial-gradient(900px 220px at 100% -20%, rgba(15, 118, 110, 0.2), transparent 55%),
+        radial-gradient(900px 220px at 0% 0%, rgba(15, 118, 110, 0.18), transparent 52%),
         linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72)) !important;
     box-shadow: var(--brand-shadow-soft) !important;
     padding: 1.2rem 1.3rem !important;
@@ -723,8 +788,8 @@
 [data-theme="dark"] .page-content > .client-portal > .welcome-section,
 [data-theme="dark"] .page-content > div > .page-header:first-child {
     background:
-        radial-gradient(900px 220px at 100% -20%, rgba(139, 92, 246, 0.24), transparent 55%),
-        radial-gradient(900px 220px at 0% 0%, rgba(96, 165, 250, 0.22), transparent 52%),
+        radial-gradient(900px 220px at 100% -20%, rgba(15, 118, 110, 0.24), transparent 55%),
+        radial-gradient(900px 220px at 0% 0%, rgba(45, 212, 191, 0.22), transparent 52%),
         linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(30, 41, 59, 0.84)) !important;
 }
 
@@ -746,7 +811,7 @@
 .stats-card:hover,
 .page-content .emp-dashboard .stat-card:hover,
 .page-content .client-portal .stat-card:hover {
-    border-color: rgba(15, 107, 255, 0.25) !important;
+    border-color: rgba(15, 118, 110, 0.25) !important;
     box-shadow: var(--brand-shadow-hover) !important;
     transform: translateY(-2px) !important;
 }
@@ -768,7 +833,7 @@
 
 .stat-icon[style],
 .page-content .emp-dashboard .stat-icon[style] {
-    background: rgba(15, 107, 255, 0.14) !important;
+    background: rgba(15, 118, 110, 0.14) !important;
     color: var(--brand-primary) !important;
 }
 
@@ -785,13 +850,22 @@
 
 .btn-primary,
 .page-content .btn-primary {
-    background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-deep) 100%) !important;
+    background: var(--btn-primary-bg, #0F766E) !important;
     border: none !important;
-    box-shadow: 0 8px 18px rgba(15, 107, 255, 0.18) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    text-shadow: none !important;
+    box-shadow: 0 8px 18px rgba(15, 118, 110, 0.22) !important;
 }
 
-.btn-primary:hover {
-    box-shadow: 0 12px 24px rgba(15, 107, 255, 0.28) !important;
+.btn-primary:hover,
+.page-content .btn-primary:hover,
+a.btn-primary:hover {
+    background: var(--btn-primary-bg-hover, #0D5F59) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    text-shadow: none !important;
+    box-shadow: 0 12px 24px rgba(15, 118, 110, 0.3) !important;
     transform: translateY(-1px) !important;
 }
 
@@ -800,7 +874,7 @@
 .emp-dashboard .table thead th,
 .client-portal .table thead th,
 .table.table-hover thead th {
-    background: linear-gradient(180deg, rgba(15, 107, 255, 0.08), rgba(15, 107, 255, 0.02)) !important;
+    background: linear-gradient(180deg, rgba(15, 118, 110, 0.08), rgba(15, 118, 110, 0.02)) !important;
     border-bottom: 1px solid var(--brand-glass-border) !important;
     font-weight: 700 !important;
     letter-spacing: 0.12px !important;
@@ -811,7 +885,7 @@
 .emp-dashboard .table tbody tr:hover,
 .client-portal .table tbody tr:hover,
 .table.table-hover tbody tr:hover {
-    background: rgba(15, 107, 255, 0.055) !important;
+    background: rgba(15, 118, 110, 0.055) !important;
     transition: background 0.15s ease !important;
 }
 
@@ -837,10 +911,10 @@
 .action-btn:hover,
 .emp-dashboard .quick-link:hover,
 .client-portal .action-btn:hover {
-    background: rgba(15, 107, 255, 0.06) !important;
+    background: rgba(15, 118, 110, 0.06) !important;
     transform: translateY(-1px) !important;
     box-shadow: var(--brand-shadow-hover) !important;
-    border-color: rgba(15, 107, 255, 0.24) !important;
+    border-color: rgba(15, 118, 110, 0.24) !important;
 }
 
 /* 7) Spacing rhythm parity */
@@ -918,6 +992,188 @@
 .badge-info,
 .badge.bg-info {
     background: rgba(33, 150, 243, 0.12) !important;
-    color: #1976d2 !important;
+    color: #0F766E !important;
     border-color: rgba(33, 150, 243, 0.24) !important;
+}
+
+/* الملاحظات والتنبيهات والنص الثانوي في الوضع الداكن */
+[data-theme="dark"] .page-content :is(
+    .text-muted,
+    .text-secondary,
+    .text-body-secondary,
+    .form-text,
+    .nm-panel__hint,
+    [class*="note"],
+    [class*="-hint"],
+    .alert
+) {
+    color: #f1f5f9 !important;
+}
+
+[data-theme="dark"] .page-content :is([class*="note"], [class*="-hint"], .alert) :is(
+    p,
+    li,
+    span:not(.badge):not(.btn),
+    small,
+    strong,
+    em,
+    div,
+    dt,
+    dd,
+    label,
+    h1, h2, h3, h4, h5, h6
+) {
+    color: #f1f5f9 !important;
+}
+
+/* Tenant company brand (client + employee sidebars) — logo + name inline */
+.admin-dashboard-page .sidebar.sidebar-pro .client-portal-sidebar-header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+}
+
+.tenant-company-brand.client-portal-network-brand {
+    display: block;
+    padding: 0.4rem 0.5rem;
+    border-radius: 0.55rem;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.tenant-company-brand__row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.tenant-company-brand .client-portal-network-logo-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tenant-company-brand .client-portal-network-logo {
+    max-height: 36px;
+    max-width: 42px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+.tenant-company-brand__text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tenant-company-brand .client-portal-network-name {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: start;
+    color: rgba(255, 255, 255, 0.98);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tenant-company-brand .tenant-company-portal-label {
+    color: rgba(255, 255, 255, 0.82) !important;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0;
+}
+
+.tenant-company-brand .client-portal-network-icon-fallback {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 0.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.95);
+    font-size: 0.95rem;
+}
+
+.sidebar.collapsed .tenant-company-brand__text {
+    display: none !important;
+}
+
+.sidebar.collapsed .tenant-company-brand.client-portal-network-brand {
+    padding: 0.3rem;
+}
+
+.sidebar.collapsed .tenant-company-brand__row {
+    justify-content: center;
+}
+
+.sidebar.collapsed .tenant-company-brand .client-portal-network-logo {
+    max-height: 28px;
+    max-width: 28px;
+}
+
+.sidebar.collapsed .tenant-company-brand .client-portal-network-icon-fallback {
+    width: 28px;
+    height: 28px;
+    font-size: 0.85rem;
+}
+
+/* Powered-by footer for client + employee portals — compact inline credit */
+.app-footer.app-footer--powered {
+    padding: 0.55rem 1rem;
+    min-height: 0;
+}
+
+.app-footer-powered {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem 0.55rem;
+}
+
+.app-footer-powered .rt-brand-block {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.app-footer-powered__text {
+    margin: 0;
+    color: var(--text-muted, #64748b);
+    font-size: 0.72rem;
+    line-height: 1.35;
+    text-align: start;
+}
+
+.app-footer-powered__brand {
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: var(--text-muted, #475569);
+}
+
+.app-footer-powered__sep {
+    margin-inline: 0.35rem;
+    color: var(--text-muted, #94a3b8);
+    opacity: 0.7;
+}
+
+.app-footer-powered__copy {
+    color: var(--text-muted, #94a3b8);
+    font-size: inherit;
+    white-space: nowrap;
 }

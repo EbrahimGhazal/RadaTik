@@ -101,6 +101,15 @@
                         <span class="cp-desk-network-cta">
                             <i class="fas fa-search-dollar"></i> بحث وتسديد
                         </span>
+                        <a class="cp-desk-network-pdf"
+                           href="@Url.RouteUrl("collectionPoint-actions", new { action = "ExportCompanyPdf", id = net.Id, range = "month" })"
+                           target="_blank"
+                           rel="noopener"
+                           title="تصدير PDF لهذه الشركة (من أول الشهر لليوم)"
+                           aria-label="تصدير PDF لشركة @net.Name"
+                           onclick="event.stopPropagation();">
+                            <i class="fas fa-file-pdf"></i> PDF
+                        </a>
                     </div>
                     index++;
                 }
@@ -186,7 +195,13 @@
             <div class="modal-body">
                 <div class="collect-search-bar mb-3">
                     <div class="input-group input-group-lg">
-                        <input type="text" id="searchQuery" class="form-control" placeholder="اسم المستخدم، الاسم، رقم المشترك أو الجوال" autofocus />
+                        <input type="text"
+                               id="searchQuery"
+                               class="form-control"
+                               placeholder="اسم المستخدم، الاسم، رقم المشترك أو الجوال"
+                               inputmode="search"
+                               autocomplete="off"
+                               enterkeyhint="search" />
                         <button type="button" id="btnSearch" class="btn btn-primary">
                             <i class="fas fa-search"></i> بحث
                         </button>
@@ -213,11 +228,12 @@
             </div>
             <div class="modal-body">
                 <p id="confirmPayMessage"></p>
-                <p class="text-muted small mb-0">سيتم حسم المبلغ من رصيد نقطة التحصيل وتجديد اشتراك المشترك لمدة شهر كامل.</p>
+                <p class="text-muted small mb-0">سيتم حسم المبلغ من رصيد نقطة التحصيل وتجديد الاشتراك حسب الأشهر المستحقة (شهر واحد أو المتأخرات إن وُجدت).</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
-                <form id="confirmPayForm" method="post" asp-area="CollectionPoint" asp-controller="CollectionPoint" asp-action="PayBill" class="d-inline">
+                <form id="confirmPayForm" method="post" asp-area="CollectionPoint" asp-controller="CollectionPoint" asp-action="PayBill" class="d-inline"
+                      onsubmit="var b=this.querySelector('[type=submit]'); if(b){ if(b.dataset.busy==='1'){return false;} b.dataset.busy='1'; b.disabled=true; b.textContent='جاري التسديد...'; }">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="clientId" id="confirmPayClientId" />
                     <button type="submit" class="btn btn-success btn-lg">تأكيد وتسديد</button>
@@ -236,10 +252,35 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         var currentNetworkId = null;
-        var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
-        var confirmPayModal = new bootstrap.Modal(document.getElementById('confirmPayModal'));
+        var searchModalEl = document.getElementById('searchModal');
+        var confirmPayModalEl = document.getElementById('confirmPayModal');
+        // انقل المودالات إلى body حتى لا تغطيها طبقة backdrop بسبب stacking داخل الصفحة
+        if (searchModalEl && searchModalEl.parentElement !== document.body) {
+            document.body.appendChild(searchModalEl);
+        }
+        if (confirmPayModalEl && confirmPayModalEl.parentElement !== document.body) {
+            document.body.appendChild(confirmPayModalEl);
+        }
+        var searchModal = new bootstrap.Modal(searchModalEl);
+        var confirmPayModal = new bootstrap.Modal(confirmPayModalEl);
+        var searchInput = document.getElementById('searchQuery');
         var resultsEl = document.getElementById('searchResults');
         var detailsBaseUrl = '@Url.Action("ClientDetails", "CollectionPoint", new { area = "CollectionPoint" })';
+
+        function focusSearchInput() {
+            if (!searchInput) return;
+            try {
+                searchInput.focus({ preventScroll: true });
+            } catch (_) {
+                searchInput.focus();
+            }
+            try {
+                var len = searchInput.value.length;
+                searchInput.setSelectionRange(len, len);
+            } catch (_) { }
+        }
+
+        searchModalEl.addEventListener('shown.bs.modal', focusSearchInput);
 
         function escapeHtml(value) {
             return String(value == null ? '' : value)
@@ -273,10 +314,9 @@
         function openNetworkSearch(card) {
             currentNetworkId = parseInt(card.dataset.networkId, 10);
             document.getElementById('modalNetworkName').textContent = card.dataset.networkName || '';
-            document.getElementById('searchQuery').value = '';
+            searchInput.value = '';
             renderStatus('', 'fas fa-search', 'أدخل كلمة البحث ثم اضغط بحث لعرض بطاقة المشترك');
             searchModal.show();
-            setTimeout(function() { document.getElementById('searchQuery').focus(); }, 300);
         }
 
         function renderClientCard(c) {
@@ -306,12 +346,22 @@
                 ? ('<a href="tel:' + escapeHtml(phone.replace(/\s+/g, '')) + '">' + escapeHtml(phone) + '</a>')
                 : '—';
             var speed = c.profileDownloadSpeedDisplay ? ' · ' + c.profileDownloadSpeedDisplay : '';
+            var renewedThisMonth = !!c.isRenewedThisMonth;
+            var renewedBadge = renewedThisMonth
+                ? '<span class="collect-client-card__renewed"><i class="fas fa-check-circle"></i> مجدّد هذا الشهر</span>'
+                : '';
+            var lastRenewal = c.lastRenewalDate
+                ? new Date(c.lastRenewalDate).toLocaleDateString('en-CA')
+                : '—';
+            var unrenewedMonthNames = c.unrenewedMonthNames || '';
+            var accountEnabled = !!c.accountEnabled;
+            var liveLabel = c.liveConnectionLabel || (c.isLiveConnected ? 'متصل' : 'غير متاح');
 
-            return '<article class="collect-client-card' + (overdue ? ' collect-client-card--overdue' : '') + '">' +
+            return '<article class="collect-client-card' + (overdue ? ' collect-client-card--overdue' : '') + (renewedThisMonth ? ' collect-client-card--renewed' : '') + '">' +
                 '<header class="collect-client-card__head">' +
                     '<div class="collect-client-card__avatar">' + escapeHtml(firstLetter(fullName)) + '</div>' +
                     '<div class="collect-client-card__identity">' +
-                        '<h3 class="collect-client-card__name">' + escapeHtml(fullName) + '</h3>' +
+                        '<h3 class="collect-client-card__name">' + escapeHtml(fullName) + ' ' + renewedBadge + '</h3>' +
                         '<p class="collect-client-card__username">@@' + escapeHtml(c.userName || '—') + '</p>' +
                     '</div>' +
                     '<span class="collect-client-card__badge ' + badgeClass + '">' + badgeText + '</span>' +
@@ -321,6 +371,10 @@
                     '<div><dt>الجوال</dt><dd>' + phoneHtml + '</dd></div>' +
                     '<div><dt>الباقة</dt><dd>' + escapeHtml((c.profileName || '—') + speed) + '</dd></div>' +
                     '<div><dt>سعر الشهر</dt><dd>' + escapeHtml(formatMoney(totalPrice, unit, 2)) + '</dd></div>' +
+                    '<div><dt>الأشهر غير المجددة</dt><dd>' + escapeHtml(unrenewedMonthNames || '—') + '</dd></div>' +
+                    '<div><dt>آخر تجديد</dt><dd>' + escapeHtml(lastRenewal) + '</dd></div>' +
+                    '<div><dt>الحساب</dt><dd>' + escapeHtml(accountEnabled ? 'مفعل' : 'معطل') + '</dd></div>' +
+                    '<div><dt>الاتصال</dt><dd>' + escapeHtml(liveLabel) + '</dd></div>' +
                 '</dl>' +
                 '<div class="collect-client-card__due">' +
                     '<div>' +
@@ -370,9 +424,16 @@
             confirmPayModal.show();
         });
 
+        var isPlatformWide = @(Model.IsPlatformWide ? "true" : "false");
+
         function doSearch() {
             if (!currentNetworkId) return;
-            var q = document.getElementById('searchQuery').value.trim();
+            var q = searchInput.value.trim();
+            if (isPlatformWide && q.length < 3) {
+                renderStatus('', 'fas fa-keyboard', 'اكتب 3 أحرف على الأقل للبحث');
+                focusSearchInput();
+                return;
+            }
             renderStatus('', 'fas fa-spinner fa-spin', 'جاري البحث...');
 
             var url = '@Url.Action("SearchClients", "CollectionPoint", new { area = "CollectionPoint" })'
@@ -388,22 +449,26 @@
                 .then(function(payload) {
                     if (payload && payload.error === 'company_frozen') {
                         renderStatus('error', 'fas fa-snowflake', payload.message || 'الشركة مجمّدة ولا يمكن العمل عليها');
+                        focusSearchInput();
                         return;
                     }
                     var items = Array.isArray(payload) ? payload : [];
                     if (items.length === 0) {
                         renderStatus('', 'fas fa-inbox', 'لا توجد نتائج مطابقة');
+                        focusSearchInput();
                         return;
                     }
                     resultsEl.innerHTML = items.map(renderClientCard).join('');
+                    focusSearchInput();
                 })
                 .catch(function() {
                     renderStatus('error', 'fas fa-exclamation-circle', 'حدث خطأ أثناء البحث');
+                    focusSearchInput();
                 });
         }
 
         document.getElementById('btnSearch').addEventListener('click', doSearch);
-        document.getElementById('searchQuery').addEventListener('keypress', function(e) {
+        searchInput.addEventListener('keydown', function(e) {
             if (e.key === 'Enter') { e.preventDefault(); doSearch(); }
         });
     });

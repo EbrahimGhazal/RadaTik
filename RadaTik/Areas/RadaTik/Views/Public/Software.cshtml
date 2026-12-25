@@ -1,0 +1,65 @@
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = PublicSeo.TitleFor("Software");
+    ViewData["MetaDescription"] = PublicSeo.DescriptionFor("Software");
+    var faqs = PublicSeo.FaqsFor("Software");
+}
+
+<link rel="stylesheet" href="~/css/radatik-public-article.css" asp-append-version="true" />
+
+<section class="rt-page-hero">
+    <h1>برمجة مواقع وتطبيقات في اللاذقية</h1>
+    <p>
+        نصمّم ونبرمج مواقع الشركات والمنصات التشغيلية وتطبيقات أندرويد.
+        منصة RadaTik نفسها مثال على هذا العمل: بوابات للمدير والموظف والمشترك ونقطة التحصيل.
+    </p>
+</section>
+
+<section class="rt-article">
+    <div class="rt-article-inner">
+        <article class="rt-article-block">
+            <h2>ماذا ننفّذ؟</h2>
+            <div class="rt-article-grid">
+                <div class="rt-article-card">
+                    <strong>مواقع شركات</strong>
+                    <span>صفحات تعريف وخدمات وتواصل بهوية واضحة وقابلة للفهرسة.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>منصات تشغيل</strong>
+                    <span>بوابات وصلاحيات ولوحات يومية للشركات التي تحتاج نظاماً لا صفحة فقط.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>تطبيقات أندرويد</strong>
+                    <span>تطبيقات حسب الدور كما في تطبيقات المشترك والتحصيل والموظف ومدير الشركة.</span>
+                </div>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>كيف نبدأ مشروعاً؟</h2>
+            <p>
+                نحتاج وصفاً مختصراً للجمهور، الصفحات أو الشاشات المطلوبة، ومن سيدير المحتوى بعد الإطلاق.
+                بعدها نحدد النطاق والمدة. للتواصل استخدم صفحة الاتصال أو خدمة العملاء @PublicSeo.CustomerSupportPhone.LocalDisplay.
+            </p>
+            <p>@PublicSeo.NapSummaryAr</p>
+            <div class="rt-article-links">
+                <a href="@Url.Action("Contact", "Public", new { area = "RadaTik" })"><i class="fas fa-paper-plane"></i> اطلب مشروعاً</a>
+                <a href="@Url.Action("Apps", "Public", new { area = "RadaTik" })"><i class="fas fa-mobile-alt"></i> تطبيقات RadaTik</a>
+                <a href="@Url.Action("Services", "Public", new { area = "RadaTik" })"><i class="fas fa-cubes"></i> منصة التشغيل</a>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>أسئلة شائعة</h2>
+            <div class="rt-faq-list">
+                @foreach (var faq in faqs)
+                {
+                    <details>
+                        <summary>@faq.Question</summary>
+                        <p>@faq.Answer</p>
+                    </details>
+                }
+            </div>
+        </article>
+    </div>
+</section>

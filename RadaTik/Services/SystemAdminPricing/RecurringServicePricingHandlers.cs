@@ -29,6 +29,11 @@ public static class RecurringPricingHandlerKeys
     public const string Clients = "Clients";
     public const string Users = "Users";
     public const string SpeedProfiles = "SpeedProfiles";
+    public const string Warehouse = "Warehouse";
+    public const string MoneyDiary = "MoneyDiary";
+    public const string Payroll = "Payroll";
+    public const string Erp = "Erp";
+    public const string MikroTikProgramming = "MikroTikProgramming";
 }
 
 public interface IRecurringServicePricingHandler
@@ -311,4 +316,87 @@ public sealed class SpeedProfileRecurringPricingHandler : RecurringServicePricin
     protected override string InitialNote => "تسعير إضافة بروفايل/سرعة جديدة.";
     protected override string RenewalNote => "تجديد دوري لخدمة السرعات/البروفايلات لكل وحدة.";
     protected override string LogName => "speed profiles";
+}
+
+public sealed class WarehouseRecurringPricingHandler : RecurringServicePricingHandlerBase
+{
+    public WarehouseRecurringPricingHandler(ApplicationDbContext db, ILogger<WarehouseRecurringPricingHandler> logger) : base(db, logger) { }
+    public override string HandlerKey => RecurringPricingHandlerKeys.Warehouse;
+    protected override string FeatureKey => FeatureKeys.Warehouse;
+    protected override PricingChargeUnit ChargeUnit => PricingChargeUnit.PerNetwork;
+    protected override string ServiceDisplayName => "المستودع";
+    protected override string InitialNote => "تسعير تفعيل وحدة المستودع للشركة (لكل شبكة).";
+    protected override string RenewalNote => "تجديد دوري لوحدة المستودع لكل شبكة.";
+    protected override string LogName => "warehouse";
+}
+
+public sealed class MoneyDiaryRecurringPricingHandler : RecurringServicePricingHandlerBase
+{
+    public MoneyDiaryRecurringPricingHandler(ApplicationDbContext db, ILogger<MoneyDiaryRecurringPricingHandler> logger) : base(db, logger) { }
+    public override string HandlerKey => RecurringPricingHandlerKeys.MoneyDiary;
+    protected override string FeatureKey => FeatureKeys.MoneyDiary;
+    protected override PricingChargeUnit ChargeUnit => PricingChargeUnit.PerNetwork;
+    protected override string ServiceDisplayName => "دفتر الإيراد والمصروف";
+    protected override string InitialNote => "تسعير تفعيل دفتر الإيراد والمصروف للشركة (لكل شبكة).";
+    protected override string RenewalNote => "تجديد دوري لدفتر الإيراد والمصروف لكل شبكة.";
+    protected override string LogName => "money diary";
+}
+
+public sealed class PayrollRecurringPricingHandler : RecurringServicePricingHandlerBase
+{
+    public PayrollRecurringPricingHandler(ApplicationDbContext db, ILogger<PayrollRecurringPricingHandler> logger) : base(db, logger) { }
+    public override string HandlerKey => RecurringPricingHandlerKeys.Payroll;
+    protected override string FeatureKey => FeatureKeys.Payroll;
+    protected override PricingChargeUnit ChargeUnit => PricingChargeUnit.PerNetwork;
+    protected override string ServiceDisplayName => "رواتب الموظفين";
+    protected override string InitialNote => "تسعير تفعيل وحدة رواتب الموظفين للشركة (لكل شبكة).";
+    protected override string RenewalNote => "تجديد دوري لوحدة رواتب الموظفين لكل شبكة.";
+    protected override string LogName => "payroll";
+}
+
+public sealed class ErpRecurringPricingHandler : RecurringServicePricingHandlerBase
+{
+    public ErpRecurringPricingHandler(ApplicationDbContext db, ILogger<ErpRecurringPricingHandler> logger) : base(db, logger) { }
+    public override string HandlerKey => RecurringPricingHandlerKeys.Erp;
+    protected override string FeatureKey => FeatureKeys.Erp;
+    protected override PricingChargeUnit ChargeUnit => PricingChargeUnit.PerNetwork;
+    protected override string ServiceDisplayName => "نظام ERP متكامل";
+    protected override string InitialNote => "تسعير تفعيل بوابة ERP المتكاملة للشركة (لكل شبكة).";
+    protected override string RenewalNote => "تجديد دوري لنظام ERP المتكامل لكل شبكة.";
+    protected override string LogName => "erp";
+}
+
+public sealed class MikroTikProgrammingRecurringPricingHandler : RecurringServicePricingHandlerBase
+{
+    public MikroTikProgrammingRecurringPricingHandler(ApplicationDbContext db, ILogger<MikroTikProgrammingRecurringPricingHandler> logger) : base(db, logger) { }
+    public override string HandlerKey => RecurringPricingHandlerKeys.MikroTikProgramming;
+    protected override string FeatureKey => FeatureKeys.MikroTikProgramming;
+    protected override PricingChargeUnit ChargeUnit => PricingChargeUnit.PerNetwork;
+    protected override string ServiceDisplayName => "برمجة MikroTik";
+    protected override string InitialNote => "تسعير تفعيل مولّد سكربتات RouterOS للشركة (لكل شبكة).";
+    protected override string RenewalNote => "تجديد دوري لخدمة برمجة MikroTik لكل شبكة.";
+    protected override string LogName => "mikrotik programming";
+}
+
+/// <summary>معالج تسعير دوري لدور موظف AI واحد (يُسجَّل مرة لكل دور عبر DI).</summary>
+public sealed class AiAgentRecurringPricingHandler : RecurringServicePricingHandlerBase
+{
+    private readonly AiAgentFeatureCatalog.Definition _definition;
+
+    public AiAgentRecurringPricingHandler(
+        ApplicationDbContext db,
+        ILogger<AiAgentRecurringPricingHandler> logger,
+        AiAgentFeatureCatalog.Definition definition)
+        : base(db, logger)
+    {
+        _definition = definition;
+    }
+
+    public override string HandlerKey => _definition.FeatureKey;
+    protected override string FeatureKey => _definition.FeatureKey;
+    protected override PricingChargeUnit ChargeUnit => PricingChargeUnit.PerNetwork;
+    protected override string ServiceDisplayName => _definition.DisplayName;
+    protected override string InitialNote => $"تسعير تفعيل {_definition.DisplayName} للشركة (لكل شبكة).";
+    protected override string RenewalNote => $"تجديد دوري لـ {_definition.DisplayName} لكل شبكة.";
+    protected override string LogName => _definition.FeatureKey;
 }

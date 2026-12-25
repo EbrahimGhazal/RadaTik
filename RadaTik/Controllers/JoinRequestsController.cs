@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using RadaTik.Constants;
 using RadaTik.Data;
 using RadaTik.Models;
+using RadaTik.Helpers;
 using RadaTik.Security;
 using System;
 using System.Linq;
@@ -47,10 +48,10 @@ namespace RadaTik.Controllers
                 return Forbid();
             }
 
-            IQueryable<JoinRequest> query = _context.JoinRequests
+            IQueryable<JoinRequest> query = await ScopeJoinRequestsAsync(_context.JoinRequests
                 .Include(j => j.RequestedProfile)
                 .Include(j => j.ProcessedByUser)
-                .AsQueryable();
+                .AsQueryable());
 
             if (type.HasValue)
             {
@@ -70,10 +71,11 @@ namespace RadaTik.Controllers
             ViewBag.SelectedStatus = status;
 
             // إحصائيات
-            ViewBag.PendingCount = await _context.JoinRequests.CountAsync(j => j.Status == JoinRequestStatus.Pending);
-            ViewBag.ClientRequestsCount = await _context.JoinRequests.CountAsync(j => j.RequestType == JoinRequestType.Client);
-            ViewBag.EmployeeRequestsCount = await _context.JoinRequests.CountAsync(j => j.RequestType == JoinRequestType.Employee);
-            ViewBag.NetworkAdminRequestsCount = await _context.JoinRequests.CountAsync(j => j.RequestType == JoinRequestType.NetworkAdministrator);
+            IQueryable<JoinRequest> scoped = await ScopeJoinRequestsAsync(_context.JoinRequests.AsQueryable());
+            ViewBag.PendingCount = await scoped.CountAsync(j => j.Status == JoinRequestStatus.Pending);
+            ViewBag.ClientRequestsCount = await scoped.CountAsync(j => j.RequestType == JoinRequestType.Client);
+            ViewBag.EmployeeRequestsCount = await scoped.CountAsync(j => j.RequestType == JoinRequestType.Employee);
+            ViewBag.NetworkAdminRequestsCount = await scoped.CountAsync(j => j.RequestType == JoinRequestType.NetworkAdministrator);
 
             return View(requests);
         }
@@ -88,7 +90,7 @@ namespace RadaTik.Controllers
                 .Include(j => j.ProcessedByUser)
                 .FirstOrDefaultAsync(j => j.Id == id);
 
-            if (request == null)
+            if (request == null || !await CanAccessJoinRequestAsync(request))
             {
                 return NotFound();
             }
@@ -97,6 +99,11 @@ namespace RadaTik.Controllers
             if (request.RequestType == JoinRequestType.NetworkAdministrator && !User.IsInRole(RoleNames.SystemAdministrator))
             {
                 return Forbid();
+            }
+
+            if (ShouldProcessInSystemAdminArea(request))
+            {
+                return RedirectToRoute("systemAdmin-joinRequests", new { action = nameof(Details), id });
             }
 
             return View(request);
@@ -110,7 +117,7 @@ namespace RadaTik.Controllers
         public async Task<IActionResult> UpdateStatus(int id, JoinRequestStatus status, string? adminNotes)
         {
             JoinRequest? request = await _context.JoinRequests.FindAsync(id);
-            if (request == null)
+            if (request == null || !await CanAccessJoinRequestAsync(request))
             {
                 return NotFound();
             }
@@ -119,6 +126,12 @@ namespace RadaTik.Controllers
             if (request.RequestType == JoinRequestType.NetworkAdministrator && !User.IsInRole(RoleNames.SystemAdministrator))
             {
                 return Forbid();
+            }
+
+            if (ShouldProcessInSystemAdminArea(request))
+            {
+                string? target = Url.RouteUrl("systemAdmin-joinRequests", new { action = nameof(UpdateStatus) });
+                return RedirectPreserveMethod(target ?? "/systemAdmin/JoinRequests/UpdateStatus");
             }
 
             ApplicationUser? currentUser = await _userManager.GetUserAsync(User);
@@ -247,6 +260,49 @@ namespace RadaTik.Controllers
             return $"Rt{Guid.NewGuid():N}"[..12] + "!";
         }
 
+        private async Task<IQueryable<JoinRequest>> ScopeJoinRequestsAsync(IQueryable<JoinRequest> query)
+        {
+            if (User.IsInRole(RoleNames.SystemAdministrator))
+            {
+                return query;
+            }
+
+            ApplicationUser? user = await _userManager.GetUserAsync(User);
+            List<Network> networks = await NetworkHelper.GetAvailableNetworksAsync(_context, user, _userManager);
+            HashSet<int> ids = networks.Select(n => n.Id).ToHashSet();
+            return query.Where(j =>
+                j.NetworkId != null &&
+                ids.Contains(j.NetworkId.Value) &&
+                j.RequestType != JoinRequestType.NetworkAdministrator &&
+                j.RequestType != JoinRequestType.CollectionPoint);
+        }
+
+        private async Task<bool> CanAccessJoinRequestAsync(JoinRequest request)
+        {
+            if (User.IsInRole(RoleNames.SystemAdministrator))
+            {
+                return true;
+            }
+
+            if (request.RequestType is JoinRequestType.NetworkAdministrator or JoinRequestType.CollectionPoint)
+            {
+                return false;
+            }
+
+            if (!request.NetworkId.HasValue)
+            {
+                return false;
+            }
+
+            ApplicationUser? user = await _userManager.GetUserAsync(User);
+            return await NetworkHelper.IsNetworkAccessibleAsync(HttpContext, _context, user, request.NetworkId.Value);
+        }
+
+        private bool ShouldProcessInSystemAdminArea(JoinRequest request) =>
+            User.IsInRole(RoleNames.SystemAdministrator) &&
+            (request.RequestType == JoinRequestType.NetworkAdministrator ||
+             request.RequestType == JoinRequestType.CollectionPoint);
+
         /// <summary>
         /// حذف طلب انضمام
         /// </summary>
@@ -256,7 +312,7 @@ namespace RadaTik.Controllers
         public async Task<IActionResult> Delete(int id)
         {
             JoinRequest? request = await _context.JoinRequests.FindAsync(id);
-            if (request == null)
+            if (request == null || !await CanAccessJoinRequestAsync(request))
             {
                 return NotFound();
             }

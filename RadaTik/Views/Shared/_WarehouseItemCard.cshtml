@@ -1,0 +1,244 @@
+@using RadaTik.Domain.Warehouse
+@using RadaTik.Helpers
+@using RadaTik.Services
+@using RadaTik.ViewModels.Warehouse
+@model WarehouseItemCardViewModel
+
+<section class="erp-item-identity" aria-label="بطاقة المادة">
+    <div>
+        <p class="erp-item-identity__name">@Model.Name</p>
+        <p class="erp-item-identity__meta">
+            @if (!string.IsNullOrWhiteSpace(Model.ModelNumber))
+            {
+                <span>الموديل @Model.ModelNumber · </span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.Sku))
+            {
+                <span>SKU @Model.Sku · </span>
+            }
+            <span>الوحدة @(string.IsNullOrWhiteSpace(Model.Unit) ? "قطعة" : Model.Unit)</span>
+            <span> · @(Model.IsActive ? "نشط" : "موقوف")</span>
+            @if (!string.IsNullOrWhiteSpace(Model.Notes))
+            {
+                <span> · @Model.Notes</span>
+            }
+        </p>
+    </div>
+    <div class="erp-kpi @(Model.OnHand <= 0 ? "erp-kpi--warn" : "")">
+        <span>الرصيد</span>
+        <strong class="@(Model.OnHand <= 0 ? "text-danger" : "")">@WarehouseMaterialQuantityHelper.FormatQuantity(Model.OnHand)</strong>
+    </div>
+    <div class="erp-kpi">
+        <span>وارد / صادر</span>
+        <strong>@Model.InCount / @Model.OutCount</strong>
+    </div>
+    <div class="erp-kpi">
+        <span>مرجع البيع</span>
+        <strong>@CurrencyHelper.FormatAmount(Model.RetailPrice, Model.PurchaseCurrency)</strong>
+        <span class="mt-1">جملة @CurrencyHelper.FormatAmount(Model.WholesalePrice, Model.PurchaseCurrency)</span>
+    </div>
+</section>
+
+<div class="row g-4 align-items-start">
+    <div class="col-lg-4">
+        <div class="card warehouse-panel-card shadow-sm mb-3">
+            <div class="card-header bg-transparent">
+                <h2 class="h6 mb-0"><i class="fas fa-images"></i> صور المادة</h2>
+            </div>
+            <div class="card-body">
+                @if (Model.Images.Count == 0)
+                {
+                    <p class="small text-muted mb-3">لا توجد صور. أضف صورة أو أكثر للتعرف على المادة.</p>
+                }
+                else
+                {
+                    <div class="row g-2 mb-3">
+                        @foreach (var image in Model.Images)
+                        {
+                            <div class="col-6">
+                                <a href="@image.PublicPath" target="_blank" rel="noopener" class="d-block">
+                                    <img src="@image.PublicPath"
+                                         alt="@Model.Name"
+                                         class="img-thumbnail w-100 warehouse-item-photo"
+                                         style="height:140px;object-fit:cover" />
+                                </a>
+                                @if (Model.CanManageImages)
+                                {
+                                    <form asp-action="DeleteItemImage" method="post" class="mt-1"
+                                          onsubmit="return confirm('حذف هذه الصورة؟');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@Model.Id" />
+                                        <input type="hidden" name="imageId" value="@image.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger w-100">حذف</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (Model.CanManageImages && Model.Images.Count < Model.ImageLimit)
+                {
+                    <form asp-action="UploadItemImages" method="post" enctype="multipart/form-data">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <label class="form-label small">إضافة صورة أو أكثر</label>
+                        <input type="file" name="images" class="form-control form-control-sm mb-2" multiple
+                               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required />
+                        <button type="submit" class="btn btn-primary btn-sm w-100">رفع الصور</button>
+                        <p class="small text-muted mt-2 mb-0">
+                            حتى @Model.ImageLimit صور، كل صورة 3 ميغابايت كحد أقصى. JPG أو PNG أو WEBP.
+                        </p>
+                    </form>
+                }
+                else if (Model.CanManageImages)
+                {
+                    <p class="small text-muted mb-0">بلغت الحد الأقصى (@Model.ImageLimit صور). احذف صورة لإضافة غيرها.</p>
+                }
+            </div>
+        </div>
+
+        <div class="card warehouse-panel-card shadow-sm mb-3">
+            <div class="card-header bg-transparent">
+                <h2 class="h6 mb-0"><i class="fas fa-tags"></i> أسعار المرجع</h2>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">
+                    عملة الشراء: <strong>@CurrencyHelper.GetSymbol(Model.PurchaseCurrency)</strong>
+                </p>
+                @if (Model.CanEditPrices)
+                {
+                    <form asp-action="UpdateItemPrices" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <div class="mb-2">
+                            <label class="form-label">رقم الموديل</label>
+                            <input name="modelNumber" class="form-control form-control-sm" value="@Model.ModelNumber" maxlength="60" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">سعر الشراء</label>
+                            <input name="purchasePrice" type="number" step="0.01" min="0" class="form-control form-control-sm"
+                                   value="@(Model.PurchasePrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">سعر الجملة</label>
+                            <input name="wholesalePrice" type="number" step="0.01" min="0" class="form-control form-control-sm"
+                                   value="@(Model.WholesalePrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">سعر المفرق</label>
+                            <input name="retailPrice" type="number" step="0.01" min="0" class="form-control form-control-sm"
+                                   value="@(Model.RetailPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 btn-sm">حفظ الأسعار</button>
+                    </form>
+                }
+                else
+                {
+                    <dl class="row small mb-0">
+                        <dt class="col-5">شراء</dt>
+                        <dd class="col-7">@CurrencyHelper.FormatAmount(Model.PurchasePrice, Model.PurchaseCurrency)</dd>
+                        <dt class="col-5">جملة</dt>
+                        <dd class="col-7">@CurrencyHelper.FormatAmount(Model.WholesalePrice, Model.PurchaseCurrency)</dd>
+                        <dt class="col-5">مفرق</dt>
+                        <dd class="col-7">@CurrencyHelper.FormatAmount(Model.RetailPrice, Model.PurchaseCurrency)</dd>
+                    </dl>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card warehouse-panel-card shadow-sm">
+            <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center bg-transparent">
+                <span class="fw-semibold"><i class="fas fa-clipboard-list"></i> حركات البطاقة</span>
+                <input type="search" id="item-movement-search" class="form-control form-control-sm warehouse-search-input"
+                       placeholder="بحث في البيان أو الملاحظات..." autocomplete="off" />
+            </div>
+            <p class="small text-muted px-3 pt-3 mb-0">الحركات من الأقدم إلى الأحدث، والرصيد هو الكمية بعد كل حركة.</p>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle radtk-data-table radtk-data-table--cards" id="item-movements-table">
+                    <thead>
+                        <tr>
+                            <th>التاريخ</th>
+                            <th>النوع</th>
+                            <th>البيان</th>
+                            <th>وارد</th>
+                            <th>صادر</th>
+                            <th>الرصيد</th>
+                            <th>ملاحظات</th>
+                            <th>بواسطة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @if (!Model.Movements.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-5">لا توجد حركات لهذه المادة.</td>
+                        </tr>
+                    }
+                    @foreach (var line in Model.Movements)
+                    {
+                        var search = $"{line.SourceLabel} {line.Notes} {line.TypeLabel}".ToLowerInvariant();
+                        <tr class="item-movement-row" data-search="@search">
+                            <td class="small text-nowrap">@line.MovementDate.ToString("yyyy-MM-dd")</td>
+                            <td><span class="badge @line.BadgeClass">@line.TypeLabel</span></td>
+                            <td class="small">
+                                @if (Model.LinkSources && line.SourceId is int sourceId)
+                                {
+                                    if (line.SourceKind == WarehouseCardSourceKind.PurchaseInvoice)
+                                    {
+                                        <a asp-area="CompanyAdmin" asp-controller="MaterialPurchaseInvoices" asp-action="Details" asp-route-id="@sourceId">@line.SourceLabel</a>
+                                    }
+                                    else if (line.SourceKind == WarehouseCardSourceKind.SalesInvoice)
+                                    {
+                                        <a asp-area="CompanyAdmin" asp-controller="MaterialSalesInvoices" asp-action="Details" asp-route-id="@sourceId">@line.SourceLabel</a>
+                                    }
+                                    else if (line.SourceKind == WarehouseCardSourceKind.Stocktake)
+                                    {
+                                        <a asp-area="CompanyAdmin" asp-controller="WarehouseStocktake" asp-action="Details" asp-route-id="@sourceId">@line.SourceLabel</a>
+                                    }
+                                    else
+                                    {
+                                        @line.SourceLabel
+                                    }
+                                }
+                                else
+                                {
+                                    @line.SourceLabel
+                                }
+                            </td>
+                            <td class="text-success">@(line.InQuantity == 0 ? "—" : WarehouseMaterialQuantityHelper.FormatQuantity(line.InQuantity))</td>
+                            <td class="text-danger">@(line.OutQuantity == 0 ? "—" : WarehouseMaterialQuantityHelper.FormatQuantity(line.OutQuantity))</td>
+                            <td class="fw-semibold @(line.BalanceAfter <= 0 ? "text-danger" : "")">@WarehouseMaterialQuantityHelper.FormatQuantity(line.BalanceAfter)</td>
+                            <td class="small text-muted">@(string.IsNullOrWhiteSpace(line.Notes) ? "—" : line.Notes)</td>
+                            <td class="small">@(string.IsNullOrWhiteSpace(line.ActorName) ? "—" : line.ActorName)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div id="item-movement-no-match" class="text-center text-muted py-3 d-none">لا توجد نتائج للبحث.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var search = document.getElementById('item-movement-search');
+    var rows = document.querySelectorAll('.item-movement-row');
+    var noMatch = document.getElementById('item-movement-no-match');
+    if (!search || !rows.length) return;
+    search.addEventListener('input', function () {
+        var q = (search.value || '').trim().toLowerCase();
+        var visible = 0;
+        rows.forEach(function (row) {
+            var text = row.getAttribute('data-search') || '';
+            var show = !q || text.indexOf(q) >= 0;
+            row.classList.toggle('d-none', !show);
+            if (show) visible++;
+        });
+        if (noMatch) noMatch.classList.toggle('d-none', visible > 0 || !q);
+    });
+})();
+</script>

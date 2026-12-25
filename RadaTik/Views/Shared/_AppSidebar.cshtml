@@ -1,0 +1,45 @@
+@using RadaTik.Navigation
+@{
+    var isAuthenticated = (bool?)ViewData["Layout_IsAuthenticated"] == true;
+    var role = ViewData["AppSidebarRole"] as CompanySidebarRole? ?? CompanySidebarRole.Admin;
+    var asideClass = ViewData["SidebarAsideClass"] as string ?? "sidebar sidebar-pro";
+    var showWallet = ViewData["SidebarShowWallet"] as bool? == true;
+    var showNetworkBrand = ViewData["SidebarShowNetworkBrand"] as bool? == true;
+    var showClientSocial = ViewData["SidebarShowClientSocial"] as bool? == true;
+}
+
+<aside class="@asideClass" id="sidebar">
+    <div class="sidebar-header @(ViewData["SidebarHeaderClass"])">
+        <div class="rt-sysadmin-brand @(ViewData["SidebarBrandClass"])">
+            @{
+                ViewData["RtBrandVariant"] = "sidebar";
+            }
+            <partial name="_RadaTikBrandLogo" />
+            <small class="sidebar-brand-sub" dir="rtl">@(ViewData["SidebarBrandSubtitle"] ?? "RadaTik")</small>
+        </div>
+        @if (showNetworkBrand && isAuthenticated)
+        {
+            @await Component.InvokeAsync("ClientPortalNetworkBrand")
+        }
+    </div>
+
+    <nav class="sidebar-nav" data-single-open="true">
+        @if (!isAuthenticated)
+        {
+            <partial name="_SidebarGuest" />
+        }
+        else
+        {
+            @if (showWallet)
+            {
+                <partial name="~/Areas/CompanyAdmin/Views/Shared/_SidebarWalletBalance.cshtml" />
+            }
+            @await Component.InvokeAsync("CompanySidebarNav", new { role })
+        }
+    </nav>
+
+    @if (showClientSocial && isAuthenticated)
+    {
+        <partial name="_ClientPortalSocialFooter" />
+    }
+</aside>

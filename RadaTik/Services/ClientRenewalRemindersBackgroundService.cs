@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
 using RadaTik.Models;
+using RadaTik.Services.Clients;
 
 namespace RadaTik.Services;
 
@@ -62,6 +63,7 @@ public sealed class ClientRenewalRemindersBackgroundService : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var outbound = scope.ServiceProvider.GetRequiredService<RenewalReminderOutboundService>();
+        var vipPolicy = scope.ServiceProvider.GetRequiredService<IClientVipPolicyService>();
 
         var today = DateTime.Today;
         var settingsList = await db.NetworkClientRenewalReminderSettings
@@ -111,8 +113,12 @@ public sealed class ClientRenewalRemindersBackgroundService : BackgroundService
                 if (!dayEnabled)
                     continue;
 
-                var profileName = client.Profile?.Name ?? client.ProfileDisplayName ?? "";
-                var amount = client.Profile?.PriceWithVAT ?? 0m;
+                BillableInternetPackage billable = await vipPolicy.ResolveBillablePackageAsync(client, cancellationToken);
+                var profileName = !string.IsNullOrWhiteSpace(billable.Name)
+                    ? billable.Name!
+                    : client.Profile?.Name ?? client.ProfileDisplayName ?? "";
+                (_, _, decimal pricedTotal) = await vipPolicy.ApplyMonthlyPriceAsync(client, cancellationToken);
+                var amount = pricedTotal > 0m ? pricedTotal : client.Profile?.PriceWithVAT ?? 0m;
 
                 var text = RenewalReminderMessageFormatter.Format(
                     settings.MessageTemplate,
@@ -143,7 +149,8 @@ public sealed class ClientRenewalRemindersBackgroundService : BackgroundService
                                     phoneDigits,
                                     text,
                                     settings.WhatsAppApiBodyTemplate,
-                                    ct);
+                                    fromNumberDigits: DigitsOnly(settings.WhatsAppDisplayNumber),
+                                    cancellationToken: ct);
                                 return r;
                             },
                             cancellationToken);

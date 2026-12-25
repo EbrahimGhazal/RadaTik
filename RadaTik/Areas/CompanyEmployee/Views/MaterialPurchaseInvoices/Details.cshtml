@@ -1,0 +1,41 @@
+@using RadaTik.Helpers
+@using RadaTik.Models.Business
+@model MaterialPurchaseInvoice
+@{
+    var companyName = ViewBag.CompanyName as string ?? "";
+}
+<div class="financial-page material-invoice-page material-invoice-page--purchase">
+    <div class="mb-3">
+        <h1 class="h4 mb-1">فاتورة شراء #@Model.Id</h1>
+        <p class="text-muted mb-0">@companyName</p>
+    </div>
+    <section class="erp-kpis">
+        <div class="erp-kpi"><span>المورد</span><strong>@(Model.SupplierName ?? "—")</strong></div>
+        <div class="erp-kpi"><span>التاريخ</span><strong>@Model.InvoiceDate.ToString("yyyy-MM-dd")</strong></div>
+        <div class="erp-kpi"><span>الإجمالي</span><strong>@CurrencyHelper.FormatAmount(Model.TotalAmount, Model.Currency)</strong></div>
+        <div class="erp-kpi">
+            <span>الحالة</span>
+            <strong>@(Model.IsCancelled ? "ملغاة" : Model.IsPaid ? "مسدّدة" : "غير مسدّدة")</strong>
+        </div>
+    </section>
+    <section class="erp-report-card">
+        <div class="table-responsive">
+            <table class="table table-sm erp-doc-table mb-0">
+                <thead><tr><th>المادة</th><th>الكمية</th><th>القطع</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+                <tbody>
+                @foreach (var line in Model.Lines)
+                {
+                    <tr>
+                        <td>@line.ItemName</td>
+                        <td>@line.PackageQuantity.ToString("N3")</td>
+                        <td>@line.BaseQuantity.ToString("N3")</td>
+                        <td>@CurrencyHelper.FormatAmount(line.UnitPrice, Model.Currency)</td>
+                        <td>@CurrencyHelper.FormatAmount(line.LineTotal, Model.Currency)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <a class="btn btn-outline-secondary micro-btn mt-3" asp-action="Index">رجوع</a>
+</div>

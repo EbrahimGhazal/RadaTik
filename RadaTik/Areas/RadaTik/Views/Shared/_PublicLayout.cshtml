@@ -5,6 +5,7 @@
 @{
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
     var areaRoute = new { area = "RadaTik" };
+    var isAuthChrome = string.Equals(ViewData["RtChrome"] as string, "auth", StringComparison.OrdinalIgnoreCase);
     long siteVisitors = await PublicStats.GetAsync(PublicStatsKeys.SiteVisitors);
     string siteVisitorsText = siteVisitors.ToString("N0", CultureInfo.GetCultureInfo("en-US"));
     string pageTitle = ViewData["Title"]?.ToString() ?? PublicSeo.DefaultTitle;
@@ -12,9 +13,12 @@
     string baseUrl = PublicSeo.PublicBaseUrl(Context.Request);
     string canonical = baseUrl + PublicSeo.CanonicalPath(currentAction);
     string ogImage = baseUrl + "/images/brand/radatik-logo.png";
-    string documentTitle = currentAction == "Index"
-        ? $"{pageTitle} | {PublicSeo.Brand}"
-        : $"{pageTitle} | {PublicSeo.Brand}";
+    string documentTitle = $"{pageTitle} | {PublicSeo.Brand}";
+    bool indexable = !string.Equals(currentAction, "Login", StringComparison.OrdinalIgnoreCase);
+    string robots = indexable
+        ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+        : "noindex, nofollow";
+    string structuredData = PublicSeo.StructuredDataJson(currentAction, baseUrl, canonical, documentTitle, pageDescription);
 }
 
 <!DOCTYPE html>
@@ -22,12 +26,17 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="radatik-timezone" content="@AppClock.TimeZoneId" />
+    <meta name="radatik-now" content="@AppClock.Now.ToString("o")" />
     <title>@documentTitle</title>
     <meta name="description" content="@pageDescription" />
-    <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#0b1733" />
+    <meta name="robots" content="@robots" />
+    <meta name="author" content="@PublicSeo.Brand" />
+    <meta name="theme-color" content="#0F766E" />
+    <script src="~/js/radatik-time.js" asp-append-version="true"></script>
     <link rel="canonical" href="@canonical" />
     <link rel="alternate" hreflang="ar" href="@canonical" />
+    <link rel="alternate" hreflang="x-default" href="@canonical" />
     <link rel="sitemap" type="application/xml" href="@baseUrl/sitemap.xml" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ar_AR" />
@@ -36,57 +45,35 @@
     <meta property="og:description" content="@pageDescription" />
     <meta property="og:url" content="@canonical" />
     <meta property="og:image" content="@ogImage" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image:alt" content="شعار RadaTik" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="@documentTitle" />
     <meta name="twitter:description" content="@pageDescription" />
     <meta name="twitter:image" content="@ogImage" />
-    <script type="application/ld+json">
-    {
-      "@@context": "https://schema.org",
-      "@@graph": [
-        {
-          "@@type": "Organization",
-          "name": "RadaTik",
-          "url": "@baseUrl/RadaTik",
-          "logo": "@ogImage",
-          "description": "@PublicSeo.DefaultDescription"
-        },
-        {
-          "@@type": "WebSite",
-          "name": "RadaTik",
-          "url": "@baseUrl/RadaTik",
-          "inLanguage": "ar"
-        },
-        {
-          "@@type": "SoftwareApplication",
-          "name": "RadaTik",
-          "applicationCategory": "BusinessApplication",
-          "operatingSystem": "Web, Android",
-          "url": "@baseUrl/RadaTik",
-          "description": "@PublicSeo.DefaultDescription"
-        }
-      ]
-    }
-    </script>
+    <meta name="twitter:image:alt" content="شعار RadaTik" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+    <script type="application/ld+json">@Html.Raw(structuredData)</script>
     <link rel="icon" type="image/png" href="~/images/brand/radatik-favicon.png" asp-append-version="true" />
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="~/css/radatik-spa-logo.css" asp-append-version="true" />
     <style>
         :root {
-            --rt-primary: #2563eb;
-            --rt-primary-deep: #1e3a8a;
-            --rt-accent: #06b6d4;
-            --rt-accent-soft: #8b5cf6;
-            --rt-dark: #0b1733;
-            --rt-dark-mid: #12478f;
-            --rt-text: #0f172a;
-            --rt-muted: #64748b;
+            --rt-primary: #0F766E;
+            --rt-primary-deep: #0B5C56;
+            --rt-accent: #D7832E;
+            --rt-accent-soft: #FFB03A;
+            --rt-dark: #0B5C56;
+            --rt-dark-mid: #0F766E;
+            --rt-text: #10141C;
+            --rt-muted: #8E8E8E;
             --rt-surface: #ffffff;
-            --rt-bg: #f1f5f9;
+            --rt-bg: #F4F7FB;
             --rt-border: rgba(148, 163, 184, 0.25);
-            --rt-gradient: linear-gradient(135deg, #0b1733 0%, #12478f 52%, #1f2a6b 100%);
-            --rt-gradient-accent: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+            --rt-gradient: linear-gradient(135deg, #0B5C56 0%, #0F766E 52%, #14B8A6 100%);
+            --rt-gradient-accent: linear-gradient(135deg, #0F766E 0%, #D7832E 100%);
             --rt-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
             --rt-radius: 16px;
         }
@@ -111,96 +98,187 @@
             position: fixed;
             inset: 0 0 auto 0;
             z-index: 1000;
-            padding: 16px 0;
-            transition: all 0.3s ease;
-        }
-
-        .rt-nav.scrolled {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(16px);
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-            padding: 10px 0;
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 0;
+            pointer-events: none;
         }
 
         .rt-nav-inner {
-            max-width: 1280px;
+            pointer-events: auto;
+            max-width: 1240px;
             margin: 0 auto;
-            padding: 0 24px;
+            padding: 0.55rem 0.7rem 0.55rem 0.65rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 20px;
+            gap: 0.75rem;
+            border-radius: 1.15rem;
+            background: rgba(7, 28, 26, 0.42);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 12px 32px rgba(7, 24, 22, 0.22);
+            backdrop-filter: blur(18px) saturate(1.15);
+            -webkit-backdrop-filter: blur(18px) saturate(1.15);
+            transition: background 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease, padding 0.28s ease;
+        }
+
+        .rt-nav.scrolled .rt-nav-inner {
+            background: rgba(255, 255, 255, 0.94);
+            border-color: rgba(15, 118, 110, 0.14);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+            padding: 0.45rem 0.65rem;
         }
 
         .rt-nav-brand {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
             text-decoration: none;
             color: #fff;
+            line-height: 0;
+            min-width: 0;
+        }
+
+        .rt-nav-brand .rt-brand-block--nav .rt-logo-full,
+        .rt-nav-brand .rt-brand-block--hero .rt-logo-full {
+            height: 34px;
         }
 
         .rt-nav.scrolled .rt-nav-brand { color: var(--rt-text); }
-        .rt-nav.scrolled .rt-svg-ring { stroke: #2563eb; }
-        .rt-nav.scrolled .rt-svg-accent { stroke: #06b6d4; }
-        .rt-nav.scrolled .rt-svg-glow { fill: #22d3ee; }
 
         .rt-nav-toggle {
             display: none;
-            border: none;
-            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.12);
             color: #fff;
-            width: 44px;
-            height: 44px;
-            border-radius: 12px;
-            font-size: 18px;
+            width: 2.55rem;
+            height: 2.55rem;
+            border-radius: 0.85rem;
+            font-size: 1rem;
             cursor: pointer;
+            flex: 0 0 auto;
         }
 
         .rt-nav.scrolled .rt-nav-toggle {
-            background: var(--rt-bg);
-            color: var(--rt-text);
+            background: rgba(15, 118, 110, 0.08);
+            border-color: rgba(15, 118, 110, 0.16);
+            color: var(--rt-primary-deep);
+        }
+
+        .rt-nav-panel {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.55rem;
+            min-width: 0;
+            flex: 1 1 auto;
         }
 
         .rt-nav-links {
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: flex-end;
+            flex-wrap: nowrap;
+            gap: 0.15rem;
             list-style: none;
+            margin: 0;
+            padding: 0;
+            min-width: 0;
+            overflow-x: auto;
+            scrollbar-width: none;
         }
+
+        .rt-nav-links::-webkit-scrollbar { display: none; }
 
         .rt-nav-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             text-decoration: none;
-            color: rgba(255,255,255,0.92);
-            padding: 10px 16px;
+            color: rgba(255, 255, 255, 0.9);
+            padding: 0.45rem 0.7rem;
             border-radius: 999px;
-            font-weight: 600;
-            transition: all 0.25s ease;
+            font-size: 0.9rem;
+            font-weight: 700;
+            line-height: 1.2;
+            white-space: nowrap;
+            transition: background 0.2s ease, color 0.2s ease;
         }
 
-        .rt-nav.scrolled .rt-nav-link { color: var(--rt-muted); }
+        .rt-nav.scrolled .rt-nav-link { color: #475569; }
+
         .rt-nav-link:hover,
         .rt-nav-link.active {
-            background: rgba(255,255,255,0.12);
+            background: rgba(255, 255, 255, 0.14);
             color: #fff;
         }
 
         .rt-nav.scrolled .rt-nav-link:hover,
         .rt-nav.scrolled .rt-nav-link.active {
-            background: rgba(37, 99, 235, 0.1);
-            color: var(--rt-primary);
+            background: rgba(15, 118, 110, 0.1);
+            color: var(--rt-primary-deep);
+        }
+
+        .rt-nav-auth {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex: 0 0 auto;
+            padding-inline-start: 0.55rem;
+            margin-inline-start: 0.15rem;
+            border-inline-start: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .rt-nav.scrolled .rt-nav-auth {
+            border-inline-start-color: rgba(15, 118, 110, 0.14);
         }
 
         .rt-nav-link--cta {
-            background: var(--rt-gradient-accent);
+            background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
             color: #fff !important;
-            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+            box-shadow: 0 8px 18px rgba(15, 118, 110, 0.28);
+            padding-inline: 0.95rem;
+        }
+
+        .rt-nav-link--cta:hover,
+        .rt-nav-link--cta:focus-visible {
+            background: linear-gradient(135deg, #0B5C56 0%, #0F766E 100%);
+            color: #fff !important;
         }
 
         .rt-nav.scrolled .rt-nav-link--cta {
             color: #fff !important;
         }
 
+        .rt-nav-link--register {
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.06);
+            color: rgba(241, 245, 249, 0.95) !important;
+            font-size: 0.86rem;
+            font-weight: 700;
+            padding-inline: 0.85rem;
+        }
+
+        .rt-nav-link--register:hover,
+        .rt-nav-link--register.active {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(94, 234, 212, 0.45);
+            color: #fff !important;
+        }
+
+        .rt-nav.scrolled .rt-nav-link--register {
+            border-color: rgba(15, 118, 110, 0.22);
+            background: transparent;
+            color: var(--rt-primary-deep) !important;
+        }
+
+        .rt-nav.scrolled .rt-nav-link--register:hover {
+            background: rgba(15, 118, 110, 0.08);
+            border-color: rgba(15, 118, 110, 0.3);
+            color: var(--rt-primary-deep) !important;
+        }
+
         .rt-alert-bar {
             position: fixed;
-            top: 88px;
+            top: 96px;
             left: 50%;
             transform: translateX(-50%);
             z-index: 1100;
@@ -246,6 +324,15 @@
             margin-bottom: 40px;
         }
 
+        .rt-footer-brand-name {
+            margin: 0 0 12px;
+            font-family: 'Poppins', 'Tajawal', sans-serif;
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #fff;
+        }
+
         .rt-footer-title {
             font-size: 18px;
             font-weight: 700;
@@ -265,6 +352,33 @@
         }
 
         .rt-footer-links a:hover { color: #fff; }
+
+        .rt-footer-social {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .rt-footer-social a {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.92rem;
+            border: 1px solid rgba(255,255,255,0.18);
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .rt-footer-social a:hover {
+            background: rgba(255,255,255,0.22);
+            transform: translateY(-1px);
+        }
 
         .rt-footer-bottom {
             border-top: 1px solid rgba(255,255,255,0.12);
@@ -287,45 +401,115 @@
             font-variant-numeric: tabular-nums;
         }
 
-        @@media (max-width: 900px) {
+        @@media (max-width: 1180px) {
+            .rt-nav-link { padding-inline: 0.55rem; font-size: 0.84rem; }
+            .rt-nav-brand .rt-brand-block--nav .rt-logo-full,
+            .rt-nav-brand .rt-brand-block--hero .rt-logo-full { height: 30px; }
+        }
+
+        @@media (max-width: 1040px) {
             .rt-nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
-            .rt-nav-links {
-                position: fixed;
-                top: 72px;
-                right: 16px;
-                left: 16px;
-                flex-direction: column;
-                background: #fff;
-                border-radius: 16px;
-                padding: 16px;
-                box-shadow: var(--rt-shadow);
+            .rt-nav-panel {
                 display: none;
+                position: absolute;
+                top: calc(100% + 0.55rem);
+                inset-inline: 0;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.65rem;
+                padding: 0.85rem;
+                border-radius: 1.05rem;
+                background: #fff;
+                border: 1px solid rgba(15, 118, 110, 0.12);
+                box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
             }
-            .rt-nav-links.open { display: flex; }
-            .rt-nav-link { color: var(--rt-text) !important; width: 100%; text-align: center; }
+            .rt-nav-panel.open { display: flex; }
+            .rt-nav-inner { position: relative; }
+            .rt-nav-links {
+                flex-direction: column;
+                align-items: stretch;
+                overflow: visible;
+                gap: 0.2rem;
+            }
+            .rt-nav-link {
+                width: 100%;
+                justify-content: center;
+                color: var(--rt-text) !important;
+                padding: 0.7rem 0.85rem;
+                border-radius: 0.85rem;
+            }
+            .rt-nav-link:hover,
+            .rt-nav-link.active {
+                background: rgba(15, 118, 110, 0.08);
+                color: var(--rt-primary-deep) !important;
+            }
+            .rt-nav-auth {
+                width: 100%;
+                flex-direction: column;
+                gap: 0.5rem;
+                margin: 0;
+                padding: 0.65rem 0 0;
+                border-inline-start: 0;
+                border-top: 1px solid rgba(15, 118, 110, 0.12);
+            }
+            .rt-nav-link--cta,
+            .rt-nav-link--register {
+                width: 100%;
+            }
+            .rt-nav-link--register {
+                border-color: rgba(15, 118, 110, 0.22) !important;
+                color: var(--rt-primary-deep) !important;
+                background: transparent !important;
+            }
             .rt-footer-grid { grid-template-columns: 1fr; }
         }
     </style>
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
-    <nav class="rt-nav" id="rtNav">
+    <nav class="rt-nav@(isAuthChrome ? " scrolled" : null)" id="rtNav" aria-label="القائمة الرئيسية">
         <div class="rt-nav-inner">
-            <a href="@Url.Action("Index", "Public", areaRoute)" class="rt-nav-brand">
-                @{ ViewData["RtBrandVariant"] = "hero"; }
+            <a href="@Url.Action("Index", "Public", areaRoute)" class="rt-nav-brand" aria-label="RadaTik">
+                @{
+                    ViewData["RtBrandVariant"] = "nav";
+                    ViewData["RtBrandOn"] = isAuthChrome ? "light" : "dual";
+                }
                 <partial name="~/Views/Shared/_RadaTikBrandLogo.cshtml" />
             </a>
-            <button type="button" class="rt-nav-toggle" id="rtNavToggle" aria-label="القائمة">
-                <i class="fas fa-bars"></i>
+            <button type="button"
+                    class="rt-nav-toggle"
+                    id="rtNavToggle"
+                    aria-label="فتح القائمة"
+                    aria-controls="rtNavPanel"
+                    aria-expanded="false">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
-            <ul class="rt-nav-links" id="rtNavLinks">
-                <li><a href="@Url.Action("Index", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Index" ? "active" : "")">الرئيسية</a></li>
-                <li><a href="@Url.Action("About", "Public", areaRoute)" class="rt-nav-link @(currentAction == "About" ? "active" : "")">من نحن</a></li>
-                <li><a href="@Url.Action("Services", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Services" ? "active" : "")">خدماتنا</a></li>
-                <li><a href="@Url.Action("Apps", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Apps" ? "active" : "")">التطبيقات</a></li>
-                <li><a href="@Url.Action("Contact", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Contact" ? "active" : "")">اتصل بنا</a></li>
-                <li><a href="/Account/login?returnUrl=%2FRadaTik" class="rt-nav-link rt-nav-link--cta">تسجيل الدخول</a></li>
-            </ul>
+            <div class="rt-nav-panel" id="rtNavPanel">
+                <ul class="rt-nav-links" id="rtNavLinks">
+                    <li><a href="@Url.Action("Index", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Index" ? "active" : "")">الرئيسية</a></li>
+                    <li><a href="@Url.Action("OutdoorWifi", "Public", areaRoute)" class="rt-nav-link @(currentAction == "OutdoorWifi" || currentAction == "Latakia" ? "active" : "")">إنترنت هوائي</a></li>
+                    <li><a href="@Url.Action("Cctv", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Cctv" ? "active" : "")">كاميرات</a></li>
+                    <li><a href="@Url.Action("Software", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Software" ? "active" : "")">برمجة</a></li>
+                    <li><a href="@Url.Action("Knowledge", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Knowledge" ? "active" : "")">المعرفة</a></li>
+                    <li><a href="@Url.Action("About", "Public", areaRoute)" class="rt-nav-link @(currentAction == "About" ? "active" : "")">من نحن</a></li>
+                    <li><a href="@Url.Action("Services", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Services" ? "active" : "")">خدماتنا</a></li>
+                    <li><a href="@Url.Action("Coverage", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Coverage" ? "active" : "")">التغطية</a></li>
+                    <li><a href="@Url.Action("Apps", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Apps" ? "active" : "")">التطبيقات</a></li>
+                    <li><a href="@Url.Action("Contact", "Public", areaRoute)" class="rt-nav-link @(currentAction == "Contact" ? "active" : "")">اتصل بنا</a></li>
+                </ul>
+                <div class="rt-nav-auth">
+                    <a href="/Account/login?returnUrl=%2FRadaTik"
+                       class="rt-nav-link rt-nav-link--cta"
+                       title="للمدير والموظف والمشترك">
+                        تسجيل الدخول
+                    </a>
+                    <a href="/Account/RegisterNetworkAdmin"
+                       class="rt-nav-link rt-nav-link--register"
+                       title="لأصحاب الشركات الجديدة فقط">
+                        شركة جديدة
+                    </a>
+                </div>
+            </div>
         </div>
     </nav>
 
@@ -348,58 +532,111 @@
         @RenderBody()
     </main>
 
-    <footer class="rt-footer">
-        <div class="rt-footer-inner">
-            <div class="rt-footer-grid">
-                <div>
-                    <div style="margin-bottom: 16px;">
-                        @{ ViewData["RtBrandVariant"] = "hero"; }
-                        <partial name="~/Views/Shared/_RadaTikBrandLogo.cshtml" />
+    @if (isAuthChrome)
+    {
+        <footer class="rt-footer" style="padding: 24px 0; margin-top: 0;">
+            <div class="rt-footer-inner">
+                <div class="rt-footer-bottom" style="border-top: none; padding-top: 0;">
+                    <span>© @AppClock.Now.Year RadaTik. جميع الحقوق محفوظة.</span>
+                    <a href="@Url.Action("Contact", "Public", areaRoute)" style="color: rgba(255,255,255,0.75); text-decoration: none;">تحتاج مساعدة؟ تواصل معنا</a>
+                </div>
+            </div>
+        </footer>
+    }
+    else
+    {
+        <footer class="rt-footer">
+            <div class="rt-footer-inner">
+                <div class="rt-footer-grid">
+                    <div>
+                        <p class="rt-footer-brand-name">RadaTik</p>
+                        <p>@PublicSeo.LegalName — إنترنت هوائي في اللاذقية وريفها، وكاميرات وبرمجة مواقع، ومنصة تشغيل لمزودي الخدمة.</p>
+                        <div class="rt-footer-social" aria-label="حسابات التواصل الاجتماعي">
+                            <a href="@PublicSeo.FacebookUrl" target="_blank" rel="noopener noreferrer me" title="تابع RadaTik على Facebook">
+                                <i class="fab fa-facebook-f" aria-hidden="true"></i> Facebook
+                            </a>
+                            <a href="@PublicSeo.InstagramUrl" target="_blank" rel="noopener noreferrer me" title="تابع RadaTik على Instagram">
+                                <i class="fab fa-instagram" aria-hidden="true"></i> Instagram
+                            </a>
+                        </div>
                     </div>
-                    <p>منصة RadaTik لإدارة مزودي خدمة الإنترنت: مشتركون، MikroTik، محافظ، نقاط تحصيل، مخازن، رواتب، وتقارير — في نظام واحد.</p>
+                    <div>
+                        <h4 class="rt-footer-title">روابط سريعة</h4>
+                        <ul class="rt-footer-links">
+                            <li><a href="@Url.Action("Index", "Public", areaRoute)">الرئيسية</a></li>
+                            <li><a href="@Url.Action("Latakia", "Public", areaRoute)">اللاذقية وريفها</a></li>
+                            <li><a href="@Url.Action("Cctv", "Public", areaRoute)">كاميرات المراقبة</a></li>
+                            <li><a href="@Url.Action("Software", "Public", areaRoute)">برمجة المواقع</a></li>
+                            <li><a href="@Url.Action("About", "Public", areaRoute)">من نحن</a></li>
+                            <li><a href="@Url.Action("Knowledge", "Public", areaRoute)">قاعدة المعرفة</a></li>
+                            <li><a href="@Url.Action("Faq", "Public", areaRoute)">أسئلة شائعة</a></li>
+                            <li><a href="@Url.Action("Services", "Public", areaRoute)">خدماتنا</a></li>
+                            <li><a href="@Url.Action("Coverage", "Public", areaRoute)">التغطية</a></li>
+                            <li><a href="@Url.Action("Apps", "Public", areaRoute)">التطبيقات</a></li>
+                            <li><a href="@Url.Action("Contact", "Public", areaRoute)">اتصل بنا</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="rt-footer-title">تواصل معنا</h4>
+                        <ul class="rt-footer-links">
+                            <li><a href="tel:@PublicSeo.CustomerSupportPhone.E164">خدمة العملاء: @PublicSeo.CustomerSupportPhone.LocalDisplay</a></li>
+                            <li><a href="https://wa.me/@(PublicSeo.ComplaintsWhatsAppPhone.E164.TrimStart('+'))" target="_blank" rel="noopener noreferrer">واتساب الشكاوى: @PublicSeo.ComplaintsWhatsAppPhone.LocalDisplay</a></li>
+                            <li><span style="color: rgba(255,255,255,0.75);">@PublicSeo.FullAddressAr</span></li>
+                            <li><a href="@PublicSeo.OfficialWebsite" rel="noopener">@PublicSeo.OfficialWebsite</a></li>
+                            <li><a href="/Account/RegisterNetworkAdmin">سجّل شركتك</a></li>
+                            <li><a href="@Url.Action("Index", "Public", new { area = "SkyBeam" })">موقع SkyBeam</a></li>
+                        </ul>
+                    </div>
                 </div>
-                <div>
-                    <h4 class="rt-footer-title">روابط سريعة</h4>
-                    <ul class="rt-footer-links">
-                        <li><a href="@Url.Action("Index", "Public", areaRoute)">الرئيسية</a></li>
-                        <li><a href="@Url.Action("About", "Public", areaRoute)">من نحن</a></li>
-                        <li><a href="@Url.Action("Services", "Public", areaRoute)">خدماتنا</a></li>
-                        <li><a href="@Url.Action("Apps", "Public", areaRoute)">التطبيقات</a></li>
-                        <li><a href="@Url.Action("Contact", "Public", areaRoute)">اتصل بنا</a></li>
-                    </ul>
-                </div>
-                <div>
-                    <h4 class="rt-footer-title">للشركات</h4>
-                    <ul class="rt-footer-links">
-                        <li><a href="/Account/RegisterNetworkAdmin">سجّل شركتك</a></li>
-                        <li><a href="/Account/login?returnUrl=%2FRadaTik">تسجيل الدخول</a></li>
-                        <li><a href="@Url.Action("Index", "Public", new { area = "SkyBeam" })">موقع SkyBeam</a></li>
-                    </ul>
+                <div class="rt-footer-bottom">
+                    <span>© @AppClock.Now.Year @PublicSeo.Brand — @PublicSeo.LegalName. جميع الحقوق محفوظة. · سجل @PublicSeo.CommercialRegisterNumber · ترخيص @PublicSeo.OutdoorWifiLicenseNumber</span>
+                    <span class="rt-visitor-count">عدد زوار الموقع: <strong>@siteVisitorsText</strong></span>
                 </div>
             </div>
-            <div class="rt-footer-bottom">
-                <span>© @DateTime.Now.Year RadaTik. جميع الحقوق محفوظة.</span>
-                <span class="rt-visitor-count">عدد زوار الموقع: <strong>@siteVisitorsText</strong></span>
-            </div>
-        </div>
-    </footer>
+        </footer>
+    }
 
     <script>
-        const rtNav = document.getElementById('rtNav');
-        window.addEventListener('scroll', () => {
-            rtNav.classList.toggle('scrolled', window.scrollY > 40);
-        });
-        document.getElementById('rtNavToggle').addEventListener('click', () => {
-            document.getElementById('rtNavLinks').classList.toggle('open');
-        });
-        const rtAlert = document.getElementById('rtAlert');
-        if (rtAlert) {
-            setTimeout(() => {
-                rtAlert.style.opacity = '0';
-                rtAlert.style.transition = 'opacity 0.3s ease';
-                setTimeout(() => rtAlert.remove(), 300);
-            }, 5000);
-        }
+        (function () {
+            const rtNav = document.getElementById('rtNav');
+            const rtToggle = document.getElementById('rtNavToggle');
+            const rtPanel = document.getElementById('rtNavPanel');
+            const setScrolled = () => {
+                if (!rtNav) return;
+                const forceAuth = @(isAuthChrome ? "true" : "false");
+                rtNav.classList.toggle('scrolled', forceAuth || window.scrollY > 24);
+            };
+            setScrolled();
+            window.addEventListener('scroll', setScrolled, { passive: true });
+
+            if (rtToggle && rtPanel) {
+                rtToggle.addEventListener('click', () => {
+                    const open = rtPanel.classList.toggle('open');
+                    rtToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    rtToggle.setAttribute('aria-label', open ? 'إغلاق القائمة' : 'فتح القائمة');
+                    const icon = rtToggle.querySelector('i');
+                    if (icon) icon.className = open ? 'fas fa-times' : 'fas fa-bars';
+                });
+                rtPanel.querySelectorAll('a').forEach((link) => {
+                    link.addEventListener('click', () => {
+                        rtPanel.classList.remove('open');
+                        rtToggle.setAttribute('aria-expanded', 'false');
+                        rtToggle.setAttribute('aria-label', 'فتح القائمة');
+                        const icon = rtToggle.querySelector('i');
+                        if (icon) icon.className = 'fas fa-bars';
+                    });
+                });
+            }
+
+            const rtAlert = document.getElementById('rtAlert');
+            if (rtAlert) {
+                setTimeout(() => {
+                    rtAlert.style.opacity = '0';
+                    rtAlert.style.transition = 'opacity 0.3s ease';
+                    setTimeout(() => rtAlert.remove(), 300);
+                }, 5000);
+            }
+        })();
     </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

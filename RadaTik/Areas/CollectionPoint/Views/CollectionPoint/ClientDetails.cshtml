@@ -128,7 +128,29 @@
             </table>
         </div>
         <p class="mb-0 small text-muted">
-            <strong>الباقة المحددة حالياً للمشترك:</strong> @(Model.CurrentProfileName ?? "—") — السعر: @CurrencyHelper.FormatAmount(Model.CurrentProfilePrice, Model.AccountCurrency)
+            @if (Model.RenewalPricedOnBaseProfile)
+            {
+                <span class="d-block">
+                    <strong>السرعة المطبقة الآن (مؤقتة):</strong>
+                    @(Model.CurrentProfileName ?? "-")
+                    <span>لا تدخل في سعر التجديد.</span>
+                </span>
+                <span class="d-block">
+                    <strong>سعر التجديد حسب السرعة الأساسية:</strong>
+                    @(Model.BillingProfileName ?? "-")
+                    <span> | </span>
+                    @CurrencyHelper.FormatAmount(Model.CurrentProfilePrice, Model.AccountCurrency)
+                </span>
+            }
+            else
+            {
+                <span>
+                    <strong>الباقة المحددة حالياً للمشترك:</strong>
+                    @(Model.CurrentProfileName ?? "-")
+                    <span> | السعر: </span>
+                    @CurrencyHelper.FormatAmount(Model.CurrentProfilePrice, Model.AccountCurrency)
+                </span>
+            }
         </p>
     </div>
 </div>
@@ -139,7 +161,15 @@
     </div>
     <div class="card-body">
         <p class="text-muted mb-3">يُخصم المبلغ من رصيد نقطة التحصيل (ل.س.ج) ويُضاف لرصيد المشترك @(usdAccount ? "بالدولار" : "بالليرة").</p>
-        <form asp-action="TopUpClientBalance" method="post" class="row g-2 align-items-end" id="topUpForm">
+        <form asp-action="TopUpClientBalance" method="post" class="row g-2 align-items-end" id="topUpForm"
+              data-radatik-confirm
+              data-confirm-title="تغذية رصيد المشترك"
+              data-confirm-message="يُخصم المبلغ من رصيد نقطة التحصيل ويُضاف إلى رصيد المشترك."
+              data-confirm-client="@Model.ClientName"
+              data-confirm-amount-from="amount"
+              data-confirm-amount-unit="ل.س.ج"
+              data-confirm-label="تغذية الرصيد"
+              data-confirm-danger="true">
             @Html.AntiForgeryToken()
             <input type="hidden" name="clientId" value="@Model.ClientId" />
             @if (usdAccount && Model.DefaultExchangeRate.HasValue)
@@ -162,7 +192,7 @@
                 <input type="text" name="notes" class="form-control" placeholder="ملاحظات" />
             </div>
             <div class="col-md-2">
-                <button type="submit" class="btn btn-info w-100" onclick="return confirm('تأكيد تغذية الرصيد؟');">
+                <button type="submit" class="btn btn-info w-100">
                     <i class="fas fa-plus-circle"></i> تغذية الرصيد
                 </button>
             </div>
@@ -205,7 +235,8 @@
                 <text> يشمل <strong>@Model.PendingRenewalMonths</strong> أشهر متأخرة.</text>
             }
         </p>
-        <form asp-action="PayAndRequestRenewal" method="post" class="row g-2 align-items-end">
+        <form asp-action="PayAndRequestRenewal" method="post" class="row g-2 align-items-end" id="cpPayRenewForm"
+              onsubmit="var b=this.querySelector('[type=submit]'); if(b){ if(b.dataset.busy==='1'){return false;} b.dataset.busy='1'; b.disabled=true; b.innerHTML='<i class=&quot;fas fa-spinner fa-spin&quot;></i> جاري التسديد...'; }">
             @Html.AntiForgeryToken()
             <input type="hidden" name="clientId" value="@Model.ClientId" />
             <input type="hidden" name="amount" value="@Model.AmountDueAccount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />

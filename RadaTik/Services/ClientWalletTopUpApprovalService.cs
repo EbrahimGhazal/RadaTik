@@ -13,7 +13,7 @@ public sealed class ClientWalletTopUpApprovalResult
 }
 
 /// <summary>معالجة طلبات تغذية رصيد المشترك من البوابة (موافقة / رفض).</summary>
-public class ClientWalletTopUpApprovalService(ApplicationDbContext context)
+public class ClientWalletTopUpApprovalService(ApplicationDbContext context) : IClientWalletTopUpApprovalService
 {
     private readonly ApplicationDbContext _context = context;
 

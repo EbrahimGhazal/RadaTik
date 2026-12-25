@@ -12,7 +12,7 @@ public sealed class CustomServiceItemConfiguration : IEntityTypeConfiguration<Cu
         entity.HasKey(e => e.Id);
         entity.Property(e => e.ServiceKey).IsRequired().HasMaxLength(100);
         entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
-        entity.Property(e => e.Body).HasMaxLength(2000);
+        entity.Property(e => e.Body).HasColumnType("nvarchar(max)");
         entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETDATE()");
         entity.Property(e => e.UpdatedAt).HasDefaultValueSql("GETDATE()");
         entity.HasIndex(e => new { e.NetworkId, e.ServiceKey });

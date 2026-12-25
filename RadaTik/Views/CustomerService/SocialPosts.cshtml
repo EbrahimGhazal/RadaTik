@@ -1,0 +1,304 @@
+@model IReadOnlyList<RadaTik.Models.CustomerServiceSocialPost>
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using RadaTik.Models
+@{
+    ViewData["Title"] = "منشورات السوشال";
+    ViewData["BodyClass"] = "cs-social-page";
+    var statusFilter = (ViewBag.StatusFilter as string) ?? "all";
+
+    string EnumLabel(Enum value)
+    {
+        var mem = value.GetType().GetMember(value.ToString()).FirstOrDefault();
+        var display = mem?.GetCustomAttribute<DisplayAttribute>();
+        return display?.GetName() ?? value.ToString();
+    }
+
+    string StatusClass(SocialPostStatus s) => s switch
+    {
+        SocialPostStatus.Draft => "is-draft",
+        SocialPostStatus.Ready => "is-ready",
+        SocialPostStatus.PublishedManual => "is-published",
+        SocialPostStatus.Discarded => "is-discarded",
+        _ => ""
+    };
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="cs-flash cs-flash--ok" role="status">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="cs-flash cs-flash--warn" role="alert">@TempData["Error"]</div>
+}
+
+<section class="cs-social" data-cs-social>
+    <header class="cs-social__hero">
+        <div class="cs-social__hero-copy">
+            <a asp-action="Index" class="cs-assist__back"><i class="fas fa-arrow-right" aria-hidden="true"></i> صندوق الوارد</a>
+            <h1 class="cs-assist__title"><i class="fas fa-share-alt" aria-hidden="true"></i> منشورات السوشال</h1>
+            <p class="cs-assist__subtitle">اكتب الفكرة هنا أو لموظف الإعلانات AI في المحادثة — يصوغ الكلمات ويجهّز المسودة البصرية، والنشر يدوي بعد مراجعتك.</p>
+        </div>
+        <div class="cs-social__hero-actions">
+            <a class="cs-btn cs-btn--ghost" asp-action="AiTeamReport">تقرير فريق AI</a>
+            <a class="cs-btn cs-btn--ghost" asp-action="Settings">إعدادات AI</a>
+            <a class="cs-btn cs-btn--soft" asp-action="Index"><i class="fas fa-inbox" aria-hidden="true"></i> الصندوق</a>
+        </div>
+    </header>
+
+    <article class="cs-panel cs-social__composer">
+        <header class="cs-panel__head">
+            <div>
+                <h2><i class="fas fa-magic" aria-hidden="true"></i> فكرة الإعلان → مسودة جاهزة</h2>
+                <p>أنت تكتب الفكرة باختصار، والنظام (أو موظف الإعلانات AI) يصوغ الكلمات ويركب الصورة مع الشعار.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            <form asp-action="CreateSocialPost" method="post" class="cs-social__form" id="csSocialCreateForm">
+                @Html.AntiForgeryToken()
+
+                <div class="cs-social__kinds" role="radiogroup" aria-label="نوع الإعلان">
+                    <label class="cs-social__kind">
+                        <input type="radio" name="kind" value="@((int)SocialPostKind.PaymentDue)" checked />
+                        <span class="cs-social__kind-ui">
+                            <i class="fas fa-calendar-check" aria-hidden="true"></i>
+                            <strong>موعد التسديد</strong>
+                            <em>شعار + موعد + أسعار الباقات</em>
+                        </span>
+                    </label>
+                    <label class="cs-social__kind">
+                        <input type="radio" name="kind" value="@((int)SocialPostKind.Greeting)" />
+                        <span class="cs-social__kind-ui">
+                            <i class="fas fa-heart" aria-hidden="true"></i>
+                            <strong>تهنئة</strong>
+                            <em>شعار + نص AI للمناسبة</em>
+                        </span>
+                    </label>
+                    <label class="cs-social__kind">
+                        <input type="radio" name="kind" value="@((int)SocialPostKind.Offer)" />
+                        <span class="cs-social__kind-ui">
+                            <i class="fas fa-tags" aria-hidden="true"></i>
+                            <strong>عرض</strong>
+                            <em>شعار + العرض + الأسعار</em>
+                        </span>
+                    </label>
+                    <label class="cs-social__kind">
+                        <input type="radio" name="kind" value="@((int)SocialPostKind.General)" />
+                        <span class="cs-social__kind-ui">
+                            <i class="fas fa-bullhorn" aria-hidden="true"></i>
+                            <strong>عام</strong>
+                            <em>منشور حر بهوية الشركة</em>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="cs-fields cs-fields--2">
+                    <label class="cs-field">
+                        <span>الموضوع</span>
+                        <input class="form-control" id="topic" name="topic" required maxlength="500"
+                               placeholder="مثال: تذكير تسديد الاشتراك" />
+                    </label>
+                    <label class="cs-field">
+                        <span id="detailLabel">موعد التسديد</span>
+                        <input class="form-control" id="detail" name="detail" maxlength="300"
+                               placeholder="مثال: قبل 5 من كل شهر" />
+                    </label>
+                </div>
+
+                <div class="cs-fields cs-fields--3">
+                    <label class="cs-field">
+                        <span>المنصة</span>
+                        <select class="form-select" id="platform" name="platform">
+                            <option value="@((int)SocialPostPlatform.WhatsApp)">واتساب</option>
+                            <option value="@((int)SocialPostPlatform.Facebook)">فيسبوك</option>
+                            <option value="@((int)SocialPostPlatform.Instagram)">إنستغرام</option>
+                            <option value="@((int)SocialPostPlatform.TikTok)">تيك توك</option>
+                            <option value="@((int)SocialPostPlatform.General)">عام</option>
+                        </select>
+                    </label>
+                    <label class="cs-field">
+                        <span>الحجم</span>
+                        <select class="form-select" id="format" name="format">
+                            <option value="@((int)SocialPostFormat.StoryReel)">ستوري / حالة واتساب</option>
+                            <option value="@((int)SocialPostFormat.Square1080)">مربع 1080</option>
+                            <option value="@((int)SocialPostFormat.Og)">OG عرضي</option>
+                        </select>
+                    </label>
+                    <label class="cs-field">
+                        <span>الثيم</span>
+                        <select class="form-select" id="theme" name="theme">
+                            <option value="@((int)SocialPostTheme.Light)">فاتح</option>
+                            <option value="@((int)SocialPostTheme.Dark)">داكن</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="cs-social__form-actions">
+                    <button type="submit" class="cs-btn cs-btn--primary">
+                        <i class="fas fa-magic" aria-hidden="true"></i> إنشاء مسودة بصرية
+                    </button>
+                </div>
+            </form>
+        </div>
+    </article>
+
+    <nav class="cs-social__filters" aria-label="تصفية المنشورات">
+        <a class="cs-social__filter @(statusFilter == "all" ? "is-active" : null)" asp-action="SocialPosts">الكل</a>
+        <a class="cs-social__filter @(statusFilter == "Draft" ? "is-active" : null)" asp-action="SocialPosts" asp-route-status="Draft">مسودة</a>
+        <a class="cs-social__filter @(statusFilter == "Ready" ? "is-active" : null)" asp-action="SocialPosts" asp-route-status="Ready">جاهز</a>
+        <a class="cs-social__filter @(statusFilter == "PublishedManual" ? "is-active" : null)" asp-action="SocialPosts" asp-route-status="PublishedManual">نُشر يدوياً</a>
+    </nav>
+
+    @if (Model.Count == 0)
+    {
+        <div class="cs-social__empty">
+            <i class="fas fa-images" aria-hidden="true"></i>
+            <strong>لا توجد مسودات بعد</strong>
+            <p>أنشئ منشوراً من النموذج أعلاه، أو اطلب من موظف السوشال AI تجهيز منشور في المحادثة.</p>
+        </div>
+    }
+    else
+    {
+        <div class="cs-social__grid">
+            @foreach (CustomerServiceSocialPost post in Model)
+            {
+                var copyText = (post.Caption + (string.IsNullOrWhiteSpace(post.Hashtags) ? "" : "\n\n" + post.Hashtags)).Trim();
+                <article class="cs-social-card">
+                    <a class="cs-social-card__media" href="@post.ImageRelativePath" target="_blank" rel="noopener">
+                        <img src="@post.ImageRelativePath" alt="معاينة منشور #@post.Id" loading="lazy" />
+                        <span class="cs-social-card__status @StatusClass(post.Status)">@EnumLabel(post.Status)</span>
+                    </a>
+                    <div class="cs-social-card__body">
+                        <header class="cs-social-card__head">
+                            <h3>#@post.Id — @post.HeadlineOnImage</h3>
+                            <p>@EnumLabel(post.Platform) · @EnumLabel(post.Format) · @EnumLabel(post.Theme)</p>
+                        </header>
+                        <p class="cs-social-card__caption">@post.Caption</p>
+                        @if (!string.IsNullOrWhiteSpace(post.Hashtags))
+                        {
+                            <p class="cs-social-card__tags">@post.Hashtags</p>
+                        }
+                        <div class="cs-social-card__tools">
+                            <a class="cs-btn cs-btn--soft cs-btn--sm" href="@post.ImageRelativePath" download>
+                                <i class="fas fa-download" aria-hidden="true"></i> تحميل
+                            </a>
+                            <button type="button" class="cs-btn cs-btn--ghost cs-btn--sm"
+                                    data-copy="@System.Text.Json.JsonSerializer.Serialize(copyText)">
+                                <i class="fas fa-copy" aria-hidden="true"></i> نسخ النص
+                            </button>
+                        </div>
+                        <div class="cs-social-card__actions">
+                            @if (post.Status != SocialPostStatus.Ready)
+                            {
+                                <form asp-action="SetSocialPostStatus" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@post.Id" />
+                                    <input type="hidden" name="status" value="@((int)SocialPostStatus.Ready)" />
+                                    <button type="submit" class="cs-btn cs-btn--soft cs-btn--sm">جاهز</button>
+                                </form>
+                            }
+                            @if (post.Status != SocialPostStatus.PublishedManual)
+                            {
+                                <form asp-action="SetSocialPostStatus" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@post.Id" />
+                                    <input type="hidden" name="status" value="@((int)SocialPostStatus.PublishedManual)" />
+                                    <button type="submit" class="cs-btn cs-btn--primary cs-btn--sm">نُشر يدوياً</button>
+                                </form>
+                            }
+                            @if (post.Status != SocialPostStatus.Discarded)
+                            {
+                                <form asp-action="SetSocialPostStatus" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@post.Id" />
+                                    <input type="hidden" name="status" value="@((int)SocialPostStatus.Discarded)" />
+                                    <button type="submit" class="cs-btn cs-btn--ghost cs-btn--sm">إلغاء</button>
+                                </form>
+                            }
+                            <form asp-action="DeleteSocialPost" method="post"
+                                  onsubmit="return confirm('حذف المنشور #@post.Id نهائياً؟');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@post.Id" />
+                                <button type="submit" class="cs-btn cs-btn--danger cs-btn--sm">
+                                    <i class="fas fa-trash" aria-hidden="true"></i> حذف
+                                </button>
+                            </form>
+                        </div>
+                        <time class="cs-social-card__time" datetime="@post.CreatedAtUtc.ToString("o")">
+                            @post.CreatedAtUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")
+                        </time>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+<script>
+    (function () {
+        var platform = document.getElementById('platform');
+        var format = document.getElementById('format');
+        var detail = document.getElementById('detail');
+        var detailLabel = document.getElementById('detailLabel');
+        var topic = document.getElementById('topic');
+        var kindRadios = document.querySelectorAll('input[name="kind"]');
+
+        function selectedKind() {
+            var checked = document.querySelector('input[name="kind"]:checked');
+            return checked ? checked.value : '';
+        }
+
+        function syncKindHints() {
+            var v = selectedKind();
+            if (v === '@((int)SocialPostKind.PaymentDue)') {
+                if (detailLabel) detailLabel.textContent = 'موعد التسديد';
+                if (detail) detail.placeholder = 'مثال: قبل 5 من كل شهر / حتى 15 نيسان';
+                if (topic) topic.placeholder = 'مثال: تذكير بموعد تسديد الاشتراك';
+                if (format) format.value = '@((int)SocialPostFormat.StoryReel)';
+            } else if (v === '@((int)SocialPostKind.Greeting)') {
+                if (detailLabel) detailLabel.textContent = 'نبرة / جملة المناسبة';
+                if (detail) detail.placeholder = 'مثال: كل عام وأنتم بخير — دمتم بأمان';
+                if (topic) topic.placeholder = 'مثال: تهنئة بعيد الفطر / عيد الاستقلال';
+                if (format) format.value = '@((int)SocialPostFormat.StoryReel)';
+            } else if (v === '@((int)SocialPostKind.Offer)') {
+                if (detailLabel) detailLabel.textContent = 'تفاصيل العرض';
+                if (detail) detail.placeholder = 'مثال: خصم 20% لأول شهر / باقة مجانية تجريبية';
+                if (topic) topic.placeholder = 'مثال: عرض خاص على التجديد';
+            } else {
+                if (detailLabel) detailLabel.textContent = 'تفاصيل إضافية';
+                if (detail) detail.placeholder = 'اختياري';
+                if (topic) topic.placeholder = 'موضوع المنشور';
+            }
+        }
+
+        kindRadios.forEach(function (r) {
+            r.addEventListener('change', syncKindHints);
+        });
+        syncKindHints();
+
+        if (platform && format) {
+            platform.addEventListener('change', function () {
+                if (platform.value === '@((int)SocialPostPlatform.WhatsApp)') {
+                    format.value = '@((int)SocialPostFormat.StoryReel)';
+                }
+            });
+        }
+
+        document.querySelectorAll('[data-copy]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var raw = btn.getAttribute('data-copy') || '""';
+                var text = raw;
+                try { text = JSON.parse(raw); } catch (e) { /* keep raw */ }
+                if (!navigator.clipboard) return;
+                navigator.clipboard.writeText(text).then(function () {
+                    var old = btn.innerHTML;
+                    btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> تم النسخ';
+                    setTimeout(function () { btn.innerHTML = old; }, 1400);
+                });
+            });
+        });
+    })();
+</script>

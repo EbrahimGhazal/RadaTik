@@ -13,17 +13,24 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:8080
-      # Required for HTTP-only access (no TLS in container); set false behind nginx/HTTPS terminator
+      # ساعة العمل في النظام بالكامل: توقيت دمشق وليس ساعة الخادم (UTC)
+      - TZ=Asia/Damascus
+      # Skip in-container HTTPS redirects (TLS terminates at edge). Auth cookies stay Secure in Production.
       - RADATIK_INSECURE_HTTP=true
       - RADATIK_DATA_PROTECTION_KEYS_PATH=/var/radatik/dp-keys
       - SQL_SERVER_HOST=radatik-sqlserver
       - SQL_SERVER_PORT=1433
-      - ConnectionStrings__MyDBConnection=Server=radatik-sqlserver,1433;Database=RadaTikDB;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=True;Connection Timeout=120;
+      - ConnectionStrings__MyDBConnection=Server=radatik-sqlserver,1433;Database=RadaTikDB;User Id=radatik_app;Password=${APP_DB_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=True;Connection Timeout=120;
+      - Fcm__ServiceAccountJsonPath=/run/secrets/fcm-service-account.json
     volumes:
       # Overlay the baked-in entrypoint so a host-side script fix takes effect without a full image rebuild.
       - ./docker-entrypoint.sh:/docker-entrypoint.sh:ro
       # Keep encryption keys across image rebuilds so MikroTik server passwords stay readable.
       - /opt/radatik/dp-keys:/var/radatik/dp-keys
+      # Persist uploaded media (price-offer images, receipts, logos) across rebuilds.
+      - /opt/radatik/uploads:/app/wwwroot/uploads
+      # FCM service-account JSON for closed-app Android notifications.
+      - /opt/radatik/secrets:/run/secrets:ro
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -41,7 +48,7 @@ services:
       - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD}
       - MSSQL_PID=Developer
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     volumes:
       - /opt/mssql/data:/var/opt/mssql/data
       - /opt/mssql/log:/var/opt/mssql/log

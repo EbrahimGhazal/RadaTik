@@ -23,6 +23,7 @@ public static class FeatureCatalog
         new(FeatureKeys.CollectionPoints, "نقاط التحصيل", "الإدارة", "إدارة حسابات نقاط التحصيل والتحويلات.", DefaultEnabled: false),
 
         new(FeatureKeys.MikroTikServers, "خوادم MikroTik", "النظام", "إضافة/تعديل خوادم MikroTik ومزامنة البيانات.", DefaultEnabled: false),
+        new(FeatureKeys.MikroTikProgramming, "برمجة MikroTik", "النظام", "معالج يولّد سكربت RouterOS وتعليمات التنفيذ داخل الجهاز. المنصة لا تعدّل الراوتر.", DefaultEnabled: false),
         new(FeatureKeys.Profiles, "باقات السرعة", "النظام", "إدارة الباقات والأسعار والمزامنة مع MikroTik.", DefaultEnabled: false),
 
         new(FeatureKeys.Clients, "إدارة المشتركين/العملاء", "المشتركين", "إضافة/تعديل المشتركين/العملاء وتجديد الاشتراكات.", DefaultEnabled: false),
@@ -34,10 +35,12 @@ public static class FeatureCatalog
 
         new(FeatureKeys.Reports, "التقارير", "التقارير", "تقارير المشتركين والمرسلات والمستقبلات والخوادم ونقاط التحصيل مع تصدير وطباعة.", DefaultEnabled: false),
 
-        new(FeatureKeys.Warehouse, "المستودع", "إدارة الشركة", "جرد الأصناف: وارد، صادر، وتصحيح — بدون ربط تلقائي بالمحفظة.", DefaultEnabled: false),
-        new(FeatureKeys.MoneyDiary, "دفتر الإيراد والمصروف", "إدارة الشركة", "تسجيل ما دخل وخرج نقداً أو بنكياً بشكل يومي بسيط.", DefaultEnabled: false),
-        new(FeatureKeys.Payroll, "رواتب الموظفين", "إدارة الشركة", "قائمة موظفين ودفعات شهرية — منفصلة عن دفتر الإيراد والمصروف.", DefaultEnabled: false),
-        new(FeatureKeys.Erp, "نظام ERP متكامل", "إدارة الشركة", "إدارة موظفين، عملاء، مهام، مكافآت وعقوبات، محاسبة، مستودع ومبيعات — بوابة موحّدة لمدير الشركة.", DefaultEnabled: false),
-    };
+        new(FeatureKeys.Warehouse, "المستودع", "إدارة الشركة", "إدارة أصناف المخزون وحركات الوارد/الصادر والجرد، مع فواتير شراء وبيع المواد وربط اختياري بعمليات التركيب والصيانة — منفصل عن المحفظة والصندوق.", DefaultEnabled: false),
+        new(FeatureKeys.MoneyDiary, "دفتر الإيراد والمصروف", "إدارة الشركة", "تسجيل يومي لما دخل وخرج نقداً أو بنكياً، مع مطابقة مالية بسيطة تساعد مدير الشركة على متابعة السيولة دون محاسبة معقّدة.", DefaultEnabled: false),
+        new(FeatureKeys.Payroll, "رواتب الموظفين", "إدارة الشركة", "إدارة رواتب الموظفين والدفعات الشهرية وتغذية محافظ الموظفين من محفظة الشركة — سجل مستقل عن دفتر الإيراد والمصروف.", DefaultEnabled: false),
+        new(FeatureKeys.Erp, "نظام ERP متكامل", "إدارة الشركة", "بوابة موحّدة لإدارة العملاء والموردين والمهام والمكافآت والعقوبات والمحاسبة والتقارير، مع ربط اختياري بالمستودع ودفتر الإيراد والرواتب.", DefaultEnabled: false),
+    }
+    .Concat(AiAgentFeatureCatalog.All.Select(AiAgentFeatureCatalog.ToFeatureDefinition))
+    .ToList();
 }
 

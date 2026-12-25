@@ -18,7 +18,7 @@ This checklist is used before and after deploying `RadaTik` to production.
   - SQL Server reachable.
   - MikroTik API endpoints reachable from app host.
 - Verify static assets:
-  - Frontend build artifacts under `wwwroot/app` are present for release package.
+  - The live UI is Razor. `/app` is retired and is not part of the release package.
 
 ## 2) Deploy Window (T0)
 

@@ -284,7 +284,7 @@ public class RenewalRemindersController : Controller
             phone,
             sample,
             bodyTpl,
-            HttpContext.RequestAborted);
+            fromNumberDigits: null, cancellationToken: HttpContext.RequestAborted);
 
         TempData[ok ? "Success" : "Error"] = ok ? "تم طلب إرسال رسالة الاختبار عبر واجهة واتساب." : ("فشل الإرسال: " + (err ?? ""));
         return RedirectToAction(nameof(Index));

@@ -1,0 +1,43 @@
+@model RadaTik.ViewModels.Onboarding.CompanyLaunchWizardViewModel
+@{
+    var visible = Model.Steps
+        .Where(s => s.Kind != RadaTik.ViewModels.Onboarding.CompanyLaunchStepKind.Gate || !s.IsCompleted)
+        .Take(8)
+        .ToList();
+    if (visible.Count == 0)
+    {
+        visible = Model.Steps.Take(6).ToList();
+    }
+    int n = 0;
+}
+
+<nav class="radtk-stepper mb-4" aria-label="خطوات تهيئة الشركة">
+    <ol class="radtk-stepper__list">
+        @foreach (var step in visible)
+        {
+            n++;
+            string state = step.IsCompleted || step.IsSkipped
+                ? "done"
+                : step.IsCurrent ? "current" : "upcoming";
+            <li class="radtk-stepper__item radtk-stepper__item--@state">
+                <span class="radtk-stepper__marker" aria-hidden="true">
+                    @if (step.IsCompleted)
+                    {
+                        <i class="fas fa-check"></i>
+                    }
+                    else if (step.IsSkipped)
+                    {
+                        <i class="fas fa-forward"></i>
+                    }
+                    else
+                    {
+                        @n
+                    }
+                </span>
+                <span class="radtk-stepper__text">
+                    <span class="radtk-stepper__title">@step.Title</span>
+                </span>
+            </li>
+        }
+    </ol>
+</nav>

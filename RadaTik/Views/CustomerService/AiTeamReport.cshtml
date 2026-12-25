@@ -1,0 +1,161 @@
+@model RadaTik.Services.CustomerService.CustomerServiceAiTeamReport
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = "تقرير فريق موظفي AI";
+    var fromVal = ViewBag.From as string ?? DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd");
+    var toVal = ViewBag.To as string ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var chrome = Model.Chrome;
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/company-document-chrome.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/report-print-tables.css" asp-append-version="true" />
+
+<style>
+    .ai-report { max-width: 1100px; margin: 0 auto; }
+    .ai-report__bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+    .ai-report__exec { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: .75rem; margin: 1rem 0 1.25rem; }
+    .ai-report__kpi { border: 1px solid #dbe3ef; border-radius: 12px; padding: .85rem 1rem; background: #f8fafc; }
+    .ai-report__kpi strong { display: block; font-size: 1.35rem; }
+    .ai-report__dept { border: 1px solid #dbe3ef; border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: 1rem; break-inside: avoid; }
+    .ai-report__dept-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-bottom: .65rem; border-bottom: 1px solid #e8eef6; padding-bottom: .55rem; }
+    .ai-report__meta { color: #64748b; font-size: .9rem; }
+    .ai-report table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    .ai-report th, .ai-report td { border: 1px solid #e2e8f0; padding: .4rem .55rem; text-align: center; }
+    .ai-report th { background: #f1f5f9; }
+    .ai-report__intents { text-align: right !important; }
+    @@media print {
+        .no-print { display: none !important; }
+        .ai-report__dept { break-inside: avoid; page-break-inside: avoid; }
+        body { background: #fff !important; }
+    }
+</style>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success no-print">@TempData["Success"]</div>
+}
+
+<section class="cs-assist ai-report">
+    <div class="no-print ai-report__bar">
+        <form method="get" asp-action="AiTeamReport" class="row g-2 align-items-end flex-grow-1">
+            <div class="col-auto">
+                <label class="form-label mb-0" for="from">من</label>
+                <input class="form-control" type="date" id="from" name="from" value="@fromVal" />
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0" for="to">إلى</label>
+                <input class="form-control" type="date" id="to" name="to" value="@toVal" />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">عرض</button>
+            </div>
+        </form>
+        <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
+            <i class="fas fa-print"></i> طباعة
+        </button>
+        <a class="btn btn-outline-secondary" asp-action="AiAgents">موظفو AI</a>
+        <a class="btn btn-outline-secondary" asp-action="Settings">الإعدادات</a>
+        <a class="btn btn-outline-secondary" asp-action="Index">الصندوق</a>
+    </div>
+
+    <div class="report-print-area company-doc-chrome">
+        @if (chrome != null)
+        {
+            <header class="company-doc-chrome__head">
+                @if (!string.IsNullOrWhiteSpace(chrome.LogoUrl))
+                {
+                    <img src="@chrome.LogoUrl" alt="" class="company-doc-chrome__logo" />
+                }
+                <div>
+                    <h1 class="h4 mb-1">@chrome.DocumentTitle</h1>
+                    <div class="ai-report__meta">@Model.CompanyName</div>
+                    @if (!string.IsNullOrWhiteSpace(chrome.Subtitle))
+                    {
+                        <div class="ai-report__meta">@chrome.Subtitle</div>
+                    }
+                    <div class="ai-report__meta">تاريخ التوليد: @Model.GeneratedAtLocal.ToString("yyyy/MM/dd HH:mm")</div>
+                </div>
+            </header>
+        }
+        else
+        {
+            <header class="mb-3">
+                <h1 class="h4">تقرير فريق موظفي AI</h1>
+                <div class="ai-report__meta">@Model.CompanyName — @fromVal → @toVal</div>
+            </header>
+        }
+
+        <h2 class="h6">الملخص التنفيذي لمدير الشركة</h2>
+        <div class="ai-report__exec">
+            <div class="ai-report__kpi"><span>ردود AI</span><strong>@Model.TotalReplies</strong></div>
+            <div class="ai-report__kpi"><span>تحويل بشري</span><strong>@Model.TotalHandoffs</strong></div>
+            <div class="ai-report__kpi"><span>تذاكر</span><strong>@Model.TotalTickets</strong></div>
+            <div class="ai-report__kpi"><span>إحالات بين الأقسام</span><strong>@Model.TotalReferrals</strong></div>
+            <div class="ai-report__kpi"><span>منشورات</span><strong>@Model.TotalSocialPosts</strong></div>
+            <div class="ai-report__kpi"><span>حل ذاتي %</span><strong>@Model.SelfServePercent%</strong></div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.TopDepartment))
+        {
+            <p class="ai-report__meta mb-3">
+                أكثر قسم نشاطاً: <strong>@Model.TopDepartment</strong>
+                — الموظف: <strong>@Model.TopEmployee</strong>
+            </p>
+        }
+
+        <h2 class="h6">تفصيل الأقسام والموظفين</h2>
+        @foreach (CustomerServiceAiAgentReportRow dept in Model.Departments)
+        {
+            <article class="ai-report__dept">
+                <div class="ai-report__dept-head">
+                    <div>
+                        <div><strong>القسم:</strong> @dept.DepartmentName</div>
+                        <div>
+                            <strong>الموظف:</strong>
+                            <a class="no-print" asp-action="AiAgent" asp-route-id="@dept.AgentId" asp-route-from="@fromVal" asp-route-to="@toVal">@dept.EmployeeName</a>
+                            <span class="d-none d-print-inline">@dept.EmployeeName</span>
+                        </div>
+                    </div>
+                    <div class="ai-report__meta">
+                        @(dept.IsEnabled ? "مفعّل" : "معطّل") · #@dept.AgentId
+                    </div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الردود</th>
+                            <th>تحويل بشري</th>
+                            <th>تذاكر</th>
+                            <th>إحالة صادرة</th>
+                            <th>إحالة واردة</th>
+                            <th>منشورات</th>
+                            <th>أهم النيّات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>@dept.Replies</td>
+                            <td>@dept.HumanHandoffs</td>
+                            <td>@dept.Tickets</td>
+                            <td>@dept.ReferralsOut</td>
+                            <td>@dept.ReferralsIn</td>
+                            <td>@dept.SocialPosts</td>
+                            <td class="ai-report__intents">
+                                @(dept.TopIntents.Count == 0 ? "—" : string.Join("، ", dept.TopIntents))
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </article>
+        }
+
+        @if (Model.Departments.Count == 0)
+        {
+            <p class="text-muted">لا توجد أدوار لعرضها.</p>
+        }
+
+        <footer class="ai-report__meta mt-3">
+            تقرير داخلي لكل شركة على حدة — مُولَّد من بيانات شبكة #@Model.CompanyNetworkId في RadaTik.
+        </footer>
+    </div>
+</section>

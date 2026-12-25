@@ -46,15 +46,18 @@ public sealed class MaintenanceBillingService : IMaintenanceBillingService
     private readonly ApplicationDbContext _db;
     private readonly IRequestNotificationService _notifications;
     private readonly ILogger<MaintenanceBillingService> _logger;
+    private readonly IFinancialPostingService _posting;
 
     public MaintenanceBillingService(
         ApplicationDbContext db,
         IRequestNotificationService notifications,
-        ILogger<MaintenanceBillingService> logger)
+        ILogger<MaintenanceBillingService> logger,
+        IFinancialPostingService posting)
     {
         _db = db;
         _notifications = notifications;
         _logger = logger;
+        _posting = posting;
     }
 
     public async Task<MaintenanceInvoiceIssueResult> IssueInvoiceForCompletedRequestAsync(
@@ -297,6 +300,24 @@ public sealed class MaintenanceBillingService : IMaintenanceBillingService
             invoice.UpdatedAt = DateTime.Now;
 
             await _db.SaveChangesAsync(ct);
+
+            int companyNetworkId = await ResolveCompanyNetworkIdAsync(invoice.NetworkId, ct) ?? invoice.NetworkId;
+            (bool posted, string postMsg) = await _posting.PostMaintenanceRevenueAsync(
+                companyNetworkId,
+                invoice.Id,
+                invoice.PaidAt ?? DateTime.Now,
+                PricingCurrency.SYP_New,
+                invoice.NetAmountToCompany,
+                paidByUserId,
+                ct);
+            if (!posted)
+            {
+                _logger.LogWarning(
+                    "Maintenance GL post failed for invoice {InvoiceId}: {Message}",
+                    invoiceId,
+                    postMsg);
+            }
+
             await tx.CommitAsync(ct);
 
             await _notifications.NotifyMaintenanceInvoicePaidAsync(invoice);

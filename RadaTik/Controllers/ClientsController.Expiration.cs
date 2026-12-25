@@ -13,7 +13,7 @@ namespace RadaTik.Controllers
 {
     public partial class ClientsController : Controller
     {
-        [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
+        [Authorize(Roles = "NetworkAdministrator,SystemAdministrator,CompanyEmployee,Employee,EmployeeLegacy")]
         public async Task<IActionResult> ExpiredAccounts()
         {
             if (User.IsInRole(RoleNames.CompanyEmployee) || User.IsInRole(RoleNames.EmployeeLegacy))
@@ -41,7 +41,7 @@ namespace RadaTik.Controllers
             return View(page.Accounts);
         }
 
-        [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
+        [Authorize(Roles = "NetworkAdministrator,SystemAdministrator,CompanyEmployee,Employee,EmployeeLegacy")]
         public async Task<IActionResult> ExpiringIn3Days()
         {
             if (User.IsInRole(RoleNames.CompanyEmployee) || User.IsInRole(RoleNames.EmployeeLegacy))
@@ -63,12 +63,45 @@ namespace RadaTik.Controllers
 
             ClientExpiringSoonPageModel page =
                 await _app.Expiration.BuildExpiringIn3DaysPageAsync(networkId.Value);
+            BindExpiringSoonViewBag(page);
+            return View(page.Accounts);
+        }
+
+        [Authorize(Roles = "NetworkAdministrator,SystemAdministrator,CompanyEmployee,Employee,EmployeeLegacy")]
+        public async Task<IActionResult> ExpiringIn7Days()
+        {
+            if (User.IsInRole(RoleNames.CompanyEmployee) || User.IsInRole(RoleNames.EmployeeLegacy))
+            {
+                bool canView = await _app.Permission.HasPermissionAsync(User, "Clients.View");
+                if (!canView)
+                {
+                    return Forbid();
+                }
+            }
+
+            ApplicationUser? user = await _userManager.GetUserAsync(User);
+            int? networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
+            if (!networkId.HasValue)
+            {
+                TempData["Error"] = "يرجى تحديد شبكة أولاً";
+                return RedirectToAction("Index", "Network");
+            }
+
+            ClientExpiringSoonPageModel page =
+                await _app.Expiration.BuildExpiringIn7DaysPageAsync(networkId.Value);
+            BindExpiringSoonViewBag(page);
+            return View(page.Accounts);
+        }
+
+        private void BindExpiringSoonViewBag(ClientExpiringSoonPageModel page)
+        {
             ViewBag.TotalExpiring = page.TotalExpiring;
             ViewBag.ExpiringToday = page.ExpiringToday;
             ViewBag.ExpiringTomorrow = page.ExpiringTomorrow;
             ViewBag.ExpiringIn2Days = page.ExpiringIn2Days;
             ViewBag.ExpiringIn3Days = page.ExpiringIn3Days;
-            return View(page.Accounts);
+            ViewBag.ExpiringIn4To7Days = page.ExpiringIn4To7Days;
+            ViewBag.HorizonDays = page.HorizonDays;
         }
 
         /// <summary>
@@ -76,8 +109,8 @@ namespace RadaTik.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
-        [RequirePermission("Clients.Edit")]
+        [Authorize(Roles = "NetworkAdministrator,SystemAdministrator,CompanyEmployee,Employee,EmployeeLegacy")]
+        [RequirePermission("Clients.SetExpiration")]
         public async Task<IActionResult> SetExpirationDateJson(int clientId, DateTime expirationDate)
         {
             ApplicationUser? user = await _userManager.GetUserAsync(User);
@@ -136,8 +169,8 @@ namespace RadaTik.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "NetworkAdministrator,CompanyEmployee,Employee")]
-        [RequirePermission("Clients.Edit")]
+        [Authorize(Roles = "NetworkAdministrator,SystemAdministrator,CompanyEmployee,Employee,EmployeeLegacy")]
+        [RequirePermission("Clients.SetExpiration")]
         public async Task<IActionResult> BulkSetExpirationDateJson(
             DateTime expirationDate,
             bool applyToAll = false,

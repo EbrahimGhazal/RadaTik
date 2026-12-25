@@ -6,6 +6,8 @@ using RadaTik.Models;
 using RadaTik.Services;
 using RadaTik.Services.Clients;
 using RadaTik.Services.CollectionPoint;
+using RadaTik.Services.Payments;
+using RadaTik.Services.PriceOffers;
 using Xunit;
 
 namespace RadaTik.Tests.Integration;
@@ -34,6 +36,13 @@ public sealed class CollectionPointRenewalOrchestratorIntegrationTests
         guard.Setup(g => g.CheckBlockingInvoicesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new RenewalBlockResult { CanRenew = true });
 
+        Mock<IClientPriceOfferJoinService> offerJoin = new();
+        offerJoin.Setup(j => j.FulfillViaCollectionPointRenewalAsync(
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ClientPriceOfferCollectionPointFulfillResult.None());
+
         return new CollectionPointRenewalOrchestrator(
             db,
             new CollectionPaymentService(),
@@ -41,7 +50,10 @@ public sealed class CollectionPointRenewalOrchestratorIntegrationTests
             guard.Object,
             new CurrencyHelperAdapter(),
             new CompanyFinancialService(db),
-            new ClientVipPolicyService(db));
+            new ClientVipPolicyService(db),
+            Mock.Of<RadaTik.Services.MikroTik.IMikroTikPppoeUserService>(),
+            offerJoin.Object,
+            new SmartPaySettingsService(db));
     }
 
     private static void SeedRenewalScenario(ApplicationDbContext db, decimal pointBalance)

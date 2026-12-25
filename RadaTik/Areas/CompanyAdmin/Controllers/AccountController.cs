@@ -66,6 +66,27 @@ public class AccountController : Controller
 
         bool hasChanges = false;
 
+        string? requestedFullName = string.IsNullOrWhiteSpace(model.FullName) ? null : model.FullName.Trim();
+        if (!string.Equals(user.FullName, requestedFullName, StringComparison.Ordinal))
+        {
+            user.FullName = requestedFullName;
+            hasChanges = true;
+        }
+
+        string? requestedAddress = string.IsNullOrWhiteSpace(model.Address) ? null : model.Address.Trim();
+        if (!string.Equals(user.Address, requestedAddress, StringComparison.Ordinal))
+        {
+            user.Address = requestedAddress;
+            hasChanges = true;
+        }
+
+        if (user.AddressLatitude != model.AddressLatitude || user.AddressLongitude != model.AddressLongitude)
+        {
+            user.AddressLatitude = model.AddressLatitude;
+            user.AddressLongitude = model.AddressLongitude;
+            hasChanges = true;
+        }
+
         string? requestedEmail = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
         if (!string.Equals(user.Email, requestedEmail, StringComparison.OrdinalIgnoreCase))
         {
@@ -169,6 +190,9 @@ public class AccountController : Controller
             Email = user.Email,
             FullName = user.FullName,
             PhoneNumber = user.PhoneNumber,
+            Address = user.Address,
+            AddressLatitude = user.AddressLatitude,
+            AddressLongitude = user.AddressLongitude,
             ShamCashQrCodePath = user.ShamCashQrCodePath,
             Roles = roles.ToList()
         };

@@ -49,4 +49,5 @@ public class WarehouseItem
 
     public virtual Network? CompanyNetwork { get; set; }
     public virtual ICollection<WarehouseMovement> Movements { get; set; } = new List<WarehouseMovement>();
+    public virtual ICollection<WarehouseItemImage> Images { get; set; } = new List<WarehouseItemImage>();
 }

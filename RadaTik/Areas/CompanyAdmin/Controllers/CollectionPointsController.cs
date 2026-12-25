@@ -12,10 +12,11 @@ using global::RadaTik.ViewModels.CollectionPoints;
 
 namespace RadaTik.Areas.CompanyAdmin.Controllers
 {
+
     [Area("CompanyAdmin")]
     [Authorize(Roles = $"{RoleNames.NetworkAdministrator},{RoleNames.SystemAdministrator},{RoleNames.CompanyEmployee},{RoleNames.EmployeeLegacy}")]
     [Authorize(Policy = FeaturePolicyProvider.PolicyPrefix + FeatureKeys.CollectionPoints)]
-    public class CollectionPointsController : Controller
+    public partial class CollectionPointsController : Controller
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
@@ -49,21 +50,19 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
                 return RedirectToRoute("networkManager-network");
             }
 
-            IList<ApplicationUser> pointUsers = await _userManager.GetUsersInRoleAsync(RoleNames.CollectionPoint);
-            HashSet<string> pointUserIds = pointUsers.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
-            Dictionary<string, string> pointNames = pointUsers.ToDictionary(
-                u => u.Id,
-                u => string.IsNullOrWhiteSpace(u.FullName) ? (u.UserName ?? u.Id) : u.FullName!,
-                StringComparer.Ordinal);
-
-            var accountIdPairs = await _context.CollectionPointAccounts
+            // لا نحمل كل مستخدمي دور CollectionPoint إلى الذاكرة/SQL IN:
+            // ذلك ينهار عند كثرة النقاط (حد 2100 باراميتر في SQL Server).
+            string? collectionPointRoleId = await _context.Roles
                 .AsNoTracking()
-                .Where(a => pointUserIds.Contains(a.UserId))
-                .GroupBy(a => a.UserId)
-                .Select(g => new { UserId = g.Key, Id = g.Min(a => a.Id) })
-                .ToListAsync();
-            Dictionary<string, int> accountIdsByUser = accountIdPairs
-                .ToDictionary(x => x.UserId, x => x.Id, StringComparer.Ordinal);
+                .Where(r => r.Name == RoleNames.CollectionPoint)
+                .Select(r => r.Id)
+                .FirstOrDefaultAsync();
+
+            IQueryable<string> collectionPointUserIdsQuery = string.IsNullOrEmpty(collectionPointRoleId)
+                ? _context.CollectionPointAccounts.AsNoTracking().Select(a => a.UserId).Distinct()
+                : _context.UserRoles.AsNoTracking()
+                    .Where(ur => ur.RoleId == collectionPointRoleId)
+                    .Select(ur => ur.UserId);
 
             DateTime? fromDt = from?.Date;
             DateTime? toExclusive = to?.Date.AddDays(1);
@@ -76,9 +75,39 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
             string? selectedPointUserId = string.IsNullOrWhiteSpace(collectionPointUserId)
                 ? null
                 : collectionPointUserId.Trim();
-            if (selectedPointUserId != null && !pointUserIds.Contains(selectedPointUserId))
+
+            // نقاط مرتبطة بهذه الشركة فقط (حسابات الشبكة + من سدّدوا لمشتركيها).
+            List<string> companyPointUserIds = await _context.PaymentTransactions
+                .AsNoTracking()
+                .Where(t => t.NetworkId == networkId.Value
+                            && t.Client != null
+                            && t.Client.NetworkId == networkId.Value
+                            && collectionPointUserIdsQuery.Contains(t.ReceivedByUserId))
+                .Select(t => t.ReceivedByUserId)
+                .Distinct()
+                .ToListAsync();
+
+            List<string> networkAccountUserIds = await _context.CollectionPointAccounts
+                .AsNoTracking()
+                .Where(a => a.NetworkId == networkId.Value)
+                .Select(a => a.UserId)
+                .Distinct()
+                .ToListAsync();
+
+            HashSet<string> companyPointUserIdSet = companyPointUserIds
+                .Concat(networkAccountUserIds)
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .ToHashSet(StringComparer.Ordinal);
+
+            if (selectedPointUserId != null && !companyPointUserIdSet.Contains(selectedPointUserId))
             {
-                selectedPointUserId = null;
+                // اسمح بالتصفية إن كانت النقطة فعلاً ضمن دور التحصيل حتى لو بلا سجل سابق.
+                bool isCollectionPoint = !string.IsNullOrEmpty(selectedPointUserId)
+                    && await collectionPointUserIdsQuery.AnyAsync(id => id == selectedPointUserId);
+                if (!isCollectionPoint)
+                {
+                    selectedPointUserId = null;
+                }
             }
 
             IQueryable<PaymentTransaction> query = _context.PaymentTransactions
@@ -89,7 +118,7 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
                 .Where(t => t.NetworkId == networkId.Value
                             && t.Client != null
                             && t.Client.NetworkId == networkId.Value
-                            && pointUserIds.Contains(t.ReceivedByUserId));
+                            && collectionPointUserIdsQuery.Contains(t.ReceivedByUserId));
 
             if (!string.IsNullOrEmpty(selectedPointUserId))
             {
@@ -111,19 +140,61 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
                 ? await query.OrderByDescending(t => t.PaymentDate).Take(5000).ToListAsync()
                 : await query.OrderByDescending(t => t.PaymentDate).Take(500).ToListAsync();
 
+            HashSet<string> neededUserIds = transactions
+                .Select(t => t.ReceivedByUserId)
+                .Concat(companyPointUserIdSet)
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .ToHashSet(StringComparer.Ordinal);
+
+            var pointNameRows = await _context.Users
+                .AsNoTracking()
+                .Where(u => neededUserIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.FullName, u.UserName })
+                .ToListAsync();
+            Dictionary<string, string> pointNames = pointNameRows
+                .GroupBy(u => u.Id, StringComparer.Ordinal)
+                .ToDictionary(
+                    g => g.Key,
+                    g =>
+                    {
+                        var u = g.First();
+                        return string.IsNullOrWhiteSpace(u.FullName)
+                            ? (u.UserName ?? u.Id)
+                            : u.FullName!;
+                    },
+                    StringComparer.Ordinal);
+
+            var accountIdPairs = await _context.CollectionPointAccounts
+                .AsNoTracking()
+                .Where(a => neededUserIds.Contains(a.UserId))
+                .GroupBy(a => a.UserId)
+                .Select(g => new { UserId = g.Key, Id = g.Min(a => a.Id) })
+                .ToListAsync();
+            Dictionary<string, int> accountIdsByUser = accountIdPairs
+                .ToDictionary(x => x.UserId, x => x.Id, StringComparer.Ordinal);
+
+            Dictionary<int, decimal> linkedCommission = await LoadLinkedCommissionByPaymentAsync(
+                transactions.Select(t => t.Id).ToList());
+
             List<CollectionPointPaymentReportRow> rows = new();
-            decimal totalWithTax = 0m;
-            decimal totalWithoutTax = 0m;
-            decimal taxAmount = 0m;
+            decimal totalAmount = 0m;
+            decimal totalCommission = 0m;
+            decimal grandTotal = 0m;
             int sequence = 1;
 
             foreach (PaymentTransaction t in transactions)
             {
-                decimal paid = t.PaymentAmount > 0 ? t.PaymentAmount : t.Amount;
-                (decimal baseAmount, decimal rowTax) = SplitTax(t, paid);
-                totalWithTax += paid;
-                totalWithoutTax += baseAmount;
-                taxAmount += rowTax;
+                decimal total = t.PaymentAmount > 0 ? t.PaymentAmount : t.Amount;
+                decimal commission = ResolvePaymentCommission(t, linkedCommission);
+                decimal amount = total - commission;
+                if (amount < 0m)
+                {
+                    amount = 0m;
+                }
+
+                totalAmount += amount;
+                totalCommission += commission;
+                grandTotal += total;
 
                 string pointName = pointNames.TryGetValue(t.ReceivedByUserId, out string? mappedName)
                     ? mappedName
@@ -143,33 +214,22 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
                     CollectionPointAccountId = accountId > 0 ? accountId : null,
                     OperationType = t.OperationType ?? "ReceivePayment",
                     OperationTypeLabel = OperationTypeLabel(t.OperationType),
-                    AmountPaid = paid
+                    Amount = amount,
+                    Commission = commission,
+                    Total = total
                 });
             }
 
-            HashSet<string> usedPointIds = transactions.Select(t => t.ReceivedByUserId).ToHashSet(StringComparer.Ordinal);
-            List<CollectionPointFilterOption> pointOptions = pointUsers
-                .Where(u => usedPointIds.Contains(u.Id) || accountIdsByUser.ContainsKey(u.Id))
-                .OrderBy(u => pointNames[u.Id], StringComparer.OrdinalIgnoreCase)
-                .Select(u => new CollectionPointFilterOption
+            List<CollectionPointFilterOption> pointOptions = companyPointUserIdSet
+                .Select(id => new CollectionPointFilterOption
                 {
-                    UserId = u.Id,
-                    DisplayName = pointNames[u.Id]
+                    UserId = id,
+                    DisplayName = pointNames.TryGetValue(id, out string? name)
+                        ? name
+                        : id
                 })
+                .OrderBy(o => o.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-
-            // إن لم تظهر نقاط من النتائج، اعرض كل نقاط التحصيل للاختيار
-            if (pointOptions.Count == 0)
-            {
-                pointOptions = pointUsers
-                    .OrderBy(u => pointNames[u.Id], StringComparer.OrdinalIgnoreCase)
-                    .Select(u => new CollectionPointFilterOption
-                    {
-                        UserId = u.Id,
-                        DisplayName = pointNames[u.Id]
-                    })
-                    .ToList();
-            }
 
             CollectionPointPaymentsReportViewModel model = new()
             {
@@ -177,9 +237,9 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
                 To = to?.Date,
                 CollectionPointUserId = selectedPointUserId,
                 PrintedAt = DateTime.Now,
-                TotalWithoutTax = totalWithoutTax,
-                TaxAmount = taxAmount,
-                TotalWithTax = totalWithTax,
+                TotalAmount = totalAmount,
+                TotalCommission = totalCommission,
+                GrandTotal = grandTotal,
                 ResultCount = rows.Count,
                 Rows = rows,
                 CollectionPointOptions = pointOptions
@@ -360,245 +420,6 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
             };
 
             return View(model);
-        }
-
-        // POST: CollectionPoints/Edit/5
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [RequirePermission("CollectionPointAccounts.Manage")]
-        public async Task<IActionResult> Edit(int id, EditCollectionPointViewModel model)
-        {
-            if (id != model.Id)
-            {
-                return NotFound();
-            }
-
-            ApplicationUser? currentUser = await _userManager.GetUserAsync(User);
-            int? networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, currentUser);
-
-            if (currentUser == null || !networkId.HasValue)
-            {
-                TempData["Error"] = AppMessages.SelectNetworkFirst;
-                return RedirectToAction(nameof(Accounts));
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
-
-            if (model.NewBalance < 0)
-            {
-                ModelState.AddModelError(nameof(model.NewBalance), "لا يُسمح بإدخال رصيد سالب.");
-                return View(model);
-            }
-
-            try
-            {
-                CollectionPointAccount? account = await _context.CollectionPointAccounts
-                    .Include(a => a.User)
-                    .FirstOrDefaultAsync(a => a.Id == id && a.NetworkId == networkId.Value);
-
-                if (account == null)
-                {
-                    return NotFound();
-                }
-
-                account.Balance = model.NewBalance;
-                account.UpdatedAt = DateTime.Now;
-
-                _context.Update(account);
-                await _context.SaveChangesAsync();
-
-                TempData["Success"] = $"تم تحديث رصيد نقطة التحصيل: {account.User?.UserName}";
-                return RedirectToAction(nameof(Accounts));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "خطأ في تعديل رصيد نقطة تحصيل {AccountId}", id);
-                ModelState.AddModelError(string.Empty, $"حدث خطأ أثناء حفظ التعديلات: {ex.Message}");
-                return View(model);
-            }
-        }
-
-        // GET: CollectionPoints/Details/5 - تفاصيل عمليات التحصيل لنقطة تحصيل (مشتركو الشركة فقط)
-        [RequirePermission("CollectionPointAccounts.View")]
-        public async Task<IActionResult> Details(int id, DateTime? from = null, DateTime? to = null)
-        {
-            ApplicationUser? currentUser = await _userManager.GetUserAsync(User);
-            int? networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, currentUser);
-
-            if (currentUser == null || !networkId.HasValue)
-            {
-                TempData["Error"] = "يرىجى تحديد شبكة أولاً";
-                return RedirectToAction(nameof(Index));
-            }
-
-            // الحساب قد يكون لنقطة مستقلة؛ نعتمد عزل الشركة على معاملات NetworkId للمشتركين.
-            CollectionPointAccount? account = await _context.CollectionPointAccounts
-                .Include(a => a.User)
-                .FirstOrDefaultAsync(a => a.Id == id);
-
-            if (account == null)
-            {
-                return NotFound();
-            }
-
-            bool hasCompanyPayments = await _context.PaymentTransactions
-                .AsNoTracking()
-                .AnyAsync(t => t.ReceivedByUserId == account.UserId
-                               && t.NetworkId == networkId.Value
-                               && t.Client != null
-                               && t.Client.NetworkId == networkId.Value);
-            if (!hasCompanyPayments && account.NetworkId != networkId.Value)
-            {
-                return NotFound();
-            }
-
-            DateTime? fromDt = from?.Date;
-            DateTime? toExclusive = to?.Date.AddDays(1);
-            if (fromDt.HasValue && to.HasValue && to.Value.Date < fromDt.Value)
-            {
-                (fromDt, toExclusive) = (to.Value.Date, fromDt.Value.AddDays(1));
-                (from, to) = (to.Value.Date, from.Value.Date);
-            }
-
-            IQueryable<PaymentTransaction> query = _context.PaymentTransactions
-                .AsNoTracking()
-                .Include(t => t.Client!)
-                    .ThenInclude(c => c.Profile)
-                .Where(t => t.ReceivedByUserId == account.UserId
-                            && t.NetworkId == networkId.Value
-                            && t.Client != null
-                            && t.Client.NetworkId == networkId.Value);
-
-            if (fromDt.HasValue)
-            {
-                query = query.Where(t => t.PaymentDate >= fromDt.Value);
-            }
-
-            if (toExclusive.HasValue)
-            {
-                query = query.Where(t => t.PaymentDate < toExclusive.Value);
-            }
-
-            bool hasDateFilter = fromDt.HasValue || toExclusive.HasValue;
-            List<PaymentTransaction> transactions = hasDateFilter
-                ? await query.OrderByDescending(t => t.PaymentDate).Take(5000).ToListAsync()
-                : await query.OrderByDescending(t => t.PaymentDate).Take(500).ToListAsync();
-
-            List<CollectionPointDetailsPrintRow> printRows = new();
-            decimal totalWithTax = 0m;
-            decimal totalWithoutTax = 0m;
-            decimal taxAmount = 0m;
-            int sequence = 1;
-
-            foreach (PaymentTransaction t in transactions)
-            {
-                decimal paid = t.PaymentAmount > 0 ? t.PaymentAmount : t.Amount;
-                (decimal baseAmount, decimal rowTax) = SplitTax(t, paid);
-                totalWithTax += paid;
-                totalWithoutTax += baseAmount;
-                taxAmount += rowTax;
-
-                printRows.Add(new CollectionPointDetailsPrintRow
-                {
-                    Sequence = sequence++,
-                    FullName = t.Client?.Name ?? $"عميل رقم {t.ClientId}",
-                    PhoneNumber = string.IsNullOrWhiteSpace(t.Client?.PhoneNumber) ? "—" : t.Client!.PhoneNumber!,
-                    ProfileSpeed = BuildProfileSpeed(t.Client),
-                    OperationTypeLabel = OperationTypeLabel(t.OperationType),
-                    AmountPaid = paid,
-                    PaymentDate = t.PaymentDate
-                });
-            }
-
-            CollectionPointDetailsViewModel model = new CollectionPointDetailsViewModel
-            {
-                AccountId = account.Id,
-                UserId = account.UserId,
-                UserName = account.User?.FullName
-                    ?? account.User?.UserName
-                    ?? account.UserId,
-                CurrentBalance = account.Balance,
-                From = from?.Date,
-                To = to?.Date,
-                PrintedAt = DateTime.Now,
-                TotalWithoutTax = totalWithoutTax,
-                TaxAmount = taxAmount,
-                TotalWithTax = totalWithTax,
-                ResultCount = transactions.Count,
-                Transactions = transactions,
-                PrintRows = printRows
-            };
-
-            ViewBag.CanManage = await _permissionService.HasPermissionAsync(User, "CollectionPointAccounts.Manage");
-            return View(model);
-        }
-
-        /// <summary>
-        /// طلبات تغذية رصيد نقاط التحصيل تُعالَج حصرياً من مدير النظام.
-        /// </summary>
-        [RequirePermission("CollectionPointAccounts.Manage")]
-        public IActionResult TopUpRequests(CollectionPointTopUpStatus? status = null)
-        {
-            TempData["Info"] = "طلبات تغذية رصيد نقاط التحصيل تُقدَّم وتُراجع حصرياً من قبل مدير النظام.";
-            return RedirectToAction(nameof(Accounts));
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [RequirePermission("CollectionPointAccounts.Manage")]
-        public IActionResult ApproveTopUpRequest(int id, string? adminNotes = null)
-        {
-            TempData["Error"] = "لا يمكن معالجة طلبات تغذية نقاط التحصيل من لوحة مدير الشركة؛ يتم ذلك من لوحة مدير النظام فقط.";
-            return RedirectToAction(nameof(Accounts));
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [RequirePermission("CollectionPointAccounts.Manage")]
-        public IActionResult RejectTopUpRequest(int id, string? adminNotes = null)
-        {
-            TempData["Error"] = "لا يمكن معالجة طلبات تغذية نقاط التحصيل من لوحة مدير الشركة؛ يتم ذلك من لوحة مدير النظام فقط.";
-            return RedirectToAction(nameof(Accounts));
-        }
-
-        private static string OperationTypeLabel(string? operationType) =>
-            operationType switch
-            {
-                "Renewal" => "تجديد",
-                "ClientTopUp" => "تغذية رصيد",
-                _ => "تحصيل"
-            };
-
-        private static (decimal BaseAmount, decimal TaxAmount) SplitTax(PaymentTransaction t, decimal paid)
-        {
-            decimal vatPct = t.OperationType == "Renewal"
-                ? (t.Client?.Profile?.VATPercentage ?? 0m)
-                : 0m;
-            decimal baseAmount = vatPct > 0m
-                ? Math.Round(paid / (1m + (vatPct / 100m)), 2, MidpointRounding.AwayFromZero)
-                : paid;
-            decimal rowTax = Math.Round(paid - baseAmount, 2, MidpointRounding.AwayFromZero);
-            return (baseAmount, rowTax);
-        }
-
-        private static string BuildProfileSpeed(Client? client)
-        {
-            string profileName = client?.Profile?.Name ?? client?.ProfileName ?? "";
-            string speed = client?.Profile?.DownloadSpeedDisplay ?? "";
-            if (string.IsNullOrWhiteSpace(profileName) && string.IsNullOrWhiteSpace(speed))
-            {
-                return "—";
-            }
-
-            if (string.IsNullOrWhiteSpace(speed))
-            {
-                return profileName;
-            }
-
-            return string.IsNullOrWhiteSpace(profileName) ? speed : $"{profileName} ({speed})";
         }
     }
 }

@@ -16,6 +16,18 @@ public class ClientPortalCollectionPointOption
     public int CollectionPointAccountId { get; set; }
     public string DisplayName { get; set; } = string.Empty;
     public string? ShamCashQrCodePath { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public double? DistanceMeters { get; set; }
+
+    public string OptionLabel
+    {
+        get
+        {
+            string distance = RadaTik.Services.Clients.CollectionPointProximity.FormatDistanceLabel(DistanceMeters);
+            return string.IsNullOrEmpty(distance) ? DisplayName : DisplayName + distance;
+        }
+    }
 }
 
 public class ClientPortalTopUpRequestViewModel

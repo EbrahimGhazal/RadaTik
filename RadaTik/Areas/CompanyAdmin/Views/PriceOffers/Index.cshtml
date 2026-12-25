@@ -1,0 +1,143 @@
+@model IReadOnlyList<RadaTik.Models.CompanyPriceOffer>
+@using RadaTik.Models
+@using RadaTik.Services.PriceOffers
+@{
+    ViewData["Title"] = "عروض الأسعار";
+    var templates = (ViewBag.Templates as IReadOnlyList<PriceOfferScenarioTemplate>)
+                    ?? PriceOfferScenarioCatalog.All;
+}
+
+<link rel="stylesheet" href="~/css/company-price-offers.css" asp-append-version="true" />
+
+<div class="price-offers-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-tags"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@ViewData["Title"]</h1>
+                <p class="sys-hero-subtitle mb-0">اختر سيناريو جاهزاً لتطبيق عرض على الأسعار عبر VIP أو الشحن أو أسعار الباقات</p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <span class="sys-hero-chip"><i class="fas fa-layer-group"></i> @templates.Count قوالب</span>
+            <span class="sys-hero-chip"><i class="fas fa-list"></i> @Model.Count عروض</span>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success py-2 mb-3">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 mb-3">@TempData["Error"]</div>
+    }
+
+    <h2 class="h6 mb-2">قوالب السيناريوهات</h2>
+    <div class="price-offers-grid">
+        @{
+            var i = 0;
+        }
+        @foreach (PriceOfferScenarioTemplate t in templates)
+        {
+            i++;
+            <a class="price-offer-card"
+               asp-route="networkManager-price-offers"
+               asp-route-action="Create"
+               asp-route-scenario="@t.Key">
+                <span class="price-offer-card__num">@i.ToString("00")</span>
+                <h3>@t.TitleAr</h3>
+                <p>@t.GoalAr</p>
+                <span class="price-offer-card__cta">إنشاء العرض ←</span>
+            </a>
+        }
+    </div>
+
+    <h2 class="h6 mb-2">سجل العروض</h2>
+    <div class="price-offers-table-wrap">
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted p-3 mb-0">لا توجد عروض بعد. ابدأ من أحد القوالب أعلاه.</p>
+        }
+        else
+        {
+            <table class="price-offers-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>العنوان</th>
+                        <th>السيناريو</th>
+                        <th>الحالة</th>
+                        <th>المدة</th>
+                        <th>أُنشئ</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (CompanyPriceOffer o in Model)
+                {
+                    string statusClass = o.Status switch
+                    {
+                        CompanyPriceOfferStatus.Active => "is-active",
+                        CompanyPriceOfferStatus.Closed => "is-closed",
+                        _ => "is-draft"
+                    };
+                    <tr>
+                        <td>@o.Id</td>
+                        <td>@o.Title</td>
+                        <td>@PriceOfferScenarioCatalog.TitleAr(o.Scenario)</td>
+                        <td>
+                            <span class="price-offer-status @statusClass">
+                                @PriceOfferScenarioCatalog.StatusAr(o.Status)
+                            </span>
+                        </td>
+                        <td>
+                            @(o.StartsOn?.ToString("yyyy-MM-dd") ?? "—")
+                            →
+                            @(o.EndsOn?.ToString("yyyy-MM-dd") ?? "—")
+                        </td>
+                        <td>@o.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>
+                            <div class="price-offers-row-actions">
+                                <a asp-route="networkManager-price-offers"
+                                   asp-route-action="Details"
+                                   asp-route-id="@o.Id"
+                                   class="btn btn-sm btn-outline-primary">تفاصيل</a>
+                                @if (o.Status != CompanyPriceOfferStatus.Closed)
+                                {
+                                    <form asp-route="networkManager-price-offers"
+                                          asp-route-action="Hide"
+                                          method="post"
+                                          class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@o.Id" />
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-secondary"
+                                                title="إخفاء عن المشتركين"
+                                                onclick="return confirm('إخفاء هذا العرض عن المشتركين؟');">
+                                            <i class="fas fa-eye-slash"></i> إخفاء
+                                        </button>
+                                    </form>
+                                }
+                                <form asp-route="networkManager-price-offers"
+                                      asp-route-action="Delete"
+                                      method="post"
+                                      class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@o.Id" />
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger"
+                                            title="حذف نهائي"
+                                            onclick="return confirm('حذف نهائي؟ يُرفض إن وُجد مشتركون مدفوعون — استخدم إخفاء أولاً. الحجوزات غير المدفوعة تُلغى ويُشعَر المشتركين.');">
+                                        <i class="fas fa-trash"></i> حذف
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

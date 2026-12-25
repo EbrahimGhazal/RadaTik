@@ -16,11 +16,18 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="9.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.10">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <!-- SkiaSharp ترخيص MIT، ويغني عن ImageSharp التي تفرض مفتاح Six Labors في الإصدارات المصلحة. -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
 	  <PackageReference Include="tik4net" Version="3.5.0" />
     <PackageReference Include="ClosedXML" Version="0.105.0" />
   </ItemGroup>
@@ -36,19 +43,17 @@
 
   <ItemGroup>
     <!-- Exclude local verification/build artifact folders from default SDK globs -->
-    <Compile Remove="_verify*/**;_build_out/**;publish-smarterasp/**;artifacts/**" />
-    <Content Remove="_verify*/**;_build_out/**;publish-smarterasp/**;artifacts/**" />
-    <None Remove="_verify*/**;_build_out/**;publish-smarterasp/**;artifacts/**" />
-    <EmbeddedResource Remove="_verify*/**;_build_out/**;publish-smarterasp/**;artifacts/**" />
-    <RazorGenerate Remove="publish-smarterasp/**;artifacts/**" />
+    <Compile Remove="_verify*/**;_build_out/**;publish-iis/**;publish-smarterasp/**;artifacts/**" />
+    <Content Remove="_verify*/**;_build_out/**;publish-iis/**;publish-smarterasp/**;artifacts/**;wwwroot/app/**" />
+    <None Remove="wwwroot/app/**" />
+    <None Remove="_verify*/**;_build_out/**;publish-iis/**;publish-smarterasp/**;artifacts/**" />
+    <EmbeddedResource Remove="_verify*/**;_build_out/**;publish-iis/**;publish-smarterasp/**;artifacts/**" />
+    <RazorGenerate Remove="publish-iis/**;publish-smarterasp/**;artifacts/**" />
   </ItemGroup>
 
   <!-- Frees bin/obj locks from a prior debug run (VS, Cursor, or dotnet run). -->
-  <Target Name="KillRunningRadaTikBeforeBuild"
-          BeforeTargets="BeforeBuild"
-          Condition="'$(Configuration)' == 'Debug' and '$(OS)' == 'Windows_NT' and '$(DesignTimeBuild)' != 'true'">
-    <Exec Command="taskkill /F /IM RadaTik.exe /T &gt;NUL 2&gt;NUL &amp; taskkill /F /IM RadTik.exe /T &gt;NUL 2&gt;NUL || exit /b 0"
-          ContinueOnError="true" />
+  <Target Name="KillRunningRadaTikBeforeBuild" BeforeTargets="BeforeBuild" Condition="'$(Configuration)' == 'Debug' and '$(OS)' == 'Windows_NT' and '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="taskkill /F /IM RadaTik.exe /T &gt;NUL 2&gt;NUL &amp; taskkill /F /IM RadTik.exe /T &gt;NUL 2&gt;NUL || exit /b 0" ContinueOnError="true" />
   </Target>
 
   <!-- Reduce SWA fingerprint/compress races when VS design-time build holds wwwroot files. -->
@@ -56,30 +61,9 @@
     <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
 
-  <!-- بناء واجهة React ووضعها في wwwroot/app (مسار الويب /app) -->
+  <!-- React /app is retired. The live UI is Razor, so the frontend build stays off. -->
   <PropertyGroup>
-    <RadaTikWebDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\radatik-web'))</RadaTikWebDir>
-    <RunFrontendBuild Condition="'$(RunFrontendBuild)' == ''">true</RunFrontendBuild>
-    <SkipFrontendBuildFromEnv>$([System.Environment]::GetEnvironmentVariable('RADATIK_SKIP_FRONTEND_BUILD'))</SkipFrontendBuildFromEnv>
+    <RunFrontendBuild Condition="'$(RunFrontendBuild)' == ''">false</RunFrontendBuild>
   </PropertyGroup>
-  <Target Name="BuildRadaTikWeb"
-          BeforeTargets="BeforeBuild"
-          Condition="Exists('$(RadaTikWebDir)\package.json') and '$(RunFrontendBuild)' == 'true' and '$(SkipFrontendBuildFromEnv)' != 'true'">
-    <Exec WorkingDirectory="$(RadaTikWebDir)"
-          Command="npm run build" />
-  </Target>
-
-  <!-- Vite emits new content hashes under wwwroot/app; drop stale SWA manifests so DefineStaticWebAssets does not reference deleted files. -->
-  <Target Name="ClearStaleStaticWebAssetManifests"
-          BeforeTargets="ResolveStaticWebAssetsConfiguration;DefineStaticWebAssets"
-          Condition="'$(DesignTimeBuild)' != 'true'">
-    <RemoveDir Directories="$(IntermediateOutputPath)compressed;$(IntermediateOutputPath)staticwebassets"
-               Condition="Exists('$(IntermediateOutputPath)compressed') or Exists('$(IntermediateOutputPath)staticwebassets')" />
-    <ItemGroup>
-      <_RadaTikStaleSwa Include="$(IntermediateOutputPath)staticwebassets*" />
-      <_RadaTikStaleSwa Include="$(IntermediateOutputPath)rpswa*" />
-    </ItemGroup>
-    <Delete Files="@(_RadaTikStaleSwa)" TreatErrorsAsWarnings="true" />
-  </Target>
 
 </Project>

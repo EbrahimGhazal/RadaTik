@@ -34,7 +34,9 @@ public class PrivateSubscriberSetupController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(
+        [FromServices] global::RadaTik.Services.Payments.ISmartPaySettingsService smartPay,
+        CancellationToken ct)
     {
         ViewData["Title"] = "تركيب مشترك — لاقط خاص";
         ApplicationUser? user = await _userManager.GetUserAsync(User);
@@ -45,19 +47,22 @@ public class PrivateSubscriberSetupController : Controller
             return RedirectToAction("Index", "Network", new { area = "CompanyAdmin" });
         }
 
+        var payOptions = await smartPay.GetOptionsForNetworkAsync(networkId.Value, ct);
         await LoadFormListsAsync(networkId.Value, null);
         return View(new Client
         {
             IsActive = true,
             ServiceStartDate = DateTime.Today,
-            AccountExpirationDate = DateTime.Today.AddMonths(1)
+            AccountExpirationDate = global::RadaTik.Domain.CollectionPoint.SubscriptionRenewalMath
+                .ResolveDefaultNewClientExpiration(DateTime.Now, payOptions.EffectiveUnifiedEnd)
         });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(
-        [Bind("Name,UserName,Password,ProfileId,PhoneNumber,ResidenceAddress,ReceiverId,MikroTikServerId,IsActive")] Client client)
+        [Bind("Name,UserName,Password,ProfileId,PhoneNumber,ResidenceAddress,ReceiverId,MikroTikServerId,IsActive")] Client client,
+        bool acknowledgeOtherCompanyPhone = false)
     {
         ViewData["Title"] = "تركيب مشترك — لاقط خاص";
         ApplicationUser? user = await _userManager.GetUserAsync(User);
@@ -117,10 +122,15 @@ public class PrivateSubscriberSetupController : Controller
             return View(client);
         }
 
-        PrivateSubscriberSetupOrchestrator.CreateResult result = await _orchestrator.CreatePrivateSubscriberAsync(client, user, networkId.Value);
+        PrivateSubscriberSetupOrchestrator.CreateResult result = await _orchestrator.CreatePrivateSubscriberAsync(
+            client,
+            user,
+            networkId.Value,
+            acknowledgeOtherCompanyPhone);
         if (!result.Success)
         {
             TempData["Error"] = result.ErrorMessage;
+            ViewBag.AcknowledgeOtherCompanyPhone = acknowledgeOtherCompanyPhone;
             await LoadFormListsAsync(networkId.Value, client.MikroTikServerId);
             return View(client);
         }

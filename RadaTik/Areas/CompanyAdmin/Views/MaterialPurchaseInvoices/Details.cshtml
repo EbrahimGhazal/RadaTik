@@ -16,6 +16,7 @@
         ViewBag.FinancialHeroSubtitle = companyName + " — " + Model.InvoiceDate.ToString("yyyy-MM-dd");
     }
     <partial name="_FinancialSysHero" />
+    <partial name="_MaterialInvoiceLedgerNote" model="new RadaTik.Areas.CompanyAdmin.ViewModels.MaterialInvoiceLedgerNoteModel { IsSales = false, IsPaid = Model.IsPaid, IsCancelled = Model.IsCancelled, ViaWallet = Model.WalletTransactionId.HasValue }" />
 
     <div class="card mb-3">
         <div class="card-body row g-2">
@@ -49,8 +50,8 @@
                         <td>@WarehouseMaterialQuantityHelper.DisplayPackageUnit(line.PackageUnit)@(line.PackageUnit != MaterialPackageUnit.Piece ? $" ×{line.UnitsPerPackage}" : "")</td>
                         <td>@line.PackageQuantity.ToString("N3")</td>
                         <td>@line.BaseQuantity.ToString("N3")</td>
-                        <td>@SyrianCurrencyHelper.FormatNew(line.UnitPrice)</td>
-                        <td>@SyrianCurrencyHelper.FormatNew(line.LineTotal)</td>
+                        <td>@CurrencyHelper.FormatAmount(line.UnitPrice, Model.Currency)</td>
+                        <td>@CurrencyHelper.FormatAmount(line.LineTotal, Model.Currency)</td>
                     </tr>
                 }
                 </tbody>

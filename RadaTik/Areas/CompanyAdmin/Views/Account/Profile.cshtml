@@ -8,189 +8,296 @@
         !string.IsNullOrWhiteSpace(Model.FullName) ? Model.FullName.Trim().Substring(0, 1).ToUpper()
         : !string.IsNullOrWhiteSpace(Model.UserName) ? Model.UserName.Trim().Substring(0, 1).ToUpper()
         : "م";
-    var heroChips = new List<(string IconClass, string Text)>
-    {
-        ("fas fa-user-shield", "صلاحية: مدير الشركة"),
-        ("fas fa-check-circle", "الحساب نشط")
-    };
+    var displayName = string.IsNullOrWhiteSpace(Model.FullName) ? "مدير الشركة" : Model.FullName;
+    string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "غير محدد" : value!;
+    bool hasQr = !string.IsNullOrWhiteSpace(Model.ShamCashQrCodePath);
+    bool openPasswordPanel = TempData.Peek("Error") != null;
 }
 
 @section Styles {
     <partial name="_StrongPasswordRulesStyles" />
+    <link rel="stylesheet" href="~/css/nm-account-profile.css" asp-append-version="true" />
 }
 
-<partial name="_ProfileHero"
-         view-data='new ViewDataDictionary(ViewData)
-         {
-             ["HeroTitle"] = ViewData["Title"],
-             ["HeroSubtitle"] = "تحديث بياناتك الشخصية وإدارة معلومات الحساب من مكان واحد.",
-             ["HeroIconClass"] = "fas fa-user-cog",
-             ["HeroChips"] = heroChips
-         }' />
-
-<partial name="_TempDataAlerts" />
-
-@if (showSaveSuccess)
-{
-    <div id="companyAdminProfileSaveSuccess" class="alert alert-success border-success shadow-sm mb-3" role="status" aria-live="polite">
-        <i class="fas fa-check-circle me-1"></i>
-        <strong>تم حفظ بيانات الحساب بنجاح.</strong>
-    </div>
-}
-
-<div class="row g-3">
-    <div class="col-12 col-lg-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body text-center">
-                <div class="mx-auto mb-3 d-flex align-items-center justify-content-center"
-                     style="width:96px;height:96px;border-radius:24px;background:var(--primary-gradient);color:#fff;font-weight:800;font-size:2.5rem;">
-                    @initial
-                </div>
-                <div class="fw-bold fs-5">@(string.IsNullOrWhiteSpace(Model.FullName) ? "مدير الشركة" : Model.FullName)</div>
-                <div class="text-muted small">@@@Model.UserName</div>
-                <hr />
-                <div class="text-start">
-                    <div class="d-flex justify-content-between py-1">
-                        <span class="text-muted">الدور</span>
-                        <span class="badge bg-primary">مدير الشركة</span>
-                    </div>
-                    <div class="d-flex justify-content-between py-1">
-                        <span class="text-muted">عدد الأدوار</span>
-                        <span class="fw-semibold">@((Model.Roles?.Count) ?? 0)</span>
-                    </div>
-                </div>
-            </div>
+<div class="nm-account-profile-page" dir="rtl">
+    <header class="nm-profile-head">
+        <div class="nm-profile-head__icon" aria-hidden="true"><i class="fas fa-user-cog"></i></div>
+        <div>
+            <h1>إعدادات الحساب</h1>
+            <p>راجع بياناتك الشخصية والموقع والأمان. بيانات MikroTik لا تُغيَّر من هنا.</p>
         </div>
-    </div>
+    </header>
 
-    <div class="col-12 col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 py-3">
-                <h5 class="mb-0"><i class="fas fa-id-card text-primary me-2"></i>البيانات الشخصية</h5>
-            </div>
-            <div class="card-body">
-                <form action="/networkManager/Account/UpdateProfile" method="post" enctype="multipart/form-data" class="mb-0" id="companyAdminProfileForm">
-                    @Html.AntiForgeryToken()
-                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+    <partial name="_TempDataAlerts" />
 
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <label class="form-label">اسم المستخدم</label>
-                            <input class="form-control" value="@Model.UserName" disabled />
-                            <div class="form-text">لا يمكن تغيير اسم المستخدم.</div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <label class="form-label">الاسم الكامل</label>
-                            <input class="form-control" value="@Model.FullName" disabled />
-                            <div class="form-text">لا يمكن تعديل الاسم الكامل من هذه الصفحة.</div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <label asp-for="Email" class="form-label"></label>
-                            <input asp-for="Email" class="form-control profile-editable" readonly />
-                            <span asp-validation-for="Email" class="text-danger"></span>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <label asp-for="PhoneNumber" class="form-label"></label>
-                            <input asp-for="PhoneNumber" class="form-control profile-editable" readonly />
-                            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
-                        </div>
-                        <div class="col-12">
-                            <label asp-for="ShamCashQrCodeFile" class="form-label"></label>
-                            <input asp-for="ShamCashQrCodeFile" type="file" class="form-control profile-editable-file" accept="image/*" disabled data-max-bytes="3145728" data-size-message="حجم صورة QR يجب ألا يتجاوز 3 ميغابايت." />
-                            <span asp-validation-for="ShamCashQrCodeFile" class="text-danger"></span>
-                            <div class="form-text">الحد الأقصى لحجم صورة QR: 3 ميغابايت.</div>
+    @if (showSaveSuccess)
+    {
+        <div id="companyAdminProfileSaveSuccess" class="alert alert-success border-success shadow-sm mb-3" role="status" aria-live="polite">
+            <i class="fas fa-check-circle me-1"></i>
+            <strong>تم حفظ بيانات الحساب بنجاح.</strong>
+        </div>
+    }
 
-                            @if (!string.IsNullOrWhiteSpace(Model.ShamCashQrCodePath))
-                            {
-                                <div class="mt-2">
-                                    <img src="@Model.ShamCashQrCodePath" alt="QR شام كاش" class="img-thumbnail" style="max-width: 220px;" />
-                                </div>
-                                <div class="form-check mt-2">
-                                    <input asp-for="RemoveShamCashQrCode" class="form-check-input profile-editable-check" disabled />
-                                    <label asp-for="RemoveShamCashQrCode" class="form-check-label"></label>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="form-text">لم يتم إضافة QR شام كاش بعد.</div>
-                            }
+    <nav class="nm-profile-nav" aria-label="أقسام إعدادات الحساب">
+        <a href="#nmProfileIdentity"><i class="fas fa-id-badge"></i> الهوية</a>
+        <a href="#nmProfilePersonal"><i class="fas fa-id-card"></i> البيانات الشخصية</a>
+        <a href="#nmProfileLocation"><i class="fas fa-map-location-dot"></i> العنوان</a>
+        <a href="#nmProfileShamCash"><i class="fas fa-qrcode"></i> شام كاش</a>
+        <a href="#nmProfileSecurity"><i class="fas fa-shield-halved"></i> الأمان</a>
+    </nav>
+
+    <div class="nm-profile-layout">
+        <aside class="nm-profile-identity nm-profile-section" id="nmProfileIdentity">
+            <div class="nm-profile-identity__banner" aria-hidden="true"></div>
+            <div class="nm-profile-identity__body">
+                <div class="nm-profile-avatar" aria-hidden="true">@initial</div>
+                <div class="nm-profile-identity__name" id="nmProfileDisplayName">@displayName</div>
+                <div class="nm-profile-identity__user" dir="ltr">@@@Model.UserName</div>
+                <div class="nm-profile-identity__badges">
+                    <span class="nm-profile-pill"><i class="fas fa-user-shield"></i> مدير الشركة</span>
+                    <span class="nm-profile-pill nm-profile-pill--ok"><i class="fas fa-check-circle"></i> الحساب نشط</span>
+                </div>
+                <div class="nm-profile-facts">
+                    <div class="nm-profile-fact">
+                        <i class="fas fa-envelope" aria-hidden="true"></i>
+                        <div>
+                            <span class="nm-profile-fact__label">البريد الإلكتروني</span>
+                                    <span class="nm-profile-fact__value @(string.IsNullOrWhiteSpace(Model.Email) ? "is-empty" : "")" id="nmProfileFactEmail" dir="ltr">@Dash(Model.Email)</span>
                         </div>
                     </div>
+                    <div class="nm-profile-fact">
+                        <i class="fas fa-phone" aria-hidden="true"></i>
+                        <div>
+                            <span class="nm-profile-fact__label">رقم الجوال</span>
+                                    <span class="nm-profile-fact__value @(string.IsNullOrWhiteSpace(Model.PhoneNumber) ? "is-empty" : "")" id="nmProfileFactPhone" dir="ltr">@Dash(Model.PhoneNumber)</span>
+                        </div>
+                    </div>
+                    <div class="nm-profile-fact">
+                        <i class="fas fa-location-dot" aria-hidden="true"></i>
+                        <div>
+                            <span class="nm-profile-fact__label">العنوان</span>
+                            <span class="nm-profile-fact__value @(string.IsNullOrWhiteSpace(Model.Address) ? "is-empty" : "")" id="nmProfileFactAddress">@Dash(Model.Address)</span>
+                        </div>
+                    </div>
+                    <div class="nm-profile-fact">
+                        <i class="fas fa-qrcode" aria-hidden="true"></i>
+                        <div>
+                            <span class="nm-profile-fact__label">شام كاش</span>
+                            <span class="nm-profile-fact__value">@(hasQr ? "QR مضاف" : "غير مضاف")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
 
-                    <div class="mt-3 d-flex gap-2 flex-wrap">
+        <div class="nm-profile-main">
+            <form action="/networkManager/Account/UpdateProfile" method="post" enctype="multipart/form-data" class="mb-0" id="companyAdminProfileForm" data-edit-mode="false">
+                @Html.AntiForgeryToken()
+                <div class="nm-profile-toolbar">
+                    <div class="nm-profile-toolbar__copy">
+                        <strong>بيانات الحساب</strong>
+                        <span id="nmProfileEditHint">وضع العرض: الحقول مقفلة حتى تضغط تعديل البيانات.</span>
+                    </div>
+                    <div class="nm-profile-toolbar__actions">
                         <button type="button" class="btn btn-outline-primary" id="companyAdminEditProfileBtn">
-                            <i class="fas fa-pen me-1"></i> تعديل البيانات
+                            <i class="fas fa-pen"></i> تعديل البيانات
                         </button>
                         <button type="submit" class="btn btn-primary d-none" id="companyAdminSaveProfileBtn">
-                            <i class="fas fa-save me-1"></i> حفظ التغييرات
+                            <i class="fas fa-save"></i> حفظ التغييرات
                         </button>
                         <a href="/networkManager/Account/profile" class="btn btn-outline-secondary d-none" id="companyAdminCancelEditBtn">
-                            <i class="fas fa-undo me-1"></i> تراجع
+                            <i class="fas fa-undo"></i> تراجع
                         </a>
                     </div>
-                </form>
-            </div>
-        </div>
+                </div>
+                <div asp-validation-summary="ModelOnly" class="text-danger nm-profile-validation"></div>
 
-        <div class="card border-0 shadow-sm mt-3">
-            <div class="card-header bg-transparent border-0 py-3">
-                <h5 class="mb-0"><i class="fas fa-key text-primary me-2"></i>تغيير كلمة المرور</h5>
-            </div>
-            <div class="card-body">
-                <form action="/networkManager/Account/ChangePassword" method="post" class="mb-0">
-                    @Html.AntiForgeryToken()
-
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <label class="form-label" for="companyAdminCurrentPassword">كلمة المرور الحالية</label>
-                            <div class="sp-password-field-wrap">
-                                <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
-                                <input type="password" name="CurrentPassword" id="companyAdminCurrentPassword" class="form-control" autocomplete="current-password" />
-                                <button type="button" class="sp-password-toggle" data-sp-toggle-password="companyAdminCurrentPassword" aria-label="إظهار كلمة المرور الحالية" aria-pressed="false">
-                                    <i class="fas fa-eye" aria-hidden="true"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <label class="form-label" for="companyAdminNewPassword">كلمة المرور الجديدة</label>
-                            <div class="sp-password-field-wrap">
-                                <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
-                                <input type="password" name="NewPassword" id="companyAdminNewPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
-                                <button type="button" class="sp-password-toggle" data-sp-toggle-password="companyAdminNewPassword" aria-label="إظهار كلمة المرور الجديدة" aria-pressed="false">
-                                    <i class="fas fa-eye" aria-hidden="true"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <label class="form-label" for="companyAdminConfirmPassword">تأكيد كلمة المرور الجديدة</label>
-                            <div class="sp-password-field-wrap">
-                                <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
-                                <input type="password" name="ConfirmNewPassword" id="companyAdminConfirmPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
-                                <button type="button" class="sp-password-toggle" data-sp-toggle-password="companyAdminConfirmPassword" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">
-                                    <i class="fas fa-eye" aria-hidden="true"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="col-12">
-                            @{
-                                ViewData["SpRulesMinLength"] = StrongPasswordRules.MinimumLength;
-                                ViewData["SpRulesPasswordFieldId"] = "companyAdminNewPassword";
-                                ViewData["SpRulesEmailFieldId"] = "Email";
-                                ViewData["SpRulesInteractive"] = true;
-                                ViewData["SpRulesPanelId"] = "companyAdminProfilePasswordRules";
-                                ViewData["SpRulesSubtitle"] = "اتبع المعايير أدناه عند تحديث كلمة مرور الدخول";
-                            }
-                            <partial name="_StrongPasswordRulesPanel" />
+                <section class="nm-profile-card nm-profile-section" id="nmProfilePersonal">
+                    <div class="nm-profile-card__head">
+                        <div class="nm-profile-card__icon" aria-hidden="true"><i class="fas fa-id-card"></i></div>
+                        <div class="nm-profile-card__copy">
+                            <h2>البيانات الشخصية</h2>
+                            <p>الاسم والبريد والجوال. اسم دخول النظام ثابت.</p>
                         </div>
                     </div>
-
-                    <div class="mt-3">
-                        <button type="submit" class="btn btn-outline-primary">
-                            <i class="fas fa-check me-1"></i> تغيير كلمة المرور
-                        </button>
+                    <div class="nm-profile-card__body">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="nmProfileUserName">اسم المستخدم</label>
+                                <div class="nm-profile-locked">
+                                    <i class="fas fa-lock" aria-hidden="true"></i>
+                                    <input id="nmProfileUserName" class="form-control" value="@Model.UserName" disabled />
+                                </div>
+                                <div class="form-text">اسم دخول النظام ثابت. بيانات MikroTik لا تُعدَّل من هنا.</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label asp-for="FullName" class="form-label"></label>
+                                <input asp-for="FullName" class="form-control profile-editable" readonly autocomplete="name" />
+                                <span asp-validation-for="FullName" class="text-danger"></span>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label asp-for="Email" class="form-label"></label>
+                                <input asp-for="Email" class="form-control profile-editable" readonly autocomplete="email" dir="ltr" />
+                                <span asp-validation-for="Email" class="text-danger"></span>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label asp-for="PhoneNumber" class="form-label"></label>
+                                <input asp-for="PhoneNumber" class="form-control profile-editable" readonly autocomplete="tel" dir="ltr" />
+                                <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                            </div>
+                        </div>
                     </div>
-                </form>
-            </div>
+                </section>
+
+                <section class="nm-profile-card nm-profile-section" id="nmProfileLocation">
+                    <div class="nm-profile-card__head">
+                        <div class="nm-profile-card__icon" aria-hidden="true"><i class="fas fa-map-location-dot"></i></div>
+                        <div class="nm-profile-card__copy">
+                            <h2>العنوان والموقع</h2>
+                            <p id="nmProfileLocationHint">العنوان والموقع المحفوظان. أدوات الخريطة تظهر عند التعديل.</p>
+                        </div>
+                    </div>
+                    <div class="nm-profile-card__body">
+                        @{
+                            ViewData["FormId"] = "companyAdminProfileForm";
+                            ViewData["RequireEditMode"] = true;
+                            ViewData["MapId"] = "companyProfileMap";
+                            ViewData["AddressValue"] = Model.Address;
+                            ViewData["LatitudeValue"] = Model.AddressLatitude;
+                            ViewData["LongitudeValue"] = Model.AddressLongitude;
+                        }
+                        <partial name="_ProfileAddressPicker" />
+                        <span asp-validation-for="Address" class="text-danger"></span>
+                    </div>
+                </section>
+
+                <section class="nm-profile-card nm-profile-section" id="nmProfileShamCash">
+                    <div class="nm-profile-card__head">
+                        <div class="nm-profile-card__icon" aria-hidden="true"><i class="fas fa-qrcode"></i></div>
+                        <div class="nm-profile-card__copy">
+                            <h2>QR شام كاش</h2>
+                            <p>صورة الاستلام الخاصة بالحساب. الحد الأقصى 3 ميغابايت.</p>
+                        </div>
+                    </div>
+                    <div class="nm-profile-card__body">
+                        <div class="nm-profile-qr">
+                            <div class="nm-profile-qr__preview">
+                                @if (hasQr)
+                                {
+                                    <img src="@Model.ShamCashQrCodePath" alt="QR شام كاش" />
+                                }
+                                else
+                                {
+                                    <div class="nm-profile-qr__empty">
+                                        <i class="fas fa-qrcode" aria-hidden="true"></i>
+                                        <span>لا توجد صورة بعد</span>
+                                    </div>
+                                }
+                            </div>
+                            <div>
+                                <div class="nm-profile-view-only">
+                                    @if (hasQr)
+                                    {
+                                        <div class="nm-profile-status-line"><i class="fas fa-check-circle"></i> صورة QR محفوظة وجاهزة للاستخدام.</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="form-text mb-0">لم يتم إضافة QR شام كاش بعد. اضغط تعديل البيانات لإضافة صورة.</div>
+                                    }
+                                </div>
+                                <div class="nm-profile-edit-only">
+                                    <label class="form-label" for="ShamCashQrCodeFile">صورة QR شام كاش</label>
+                                    <div class="nm-profile-file">
+                                        <input asp-for="ShamCashQrCodeFile" type="file" class="nm-profile-file__input profile-editable-file" accept="image/*" disabled data-max-bytes="3145728" data-size-message="حجم صورة QR يجب ألا يتجاوز 3 ميغابايت." />
+                                        <span class="nm-profile-file__btn"><i class="fas fa-image"></i> اختيار صورة</span>
+                                        <span class="nm-profile-file__name" id="nmProfileQrFileName">لم يتم اختيار ملف</span>
+                                    </div>
+                                    <span asp-validation-for="ShamCashQrCodeFile" class="text-danger"></span>
+                                    <div class="form-text">الصيغ المدعومة: JPG وPNG وWEBP. الحد الأقصى 3 ميغابايت.</div>
+
+                                    @if (hasQr)
+                                    {
+                                        <div class="form-check nm-profile-qr-remove mt-3">
+                                            <input asp-for="RemoveShamCashQrCode" class="form-check-input profile-editable-check" disabled />
+                                            <label asp-for="RemoveShamCashQrCode" class="form-check-label"></label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </form>
+
+            <section class="nm-profile-card nm-profile-section" id="nmProfileSecurity">
+                <div class="nm-profile-card__head">
+                    <div class="nm-profile-card__icon" aria-hidden="true"><i class="fas fa-key"></i></div>
+                    <div class="nm-profile-card__copy">
+                        <h2>تغيير كلمة المرور</h2>
+                        <p>كلمة مرور دخول النظام فقط، وليست بيانات MikroTik.</p>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm nm-profile-password-toggle" id="nmProfileTogglePassword" aria-expanded="@(openPasswordPanel ? "true" : "false")" aria-controls="nmProfilePasswordPanel">
+                        @(openPasswordPanel ? "إخفاء" : "تغيير")
+                    </button>
+                </div>
+                <div class="nm-profile-card__body" id="nmProfilePasswordPanel" @(openPasswordPanel ? null : "hidden")>
+                    <form action="/networkManager/Account/ChangePassword" method="post" class="mb-0">
+                        @Html.AntiForgeryToken()
+
+                        <div class="row g-3">
+                            <div class="col-12 col-lg-4">
+                                <label class="form-label" for="companyAdminCurrentPassword">كلمة المرور الحالية</label>
+                                <div class="sp-password-field-wrap">
+                                    <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                                    <input type="password" name="CurrentPassword" id="companyAdminCurrentPassword" class="form-control" autocomplete="current-password" />
+                                    <button type="button" class="sp-password-toggle" data-sp-toggle-password="companyAdminCurrentPassword" aria-label="إظهار كلمة المرور الحالية" aria-pressed="false">
+                                        <i class="fas fa-eye" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-4">
+                                <label class="form-label" for="companyAdminNewPassword">كلمة المرور الجديدة</label>
+                                <div class="sp-password-field-wrap">
+                                    <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                                    <input type="password" name="NewPassword" id="companyAdminNewPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
+                                    <button type="button" class="sp-password-toggle" data-sp-toggle-password="companyAdminNewPassword" aria-label="إظهار كلمة المرور الجديدة" aria-pressed="false">
+                                        <i class="fas fa-eye" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-4">
+                                <label class="form-label" for="companyAdminConfirmPassword">تأكيد كلمة المرور الجديدة</label>
+                                <div class="sp-password-field-wrap">
+                                    <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                                    <input type="password" name="ConfirmNewPassword" id="companyAdminConfirmPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
+                                    <button type="button" class="sp-password-toggle" data-sp-toggle-password="companyAdminConfirmPassword" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">
+                                        <i class="fas fa-eye" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                @{
+                                    ViewData["SpRulesMinLength"] = StrongPasswordRules.MinimumLength;
+                                    ViewData["SpRulesPasswordFieldId"] = "companyAdminNewPassword";
+                                    ViewData["SpRulesEmailFieldId"] = "Email";
+                                    ViewData["SpRulesInteractive"] = true;
+                                    ViewData["SpRulesPanelId"] = "companyAdminProfilePasswordRules";
+                                    ViewData["SpRulesSubtitle"] = "اتبع المعايير أدناه عند تحديث كلمة مرور الدخول";
+                                }
+                                <partial name="_StrongPasswordRulesPanel" />
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-outline-primary">
+                                <i class="fas fa-check me-1"></i> حفظ كلمة المرور الجديدة
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            @await Component.InvokeAsync("TwoFactorSettings")
         </div>
     </div>
 </div>
@@ -206,24 +313,127 @@
                  ["SaveButtonId"] = "companyAdminSaveProfileBtn",
                  ["CancelButtonId"] = "companyAdminCancelEditBtn",
                  ["ReadonlySelector"] = ".profile-editable",
-                 ["DisabledSelector"] = ".profile-editable-file, .profile-editable-check"
+                 ["DisabledSelector"] = ".profile-editable-file, .profile-editable-check, .profile-map-action, .profile-map-manual"
              }' />
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            var page = document.querySelector('.nm-account-profile-page');
             var saveSuccess = document.getElementById('companyAdminProfileSaveSuccess');
             if (saveSuccess) {
                 saveSuccess.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
 
+            var hint = document.getElementById('nmProfileEditHint');
+            document.addEventListener('profile-edit-mode-changed', function (event) {
+                var isEditMode = !!(event.detail && event.detail.isEditMode);
+                if (page) {
+                    page.classList.toggle('is-editing', isEditMode);
+                }
+                if (hint) {
+                    hint.textContent = isEditMode
+                        ? 'وضع التعديل: احفظ التغييرات أو تراجع للعودة للعرض.'
+                        : 'وضع العرض: الحقول مقفلة حتى تضغط تعديل البيانات.';
+                }
+                var locationHint = document.getElementById('nmProfileLocationHint');
+                if (locationHint) {
+                    locationHint.textContent = isEditMode
+                        ? 'اكتب العنوان، أو حدده من الخريطة أو موقع الجهاز.'
+                        : 'العنوان والموقع المحفوظان. أدوات الخريطة تظهر عند التعديل.';
+                }
+                syncStickyOffset();
+                var mapEl = document.getElementById('companyProfileMap');
+                if (mapEl && mapEl._leaflet_id) {
+                    setTimeout(function () {
+                        window.dispatchEvent(new Event('resize'));
+                    }, 60);
+                }
+            });
+
+            var passwordToggle = document.getElementById('nmProfileTogglePassword');
+            var passwordPanel = document.getElementById('nmProfilePasswordPanel');
+            if (passwordToggle && passwordPanel) {
+                passwordToggle.addEventListener('click', function () {
+                    var open = passwordPanel.hasAttribute('hidden');
+                    passwordPanel.toggleAttribute('hidden', !open);
+                    passwordToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    passwordToggle.textContent = open ? 'إخفاء' : 'تغيير';
+                });
+            }
+
+            function syncStickyOffset() {
+                var nav = document.querySelector('.nm-profile-nav');
+                var bar = document.querySelector('.nm-profile-toolbar');
+                var scroller = document.querySelector('main.page-content');
+                if (!page || !nav) return;
+                var pad = scroller ? (parseFloat(window.getComputedStyle(scroller).paddingTop) || 0) : 0;
+                var barH = bar ? bar.offsetHeight : 72;
+                page.style.setProperty('--nm-profile-nav-h', nav.offsetHeight + 'px');
+                page.style.setProperty('--nm-profile-scroll-clear', Math.ceil(pad + nav.offsetHeight + barH + 16) + 'px');
+            }
+            syncStickyOffset();
+            window.addEventListener('resize', syncStickyOffset);
+
+            var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nm-profile-nav a'));
+            var sections = navLinks
+                .map(function (link) { return document.querySelector(link.getAttribute('href')); })
+                .filter(Boolean);
+            var scrollRoot = document.querySelector('main.page-content') || window;
+
+            function setActiveNav() {
+                var currentId = sections.length ? sections[0].id : '';
+                var clear = page ? parseFloat(window.getComputedStyle(page).getPropertyValue('--nm-profile-scroll-clear')) : 160;
+                var offset = (isFinite(clear) ? clear : 160) + 12;
+                sections.forEach(function (section) {
+                    if (section.getBoundingClientRect().top <= offset) {
+                        currentId = section.id;
+                    }
+                });
+                navLinks.forEach(function (link) {
+                    link.classList.toggle('is-active', link.getAttribute('href') === '#' + currentId);
+                });
+            }
+
+            navLinks.forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    var target = document.querySelector(link.getAttribute('href'));
+                    if (!target) return;
+                    event.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    navLinks.forEach(function (item) { item.classList.remove('is-active'); });
+                    link.classList.add('is-active');
+                });
+            });
+            scrollRoot.addEventListener('scroll', setActiveNav, { passive: true });
+            window.addEventListener('scroll', setActiveNav, { passive: true });
+            setActiveNav();
+
+            function bindLiveFact(inputId, factId, emptyText) {
+                var input = document.getElementById(inputId);
+                var fact = document.getElementById(factId);
+                if (!input || !fact) return;
+                input.addEventListener('input', function () {
+                    var value = (input.value || '').trim();
+                    fact.textContent = value || emptyText;
+                    fact.classList.toggle('is-empty', !value);
+                });
+            }
+
+            bindLiveFact('FullName', 'nmProfileDisplayName', 'مدير الشركة');
+            bindLiveFact('Email', 'nmProfileFactEmail', 'غير محدد');
+            bindLiveFact('PhoneNumber', 'nmProfileFactPhone', 'غير محدد');
+            bindLiveFact('Address', 'nmProfileFactAddress', 'غير محدد');
+
             var qrInput = document.getElementById('ShamCashQrCodeFile');
             if (!qrInput) return;
 
+            var qrName = document.getElementById('nmProfileQrFileName');
             var maxBytes = Number(qrInput.getAttribute('data-max-bytes') || (3 * 1024 * 1024));
             var sizeMessage = qrInput.getAttribute('data-size-message') || 'حجم الصورة يجب ألا يتجاوز 3 ميغابايت.';
             qrInput.addEventListener('change', function () {
                 var file = qrInput.files && qrInput.files.length ? qrInput.files[0] : null;
                 if (!file) {
                     qrInput.setCustomValidity('');
+                    if (qrName) qrName.textContent = 'لم يتم اختيار ملف';
                     return;
                 }
 
@@ -231,8 +441,10 @@
                     qrInput.value = '';
                     qrInput.setCustomValidity(sizeMessage);
                     qrInput.reportValidity();
+                    if (qrName) qrName.textContent = 'لم يتم اختيار ملف';
                 } else {
                     qrInput.setCustomValidity('');
+                    if (qrName) qrName.textContent = file.name;
                 }
             });
         });

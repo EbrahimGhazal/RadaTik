@@ -5,12 +5,18 @@
     ViewData["Title"] = "القطاعات";
     var totalSectors = Model.Count();
     var activeSectors = Model.Count(s => s.IsActive);
-    var totalReceivers = (int?)(ViewBag.TotalReceivers) ?? 0;
-    var totalUsers = (int?)(ViewBag.TotalUsers) ?? 0;
-    var sectorReceiverCounts = ViewBag.SectorReceiverCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
-    var sectorUserCounts = ViewBag.SectorUserCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
+    var sectorReceiverCounts = ViewBag.SectorReceiverCounts as Dictionary<int, int>
+        ?? Model.ToDictionary(s => s.Id, s => s.ReceiverCount);
+    var sectorUserCounts = ViewBag.SectorUserCounts as Dictionary<int, int>
+        ?? ViewBag.UserCountBySectorId as Dictionary<int, int>
+        ?? Model.ToDictionary(s => s.Id, s => s.UserCount);
+    var totalReceivers = (int?)(ViewBag.TotalReceivers) ?? sectorReceiverCounts.Values.Sum();
+    var totalUsers = (int?)(ViewBag.TotalUsers) ?? sectorUserCounts.Values.Sum();
     var importServers = ViewBag.SectorImportServers as List<RadaTik.Models.MikroTikServer> ?? new List<RadaTik.Models.MikroTikServer>();
     var sectorImportUnitPrice = (decimal?)(ViewBag.SectorImportUnitPrice) ?? 0m;
+    var canCreateSector = await PermissionService.HasPermissionAsync(User, "Sectors.Create");
+    var canEditSector = await PermissionService.HasPermissionAsync(User, "Sectors.Edit");
+    var canDeleteSector = await PermissionService.HasPermissionAsync(User, "Sectors.Delete");
 }
 
 <!-- Page Header -->
@@ -25,7 +31,7 @@
                 <button type="button" class="btn btn-sm btn-icon sector-toolbar-refresh" id="btnRefresh" title="تحديث">
                     <i class="fas fa-sync-alt"></i>
                 </button>
-                @if (importServers.Any())
+                @if (canCreateSector && importServers.Any())
                 {
                     <form asp-action="ImportFromMikroTik" method="post" class="sector-import-form d-flex flex-wrap align-items-center gap-1">
                         @Html.AntiForgeryToken()
@@ -64,24 +70,30 @@
                     </form>
                 }
                 <div class="sector-page-nav-actions-row">
-                    <a asp-route="networkManager-sector" asp-route-action="RadioEngineering" class="btn btn-outline-primary btn-sm" title="دراسة التحكم الراديوي">
+                    <a asp-action="RadioEngineering" class="btn btn-outline-primary btn-sm" title="دراسة التحكم الراديوي">
                         <i class="fas fa-flask-vial"></i> <span class="sector-btn-text">دراسة التحكم الراديوي</span>
                     </a>
-                    <a asp-route="networkManager-sector" asp-route-action="RadioMonitoring" class="btn btn-outline-info btn-sm" title="مراقبة القطاعات">
+                    <a asp-action="RadioMonitoring" class="btn btn-outline-info btn-sm" title="مراقبة القطاعات">
                         <i class="fas fa-wave-square"></i> <span class="sector-btn-text">مراقبة القطاعات</span>
                     </a>
                     <a asp-action="ExportToExcel" class="btn btn-outline-success btn-sm" title="تصدير بيانات المرسلات إلى Excel">
                         <i class="fas fa-file-export"></i> <span class="sector-btn-text">تصدير إلى Excel</span>
                     </a>
+                    @if (canCreateSector)
+                    {
                     <button type="button" class="btn btn-outline-success btn-sm" id="btnOpenSectorExcelImport"
                             title="استيراد مرسلات من ملف Excel">
                         <i class="fas fa-file-excel"></i> <span class="sector-btn-text">استيراد من Excel</span>
                     </button>
+                    }
                 </div>
             </div>
+            @if (canCreateSector)
+            {
             <a asp-action="Create" class="btn btn-success btn-sm sector-page-nav-add">
                 <i class="fas fa-plus"></i> <span class="sector-btn-text">إضافة قطاع</span>
             </a>
+            }
     </div>
 
 <div class="small text-muted mb-2">
@@ -463,12 +475,18 @@
                                     <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-icon btn-secondary" title="تفاصيل">
                                         <i class="fas fa-eye"></i>
                                     </a>
+                                    @if (canEditSector)
+                                    {
                                     <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-icon btn-warning" title="تعديل">
                                         <i class="fas fa-edit"></i>
                                     </a>
+                                    }
+                                    @if (canDeleteSector)
+                                    {
                                     <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-icon btn-danger" title="حذف">
                                         <i class="fas fa-trash"></i>
                                     </a>
+                                    }
                                 </div>
                             </td>
                         </tr>
@@ -668,7 +686,7 @@
         }
 
         function loadSectorImportPreview(showLoadingHint) {
-            const previewUrl = '@Url.RouteUrl("networkManager-sector", new { action = "GetImportPreviewsData" })';
+            const previewUrl = '@Url.Action("GetImportPreviewsData", "Sector")';
             const importSelect = document.getElementById('sectorImportServerSelect');
             if (!importSelect || importSelect.options.length === 0 || !previewUrl) {
                 updateSectorImportPreviewCard();
@@ -800,13 +818,14 @@
                     maxZoom: 19
                 });
 
-                satelliteLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
-                    maxZoom: 20,
-                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+                satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    attribution: 'Esri'
                 });
 
-                terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 17
+                terrainLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    attribution: 'Esri'
                 });
 
                 streetLayer.addTo(map);

@@ -13,6 +13,7 @@ public sealed class MaterialSalesInvoiceLineConfiguration : IEntityTypeConfigura
         entity.Property(e => e.PriceMode).HasConversion<int>();
         entity.Property(e => e.Quantity).HasColumnType("decimal(18,3)");
         entity.Property(e => e.UnitPrice).HasColumnType("decimal(18,2)");
+        entity.Property(e => e.UnitCost).HasColumnType("decimal(18,2)");
         entity.Property(e => e.LineTotal).HasColumnType("decimal(18,2)");
 
         entity.HasOne(e => e.Invoice)

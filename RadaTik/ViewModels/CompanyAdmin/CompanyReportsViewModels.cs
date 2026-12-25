@@ -2,13 +2,56 @@ using RadaTik.Helpers;
 
 namespace RadaTik.ViewModels.CompanyAdmin;
 
+/// <summary>أنواع تقارير مدير الشركة — كل مجال تشغيلي له تقرير مستقل.</summary>
 public enum CompanyReportKind
 {
+    // الشبكة والبنية
     Subscribers = 1,
     Sectors = 2,
     Receivers = 3,
     Servers = 4,
-    Subcontractors = 5
+    Subcontractors = 5,
+
+    // العمليات والطلبات
+    MaintenanceRequests = 6,
+    SpeedChangeRequests = 7,
+    RenewalRequests = 8,
+    InstallationInvoices = 9,
+    MaintenanceInvoices = 10,
+
+    // المالية والتحصيل
+    PaymentTransactions = 11,
+    MoneyDiary = 12,
+    CashBoxDeposits = 13,
+    CashBoxWithdrawals = 14,
+    WalletTransactions = 15,
+    ClientWalletTopUps = 16,
+
+    // المستودع والمواد
+    WarehouseItems = 17,
+    WarehouseMovements = 18,
+    MaterialPurchases = 19,
+    MaterialSales = 20,
+
+    // ERP
+    ErpCustomers = 21,
+    ErpSuppliers = 22,
+
+    // الموارد البشرية
+    PayrollEmployees = 23,
+    PayrollPayments = 24,
+    EmployeeTasks = 25,
+    RewardPenalties = 26,
+
+    // المحاسبة
+    ChartOfAccounts = 27,
+    JournalEntries = 28
+}
+
+public static class CompanyReportKindRules
+{
+    public static bool IsValid(CompanyReportKind kind) =>
+        Enum.IsDefined(kind) && kind >= CompanyReportKind.Subscribers;
 }
 
 public sealed class CompanyReportsResultViewModel

@@ -1,0 +1,224 @@
+@model RadaTik.Services.CustomerService.AiWorkforceDashboard
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = "تنظيم عمل AI";
+    ViewData["BodyClass"] = "cs-workforce-page";
+    var roster = Model.Roster;
+    var current = Model.CurrentSlot;
+    var byDept = Model.Agents.GroupBy(a => a.Department)
+        .OrderBy(g => CustomerServiceAiOrg.DepartmentSortOrder(g.Key));
+
+    string EnumLabel(Enum value)
+    {
+        var mem = value.GetType().GetMember(value.ToString()).FirstOrDefault();
+        var display = mem?.GetCustomAttribute<DisplayAttribute>();
+        return display?.GetName() ?? value.ToString();
+    }
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+<style>
+    .cs-wf { max-width: 1100px; margin: 0 auto; }
+    .cs-wf__hero {
+        padding: 1.15rem 1.25rem; border-radius: 16px; margin-bottom: 1rem;
+        background: linear-gradient(135deg, #ecfeff 0%, #f0fdf4 55%, #f8fafc 100%);
+        border: 1px solid #dbe3ef;
+    }
+    .cs-wf__hero h1 { margin: 0; font-size: 1.35rem; }
+    .cs-wf__meta { color: #64748b; margin-top: .35rem; }
+    .cs-wf__panel {
+        border: 1px solid #dbe3ef; border-radius: 14px; padding: 1rem 1.15rem;
+        background: #fff; margin-bottom: 1rem;
+    }
+    .cs-wf__timeline { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .cs-wf__chip {
+        font-size: .78rem; padding: .35rem .55rem; border-radius: 10px;
+        border: 1px solid #e2e8f0; background: #f8fafc;
+    }
+    .cs-wf__chip.is-now { border-color: #0e7490; background: #ecfeff; font-weight: 600; }
+    .cs-wf__chip.kind-rest { background: #fff7ed; }
+    .cs-wf__chip.kind-meal { background: #fef3c7; }
+    .cs-wf__chip.kind-training { background: #ede9fe; }
+    .cs-wf__chip.kind-work { background: #ecfdf5; }
+    .cs-wf__kpi { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: .55rem; margin-top: .75rem; }
+    .cs-wf__kpi div { border: 1px solid #e2e8f0; border-radius: 12px; padding: .65rem .75rem; background: #f8fafc; }
+    .cs-wf__kpi strong { display: block; font-size: 1.15rem; }
+    .cs-wf__hint { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: .75rem .9rem; color: #1e3a8a; }
+</style>
+
+@if (TempData["Success"] != null)
+{
+    <div class="cs-flash cs-flash--ok" role="status">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="cs-flash cs-flash--warn" role="alert">@TempData["Error"]</div>
+}
+
+<section class="cs-assist cs-wf">
+    <header class="cs-wf__hero">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div>
+                <h1>تنظيم عمل موظفي AI</h1>
+                <p class="cs-wf__meta mb-0">
+                    اليوم @roster.DayLocal.ToString("yyyy/MM/dd") · الدوام @roster.BusinessStartHour:00–@roster.BusinessEndHour:00
+                    · الحالة الآن: <strong>@current.TitleArabic</strong>
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-secondary btn-sm" asp-action="AiDesk">مكتب المدير</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-action="AiTraining">التدريب</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-action="AiAgents">الموظفون</a>
+            </div>
+        </div>
+        <div class="cs-wf__kpi">
+            <div><span>عمل</span><strong>@roster.WorkMinutes د</strong></div>
+            <div><span>استراحة</span><strong>@roster.RestMinutes د</strong></div>
+            <div><span>وجبات (3)</span><strong>@roster.MealMinutes د</strong></div>
+            <div><span>تدريب (3س)</span><strong>@roster.TrainingMinutes د</strong></div>
+            <div><span>تنبيهات اليوم</span><strong>@Model.SlackAlertsToday.Count</strong></div>
+        </div>
+    </header>
+
+    <div class="cs-wf__hint mb-3">
+        الجدول تنظيمي للرقابة وتطوير الفريق: ساعة استراحة + 3 وجبات + 3 ساعات تدريب/مناقشة.
+        <strong>لا يوقف ردود العملاء</strong> — أولوية الخدمة مستمرة.
+        تنبيه «التقاعس» يظهر فقط لمن عليه محادثة موجّهة بلا رد أكثر من 20 دقيقة (وليس لكل من بلا رسالة اليوم).
+    </div>
+
+    <div class="cs-wf__panel">
+        <h2 class="h6 mb-2">جدول اليوم</h2>
+        <div class="cs-wf__timeline">
+            @foreach (var s in roster.Slots)
+            {
+                bool isNow = current.StartLocal == s.StartLocal && current.EndLocal == s.EndLocal;
+                string kindClass = s.Kind switch
+                {
+                    AiDutySlotKind.Rest => "kind-rest",
+                    AiDutySlotKind.Meal => "kind-meal",
+                    AiDutySlotKind.Training => "kind-training",
+                    AiDutySlotKind.Work => "kind-work",
+                    _ => ""
+                };
+                <span class="cs-wf__chip @kindClass @(isNow ? "is-now" : null)">
+                    @s.StartLocal.ToString("HH:mm")–@s.EndLocal.ToString("HH:mm")
+                    @s.TitleArabic
+                </span>
+            }
+        </div>
+    </div>
+
+    <div class="cs-wf__panel">
+        <h2 class="h6 mb-2">تقارير سير العمل</h2>
+        <p class="cs-wf__meta">اطلب تقريراً يومياً أو أسبوعياً أو شهرياً للفريق أو لموظف محدد.</p>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <form asp-action="CreateAiWorkReport" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@((int)AiWorkReportPeriod.Daily)" />
+                <button type="submit" class="btn btn-primary btn-sm">تقرير يومي — الفريق</button>
+            </form>
+            <form asp-action="CreateAiWorkReport" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@((int)AiWorkReportPeriod.Weekly)" />
+                <button type="submit" class="btn btn-outline-primary btn-sm">تقرير أسبوعي — الفريق</button>
+            </form>
+            <form asp-action="CreateAiWorkReport" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@((int)AiWorkReportPeriod.Monthly)" />
+                <button type="submit" class="btn btn-outline-primary btn-sm">تقرير شهري — الفريق</button>
+            </form>
+        </div>
+        <form asp-action="CreateAiWorkReport" method="post" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-md-5">
+                <label class="form-label" for="agentId">موظف</label>
+                <select class="form-select" id="agentId" name="agentId" required>
+                    <option value="">— اختر —</option>
+                    @foreach (var a in Model.Agents.Where(x => x.IsEnabled))
+                    {
+                        <option value="@a.AgentId">@a.DisplayName — @CustomerServiceIntentRouter.RoleLabelArabic(a.Role)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="period">الفترة</label>
+                <select class="form-select" id="period" name="period">
+                    <option value="@((int)AiWorkReportPeriod.Daily)">يومي</option>
+                    <option value="@((int)AiWorkReportPeriod.Weekly)">أسبوعي</option>
+                    <option value="@((int)AiWorkReportPeriod.Monthly)">شهري</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-success">تقرير عن الموظف</button>
+            </div>
+        </form>
+    </div>
+
+    @if (Model.SlackAlertsToday.Count > 0)
+    {
+        <div class="cs-wf__panel" style="border-color:#fecaca;">
+            <h2 class="h6 mb-2 text-danger">تنبيهات عمل موجّه بلا رد</h2>
+            @foreach (var a in Model.SlackAlertsToday)
+            {
+                <div class="mb-2">
+                    <strong>@(a.AiAgent?.DisplayName ?? ("#" + a.AiAgentId))</strong>
+                    <div class="cs-wf__meta">@a.ReasonArabic</div>
+                    <div class="cs-wf__meta">@a.NotifiedAtUtc.ToDamascusTime().ToString("HH:mm")</div>
+                </div>
+            }
+        </div>
+    }
+
+    @foreach (var dept in byDept)
+    {
+        <div class="cs-wf__panel">
+            <h2 class="h6 mb-1">@CustomerServiceAiOrg.DepartmentLabelArabic(dept.Key)</h2>
+            <p class="cs-wf__meta">@CustomerServiceAiOrg.DepartmentMissionArabic(dept.Key)</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>الموظف</th>
+                            <th>الدور</th>
+                            <th>الحالة الآن</th>
+                            <th>ردود اليوم</th>
+                            <th>تقاعس</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var a in dept.OrderByDescending(x => x.IsLead).ThenBy(x => x.DisplayName))
+                    {
+                        <tr class="@(a.IsEnabled ? null : "table-secondary")">
+                            <td>@(a.IsLead ? "★ " : null)@a.DisplayName</td>
+                            <td>@CustomerServiceIntentRouter.RoleLabelArabic(a.Role)</td>
+                            <td>@(a.IsEnabled ? a.CurrentSlot.TitleArabic : "معطّل")</td>
+                            <td>@a.RepliesToday</td>
+                            <td>@(a.SlackAlertedToday ? "نعم" : "—")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (Model.RecentReports.Count > 0)
+    {
+        <div class="cs-wf__panel">
+            <h2 class="h6 mb-2">آخر التقارير</h2>
+            <ul class="mb-0">
+                @foreach (var r in Model.RecentReports)
+                {
+                    <li>
+                        <a asp-action="AiWorkReport" asp-route-id="@r.Id">@r.Title</a>
+                        <span class="cs-wf__meta">· @EnumLabel(r.Period) · @r.CreatedAtUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</section>

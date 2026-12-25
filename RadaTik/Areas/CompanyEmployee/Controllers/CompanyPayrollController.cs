@@ -21,13 +21,13 @@ public class CompanyPayrollController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly CompanyPayrollService _payrollService;
+    private readonly ICompanyPayrollService _payrollService;
     private readonly IPermissionService _permissionService;
 
     public CompanyPayrollController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        CompanyPayrollService payrollService,
+        ICompanyPayrollService payrollService,
         IPermissionService permissionService)
     {
         _context = context;

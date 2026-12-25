@@ -24,6 +24,7 @@
                 <div class="login-brand-inner">
                     @{
                         ViewData["RtBrandVariant"] = "auth";
+                        ViewData["RtBrandOn"] = "light";
                     }
                     <partial name="_RadaTikBrandLogo" />
                 </div>
@@ -39,6 +40,7 @@
 
             <form asp-action="RegisterCollectionPoint" asp-controller="Account" asp-area="" method="post" novalidate>
                 @Html.AntiForgeryToken()
+                <partial name="_PublicFormGuard" />
                 <div asp-validation-summary="ModelOnly" class="validation-error"></div>
 
                 <div class="form-group">
@@ -146,7 +148,7 @@
         </div>
 
         <div class="login-footer">
-            <p class="login-footer-copy">© @DateTime.Now.Year RadaTik — نظام إدارة مزود خدمة الإنترنت</p>
+            <p class="login-footer-copy">© @AppClock.Now.Year RadaTik — نظام إدارة مزود خدمة الإنترنت</p>
             <div class="login-footer-links">
                 <a class="back-link back-link--emphasis" asp-route="reglog-login">تسجيل الدخول</a>
                 <span class="login-footer-sep">·</span>

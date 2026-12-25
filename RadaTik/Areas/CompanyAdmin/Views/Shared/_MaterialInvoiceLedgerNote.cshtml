@@ -1,0 +1,42 @@
+@model RadaTik.Areas.CompanyAdmin.ViewModels.MaterialInvoiceLedgerNoteModel
+@{
+    string title;
+    string body;
+    if (Model.IsCancelled)
+    {
+        title = "أُلغي الأثر المحاسبي";
+        body = "إلغاء الفاتورة يعكس حركة المستودع ويلغي القيود المرحلة المرتبطة بها.";
+    }
+    else if (Model.IsSales && Model.IsPaid)
+    {
+        title = Model.ViaWallet ? "بيع محصّل عبر المحفظة" : "بيع محصّل نقداً";
+        body = Model.ViaWallet
+            ? "مدين رصيد المحفظة ودائن إيراد المبيعات. تُخصم تكلفة البضاعة من المخزون. إن وُجد استحقاق سابق تُغلق الذمم المدينة دون إعادة إثبات المخزون."
+            : "مدين الصندوق ودائن إيراد المبيعات. تُخصم تكلفة البضاعة من المخزون. إن وُجد استحقاق سابق تُغلق الذمم المدينة دون إعادة إثبات المخزون.";
+    }
+    else if (Model.IsSales)
+    {
+        title = "بيع على الحساب";
+        body = "مدين ذمم مدينة ودائن إيراد المبيعات، مع قيد تكلفة البضاعة. التحصيل لاحقاً ينقل المبلغ من الذمم إلى الصندوق أو المحفظة.";
+    }
+    else if (Model.IsPaid)
+    {
+        title = Model.ViaWallet ? "شراء مدفوع من المحفظة" : "شراء مدفوع نقداً";
+        body = Model.ViaWallet
+            ? "مدين المخزون ودائن المحفظة. إن كانت الفاتورة مستحقة سابقاً تُغلق الذمم الدائنة دون إعادة إثبات المخزون."
+            : "مدين المخزون ودائن الصندوق. إن كانت الفاتورة مستحقة سابقاً تُغلق الذمم الدائنة دون إعادة إثبات المخزون.";
+    }
+    else
+    {
+        title = "شراء على الحساب";
+        body = "مدين المخزون ودائن ذمم دائنة. السداد لاحقاً ينقل الالتزام من الذمم إلى الصندوق أو المحفظة.";
+    }
+}
+<aside class="erp-ledger-note" aria-label="الأثر المحاسبي">
+    <div class="erp-ledger-note__mark" aria-hidden="true"><i class="fas fa-book-open"></i></div>
+    <div>
+        <strong>@title</strong>
+        <p>@body</p>
+    </div>
+    <a class="btn btn-outline-secondary micro-btn" asp-controller="CompanyAccounting" asp-action="Index">دفتر القيود</a>
+</aside>

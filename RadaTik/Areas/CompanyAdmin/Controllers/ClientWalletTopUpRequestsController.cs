@@ -17,12 +17,12 @@ public class ClientWalletTopUpRequestsController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly ClientWalletTopUpApprovalService _approvalService;
+    private readonly IClientWalletTopUpApprovalService _approvalService;
 
     public ClientWalletTopUpRequestsController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        ClientWalletTopUpApprovalService approvalService)
+        IClientWalletTopUpApprovalService approvalService)
     {
         _context = context;
         _userManager = userManager;

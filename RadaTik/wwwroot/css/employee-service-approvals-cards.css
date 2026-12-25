@@ -48,7 +48,7 @@
 
 .employee-approvals-page .emp-approval-card--client-create::before,
 .employee-approvals-page .emp-approval-card--client-edit::before {
-    background: linear-gradient(180deg, #2563eb, #0ea5e9);
+    background: linear-gradient(180deg, #0F766E, #0D9488);
 }
 
 .employee-approvals-page .emp-approval-card--receiver-create::before,
@@ -57,7 +57,7 @@
 }
 
 .employee-approvals-page .emp-approval-card--sector::before {
-    background: linear-gradient(180deg, #7c3aed, #6366f1);
+    background: linear-gradient(180deg, #0F766E, #0B5C56);
 }
 
 .employee-approvals-page .emp-approval-card--focused,
@@ -89,8 +89,8 @@
 
 .employee-approvals-page .emp-approval-card--client-create .emp-approval-card__icon,
 .employee-approvals-page .emp-approval-card--client-edit .emp-approval-card__icon {
-    background: rgba(37, 99, 235, 0.12);
-    color: #1d4ed8;
+    background: rgba(15, 118, 110, 0.12);
+    color: #0F766E;
 }
 
 .employee-approvals-page .emp-approval-card--receiver-create .emp-approval-card__icon,
@@ -365,4 +365,342 @@
 
 [data-theme="dark"] .employee-approvals-page .emp-approvals-empty {
     background: var(--bg-card, #172235);
+}
+
+/* —— تقرير تفاصيل الطلب —— */
+.emp-approval-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    max-width: 56rem;
+}
+
+.emp-approval-details__nav {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.emp-approval-report {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.15rem 1.2rem 1.25rem;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 18px;
+    background: var(--bg-card, #fff);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
+}
+
+.emp-approval-report__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+}
+
+.emp-approval-report__icon {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 14px;
+    display: inline-grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--primary, #0F766E) 12%, transparent);
+    color: var(--primary, #0F766E);
+    font-size: 1.15rem;
+}
+
+.emp-approval-details--receiver-create .emp-approval-report__icon,
+.emp-approval-details--receiver-edit .emp-approval-report__icon {
+    background: rgba(13, 148, 136, 0.12);
+    color: #0f766e;
+}
+
+.emp-approval-details--sector .emp-approval-report__icon {
+    background: rgba(124, 58, 237, 0.12);
+    color: #0F766E;
+}
+
+.emp-approval-report__titles {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.emp-approval-report__eyebrow {
+    margin: 0 0 0.2rem;
+    color: var(--text-muted, #64748b);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.emp-approval-report__titles h1 {
+    margin: 0;
+    font-size: clamp(1.15rem, 2vw, 1.45rem);
+    font-weight: 800;
+    color: var(--text-primary, #0f172a);
+}
+
+.emp-approval-report__meta {
+    margin: 0.45rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 0.9rem;
+    color: var(--text-secondary, #475569);
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.emp-approval-report__meta i {
+    margin-inline-end: 0.25rem;
+    opacity: 0.85;
+}
+
+.emp-approval-report__status {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 800;
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+}
+
+.emp-approval-report__status.is-pending {
+    background: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+}
+
+.emp-approval-report__section {
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 14px;
+    padding: 0.9rem 1rem;
+    background: color-mix(in srgb, var(--bg-hover, #f8fafc) 55%, var(--bg-card, #fff));
+}
+
+.emp-approval-report__section h2 {
+    margin: 0 0 0.7rem;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--text-muted, #64748b);
+}
+
+.emp-approval-report__section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.55rem;
+}
+
+.emp-approval-report__section-head h2 {
+    margin: 0;
+}
+
+.emp-approval-facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem 0.9rem;
+}
+
+.emp-approval-facts > div {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.emp-approval-facts dt {
+    margin: 0;
+    color: var(--text-muted, #64748b);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.emp-approval-facts dd {
+    margin: 0;
+    color: var(--text-primary, #0f172a);
+    font-size: 0.92rem;
+    font-weight: 700;
+    word-break: break-word;
+}
+
+.emp-approval-change-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.55rem;
+    margin: 0 0 0.7rem;
+    color: #9a3412;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.emp-approval-change-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    margin-inline-start: 0.35rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: #ffedd5;
+    color: #c2410c;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.4;
+}
+
+.emp-approval-facts > div.is-changed,
+.employee-approvals-page .emp-approval-facts > div.is-changed {
+    padding: 0.55rem 0.65rem;
+    border-radius: 12px;
+    border: 1px solid rgba(234, 88, 12, 0.28);
+    background: #fff7ed;
+}
+
+.emp-approval-facts > div.is-changed dd {
+    display: grid;
+    gap: 0.28rem;
+}
+
+.emp-approval-was,
+.emp-approval-became {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+}
+
+.emp-approval-change-kicker {
+    flex: 0 0 auto;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.emp-approval-was .emp-approval-change-kicker {
+    color: #9f1239;
+}
+
+.emp-approval-was .emp-approval-change-value {
+    color: #9f1239;
+    font-weight: 700;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+}
+
+.emp-approval-became .emp-approval-change-kicker,
+.emp-approval-became .emp-approval-change-value {
+    color: #0f766e;
+}
+
+.emp-approval-became .emp-approval-change-value {
+    font-weight: 800;
+}
+
+.employee-approvals-page .emp-approval-card__changes {
+    padding: 0.75rem 0.8rem 0.85rem;
+    border-radius: 14px;
+    border: 1px solid rgba(234, 88, 12, 0.22);
+    background: #fffbeb;
+}
+
+.employee-approvals-page .emp-approval-facts--compact {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+@media (max-width: 767.98px) {
+    .employee-approvals-page .emp-approval-facts--compact {
+        grid-template-columns: 1fr;
+    }
+}
+
+.emp-approval-report__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border-color, #e2e8f0);
+}
+
+.emp-approval-report__actions .emp-approval-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0.85rem;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 14px;
+    background: var(--bg-card, #fff);
+}
+
+.emp-approval-form__field {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+}
+
+.emp-approval-form__field > span {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted, #64748b);
+}
+
+.emp-approval-report__actions .btn {
+    min-height: 2.75rem;
+    font-weight: 800;
+}
+
+@media (max-width: 767.98px) {
+    .emp-approval-facts,
+    .emp-approval-report__actions {
+        grid-template-columns: 1fr;
+    }
+
+    .emp-approval-report__actions .btn {
+        width: 100%;
+    }
+}
+
+[data-theme="dark"] .emp-approval-report,
+[data-theme="dark"] .emp-approval-report__section,
+[data-theme="dark"] .emp-approval-report__actions .emp-approval-form {
+    background: var(--bg-card, #1e293b);
+    border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .emp-approval-report__titles h1,
+[data-theme="dark"] .emp-approval-facts dd {
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .emp-approval-report__status.is-pending {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fdba74;
+}
+
+[data-theme="dark"] .emp-approval-change-legend {
+    color: #fdba74;
+}
+
+[data-theme="dark"] .emp-approval-change-mark {
+    background: rgba(251, 146, 60, 0.18);
+    color: #fdba74;
+}
+
+[data-theme="dark"] .emp-approval-facts > div.is-changed,
+[data-theme="dark"] .employee-approvals-page .emp-approval-card__changes {
+    background: rgba(154, 52, 18, 0.22);
+    border-color: rgba(251, 146, 60, 0.35);
+}
+
+[data-theme="dark"] .emp-approval-was .emp-approval-change-kicker,
+[data-theme="dark"] .emp-approval-was .emp-approval-change-value {
+    color: #fda4af;
+}
+
+[data-theme="dark"] .emp-approval-became .emp-approval-change-kicker,
+[data-theme="dark"] .emp-approval-became .emp-approval-change-value {
+    color: #5eead4;
 }

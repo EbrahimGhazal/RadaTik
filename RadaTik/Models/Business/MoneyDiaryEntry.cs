@@ -48,6 +48,14 @@ public class MoneyDiaryEntry
 
     public int? PayrollPaymentId { get; set; }
 
+    /// <summary>إلغاء منطقي بدل الحذف للحفاظ على أثر التدقيق.</summary>
+    public bool IsVoided { get; set; }
+
+    public DateTime? VoidedAtUtc { get; set; }
+
+    [MaxLength(450)]
+    public string? VoidedByUserId { get; set; }
+
     public virtual Network? CompanyNetwork { get; set; }
     public virtual ApplicationUser? CreatedByUser { get; set; }
 }

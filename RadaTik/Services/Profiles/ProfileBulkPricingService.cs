@@ -42,7 +42,10 @@ public sealed class ProfileBulkPricingService(
             return ProfileBulkPriceUpdateResult.Fail("لا توجد بروفايلات مطابقة ضمن الشبكة الحالية.");
         }
 
-        decimal systemVat = await profileCompanyWallet.ResolveSystemProfileVatPercentageAsync(ct);
+        Network? selectedNetwork = await Db.Networks.AsNoTracking()
+            .FirstOrDefaultAsync(n => n.Id == networkId, ct);
+        int companyNetworkId = selectedNetwork?.ParentNetworkId ?? networkId;
+        decimal systemVat = await profileCompanyWallet.ResolveSystemProfileVatPercentageAsync(companyNetworkId, ct);
         string changeReason = string.IsNullOrWhiteSpace(reason)
             ? "تعيين سعر موحّد لمجموعة سرعات"
             : reason.Trim();

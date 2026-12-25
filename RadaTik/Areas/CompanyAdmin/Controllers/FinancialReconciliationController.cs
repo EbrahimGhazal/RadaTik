@@ -17,12 +17,12 @@ public class FinancialReconciliationController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly FinancialReconciliationService _reconciliation;
+    private readonly IFinancialReconciliationService _reconciliation;
 
     public FinancialReconciliationController(
       ApplicationDbContext context,
       UserManager<ApplicationUser> userManager,
-      FinancialReconciliationService reconciliation)
+      IFinancialReconciliationService reconciliation)
     {
         _context = context;
         _userManager = userManager;

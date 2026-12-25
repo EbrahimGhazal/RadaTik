@@ -13,12 +13,13 @@ using global::RadaTik.Services.Clients;
 using global::RadaTik.Services.MikroTik;
 using global::RadaTik.Services.PricingPolicies;
 using global::RadaTik.Models.Business;
+using global::RadaTik.ViewModels.Approvals;
 
 namespace RadaTik.Areas.CompanyAdmin.Controllers;
 
 [Area("CompanyAdmin")]
 [Authorize(Roles = RoleNames.NetworkOrSystemAdministrator)]
-public class EmployeeServiceApprovalsController : Controller
+public partial class EmployeeServiceApprovalsController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
@@ -79,7 +80,125 @@ public class EmployeeServiceApprovalsController : Controller
             .ToListAsync();
 
         ViewBag.FocusRequestId = focusRequestId;
+        ViewBag.ApprovalChanges = await BuildApprovalChangesAsync(items, companyScope);
         return View(items);
+    }
+
+    private async Task<Dictionary<int, IReadOnlyList<ApprovalFactRow>>> BuildApprovalChangesAsync(
+        IReadOnlyList<NetworkServiceRequest> items,
+        IReadOnlyCollection<int> companyScope)
+    {
+        Dictionary<int, IReadOnlyList<ApprovalFactRow>> changes = [];
+        List<(int RequestId, int ClientId, ClientApprovalPayload? Payload)> clientEdits = [];
+        List<(int RequestId, int ReceiverId, ReceiverEditApprovalPayload? Payload)> receiverEdits = [];
+
+        foreach (NetworkServiceRequest item in items)
+        {
+            if (!EmployeeApprovalRequestHelper.TryParse(item.Notes, out EmployeeApprovalRequestKind kind, out int entityId, out string? payloadJson)
+                || entityId <= 0)
+            {
+                continue;
+            }
+
+            if (kind == EmployeeApprovalRequestKind.ClientEdit)
+            {
+                clientEdits.Add((item.Id, entityId, EmployeeApprovalRequestHelper.DeserializePayload<ClientApprovalPayload>(payloadJson)));
+            }
+            else if (kind == EmployeeApprovalRequestKind.ReceiverEdit)
+            {
+                receiverEdits.Add((item.Id, entityId, EmployeeApprovalRequestHelper.DeserializePayload<ReceiverEditApprovalPayload>(payloadJson)));
+            }
+        }
+
+        if (clientEdits.Count > 0)
+        {
+            List<int> clientIds = clientEdits.Select(edit => edit.ClientId).Distinct().ToList();
+            Dictionary<int, Client> clients = await _context.Clients
+                .AsNoTracking()
+                .Where(client => clientIds.Contains(client.Id) && client.NetworkId.HasValue && companyScope.Contains(client.NetworkId.Value))
+                .ToDictionaryAsync(client => client.Id);
+
+            HashSet<int> receiverIds = [];
+            foreach (var edit in clientEdits)
+            {
+                if (clients.TryGetValue(edit.ClientId, out Client? client) && client.ReceiverId is > 0)
+                {
+                    receiverIds.Add(client.ReceiverId.Value);
+                }
+
+                if (edit.Payload?.ReceiverId is > 0)
+                {
+                    receiverIds.Add(edit.Payload.ReceiverId.Value);
+                }
+            }
+
+            Dictionary<int, string> receiverNames = receiverIds.Count == 0
+                ? []
+                : await _context.Receivers
+                    .AsNoTracking()
+                    .Where(receiver => receiverIds.Contains(receiver.Id))
+                    .ToDictionaryAsync(receiver => receiver.Id, receiver => receiver.Name ?? $"#{receiver.Id}");
+
+            foreach (var edit in clientEdits)
+            {
+                clients.TryGetValue(edit.ClientId, out Client? client);
+                string? currentReceiver = client?.ReceiverId is int currentId && receiverNames.TryGetValue(currentId, out string? currentName)
+                    ? currentName
+                    : null;
+                int? proposedReceiverId = edit.Payload == null ? client?.ReceiverId : edit.Payload.ReceiverId;
+                string? proposedReceiver = proposedReceiverId is int proposedId && receiverNames.TryGetValue(proposedId, out string? proposedName)
+                    ? proposedName
+                    : null;
+                changes[edit.RequestId] = EmployeeApprovalDiff.ChangedOnly(
+                    EmployeeApprovalDiff.ForClientEdit(client, edit.Payload, currentReceiver, proposedReceiver));
+            }
+        }
+
+        if (receiverEdits.Count > 0)
+        {
+            List<int> receiverIds = receiverEdits.Select(edit => edit.ReceiverId).Distinct().ToList();
+            Dictionary<int, Receiver> receivers = await _context.Receivers
+                .AsNoTracking()
+                .Include(receiver => receiver.Sector)
+                .Where(receiver => receiverIds.Contains(receiver.Id) && receiver.NetworkId.HasValue && companyScope.Contains(receiver.NetworkId.Value))
+                .ToDictionaryAsync(receiver => receiver.Id);
+
+            HashSet<int> sectorIds = [];
+            foreach (var edit in receiverEdits)
+            {
+                if (receivers.TryGetValue(edit.ReceiverId, out Receiver? receiver) && receiver.SectorId > 0)
+                {
+                    sectorIds.Add(receiver.SectorId);
+                }
+
+                if (edit.Payload?.SectorId > 0)
+                {
+                    sectorIds.Add(edit.Payload.SectorId);
+                }
+            }
+
+            Dictionary<int, string> sectorNames = sectorIds.Count == 0
+                ? []
+                : await _context.Sectors
+                    .AsNoTracking()
+                    .Where(sector => sectorIds.Contains(sector.Id))
+                    .ToDictionaryAsync(sector => sector.Id, sector => sector.Name ?? $"#{sector.Id}");
+
+            foreach (var edit in receiverEdits)
+            {
+                receivers.TryGetValue(edit.ReceiverId, out Receiver? receiver);
+                string? currentSector = receiver?.Sector?.Name
+                    ?? (receiver != null && sectorNames.TryGetValue(receiver.SectorId, out string? currentName) ? currentName : null);
+                int proposedSectorId = edit.Payload?.SectorId > 0 ? edit.Payload.SectorId : (receiver?.SectorId ?? 0);
+                string? proposedSector = proposedSectorId > 0 && sectorNames.TryGetValue(proposedSectorId, out string? proposedName)
+                    ? proposedName
+                    : null;
+                changes[edit.RequestId] = EmployeeApprovalDiff.ChangedOnly(
+                    EmployeeApprovalDiff.ForReceiverEdit(receiver, edit.Payload, currentSector, proposedSector));
+            }
+        }
+
+        return changes;
     }
 
     [HttpPost]
@@ -377,204 +496,5 @@ public class EmployeeServiceApprovalsController : Controller
         receiver.ElevationMeters = payload.ElevationMeters;
         receiver.AntennaHeightAglMeters = payload.AntennaHeightAglMeters;
         receiver.IsActive = payload.IsActive;
-    }
-
-    private async Task ApproveClientCreateAsync(int clientId, IReadOnlyCollection<int> companyScope, string? payloadJson, string managerUserId)
-    {
-        ClientApprovalPayload? payload = EmployeeApprovalRequestHelper.DeserializePayload<ClientApprovalPayload>(payloadJson);
-
-        Client? client = await _context.Clients
-            .FirstOrDefaultAsync(c =>
-                c.Id == clientId &&
-                c.NetworkId.HasValue &&
-                companyScope.Contains(c.NetworkId.Value));
-        if (client == null)
-        {
-            throw new InvalidOperationException("تعذر العثور على المشترك المطلوب.");
-        }
-
-        if (!client.MikroTikServerId.HasValue)
-        {
-            throw new InvalidOperationException("لا يمكن اعتماد المشترك دون خادم MikroTik.");
-        }
-
-        string? dbUserName = string.IsNullOrWhiteSpace(payload?.DbUserName) ? client.UserName : payload.DbUserName.Trim();
-        string? dbPassword = string.IsNullOrWhiteSpace(payload?.DbPassword) ? client.Password : payload.DbPassword.Trim();
-        if (string.IsNullOrWhiteSpace(dbUserName) || string.IsNullOrWhiteSpace(dbPassword))
-        {
-            throw new InvalidOperationException("بيانات حساب النظام غير مكتملة لإنشاء المشترك.");
-        }
-
-        ApplicationUser? existingIdentityUser = await _userManager.FindByNameAsync(dbUserName);
-        if (existingIdentityUser != null && existingIdentityUser.ClientId != client.Id)
-        {
-            throw new InvalidOperationException("اسم مستخدم حساب النظام مستخدم مسبقاً.");
-        }
-
-        client.IsActive = true;
-        client.ConnectionStatus = "مفعل";
-        client.LastUpdated = DateTime.Now;
-
-        try
-        {
-            await _mikroTikService.AddPPPoEUser(client);
-        }
-        catch (Exception ex) when (MikroTikApiSupport.IsAlreadyExistsMessage(ex))
-        {
-            _logger.LogInformation(
-                "PPPoE user {UserName} already exists on MikroTik during employee client-create approval for client {ClientId}.",
-                client.UserName,
-                client.Id);
-        }
-
-        if (existingIdentityUser == null)
-        {
-            string userEmail = dbUserName.Contains("@", StringComparison.Ordinal)
-                ? dbUserName
-                : $"{dbUserName}@radatik.local";
-            ApplicationUser newUser = new ApplicationUser
-            {
-                UserName = dbUserName,
-                Email = userEmail,
-                FullName = client.Name,
-                PhoneNumber = client.PhoneNumber,
-                CreatedDate = DateTime.Now,
-                IsActive = true,
-                ClientId = client.Id,
-                NetworkId = client.NetworkId,
-                MustChangePassword = true
-            };
-
-            IdentityResult createResult = await _userManager.CreateAsync(newUser, dbPassword);
-            if (!createResult.Succeeded)
-            {
-                string errors = string.Join(", ", createResult.Errors.Select(e => e.Description));
-                throw new InvalidOperationException($"تعذر إنشاء حساب النظام: {errors}");
-            }
-
-            await _userManager.AddToRoleAsync(newUser, RoleNames.Client);
-        }
-
-        if (!client.NetworkId.HasValue)
-        {
-            throw new InvalidOperationException("المشترك غير مرتبط بشبكة.");
-        }
-
-        int companyNetworkId = await ResolveCompanyNetworkIdAsync(client.NetworkId.Value);
-        await _usageChargeService.ChargeUsageIncreaseAsync(
-            companyNetworkId,
-            managerUserId,
-            PricingChargeUnit.PerSubscriber);
-
-        await _subscriberInstallationInvoiceService.CreateInitialSetupInvoiceAsync(client, managerUserId);
-
-        SubscriberInstallationInvoice? draftInvoice = await _context.SubscriberInstallationInvoices
-            .AsNoTracking()
-            .FirstOrDefaultAsync(i =>
-                i.ClientId == client.Id && i.Kind == SubscriberInstallationInvoiceKind.InitialSetup);
-        if (draftInvoice != null)
-        {
-            TempData["Info"] =
-                "تم اعتماد المشترك وإنشاء الحساب على سيرفر MikroTik. أكمل إصدار فاتورة التركيب من ملف المشترك.";
-        }
-    }
-
-    private async Task<int> ResolveCompanyNetworkIdAsync(int networkId)
-    {
-        int? parentId = await _context.Networks
-            .AsNoTracking()
-            .Where(n => n.Id == networkId)
-            .Select(n => n.ParentNetworkId)
-            .FirstOrDefaultAsync();
-        return parentId ?? networkId;
-    }
-
-    private async Task ApproveClientEditAsync(int clientId, IReadOnlyCollection<int> companyScope, string? payloadJson, string managerUserId)
-    {
-        ClientApprovalPayload payload = EmployeeApprovalRequestHelper.DeserializePayload<ClientApprovalPayload>(payloadJson)
-            ?? throw new InvalidOperationException("بيانات تعديل العميل غير صالحة.");
-
-        Client? client = await _context.Clients
-            .AsTracking()
-            .FirstOrDefaultAsync(c =>
-                c.Id == clientId &&
-                c.NetworkId.HasValue &&
-                companyScope.Contains(c.NetworkId.Value));
-        if (client == null)
-        {
-            throw new InvalidOperationException("تعذر العثور على العميل المطلوب.");
-        }
-
-        string? originalUserName = client.UserName;
-        int? previousReceiverId = client.ReceiverId;
-
-        client.Name = payload.Name ?? client.Name;
-        client.UserName = payload.UserName ?? client.UserName;
-        client.PhoneNumber = payload.PhoneNumber ?? client.PhoneNumber;
-        client.ResidenceAddress = payload.ResidenceAddress;
-        client.Occupation = payload.Occupation;
-        client.Workplace = payload.Workplace;
-        client.Latitude = payload.Latitude;
-        client.Longitude = payload.Longitude;
-        client.PowerSource = payload.PowerSource;
-        client.Building = payload.Building;
-        client.Floor = payload.Floor;
-        client.ReceiverId = payload.ReceiverId;
-        ClientVipAssignment.Apply(
-            client,
-            payload.IsVip,
-            payload.VipNote,
-            DateTime.Now,
-            payload.VipBenefitKind,
-            payload.VipDiscountPercent);
-        if (!string.IsNullOrWhiteSpace(payload.Password))
-        {
-            client.Password = payload.Password;
-        }
-
-        client.LastUpdated = DateTime.Now;
-        await _subscriberInstallationInvoiceService.CreateReceiverUpgradeInvoiceIfNeededAsync(client, previousReceiverId, managerUserId);
-
-        if (client.MikroTikServerId.HasValue)
-        {
-            if (!string.Equals(originalUserName, client.UserName, StringComparison.Ordinal))
-            {
-                await _mikroTikService.UpdatePPPoEUserWithOriginalUsername(client, originalUserName ?? string.Empty);
-            }
-            else
-            {
-                await _mikroTikService.UpdatePPPoEUser(client);
-            }
-        }
-
-        ApplicationUser? linkedUser = await _context.Users.FirstOrDefaultAsync(u => u.ClientId == client.Id);
-        if (linkedUser != null)
-        {
-            string? dbUserName = string.IsNullOrWhiteSpace(payload.DbUserName) ? linkedUser.UserName : payload.DbUserName.Trim();
-            if (!string.IsNullOrWhiteSpace(dbUserName) && !string.Equals(linkedUser.UserName, dbUserName, StringComparison.Ordinal))
-            {
-                IdentityResult setUserNameResult = await _userManager.SetUserNameAsync(linkedUser, dbUserName);
-                if (!setUserNameResult.Succeeded)
-                {
-                    string errors = string.Join(", ", setUserNameResult.Errors.Select(e => e.Description));
-                    throw new InvalidOperationException($"تعذر تحديث اسم حساب النظام: {errors}");
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(payload.DbPassword))
-            {
-                string token = await _userManager.GeneratePasswordResetTokenAsync(linkedUser);
-                IdentityResult resetResult = await _userManager.ResetPasswordAsync(linkedUser, token, payload.DbPassword.Trim());
-                if (!resetResult.Succeeded)
-                {
-                    string errors = string.Join(", ", resetResult.Errors.Select(e => e.Description));
-                    throw new InvalidOperationException($"تعذر تحديث كلمة مرور حساب النظام: {errors}");
-                }
-            }
-
-            linkedUser.FullName = client.Name;
-            linkedUser.PhoneNumber = client.PhoneNumber;
-            await _userManager.UpdateAsync(linkedUser);
-        }
     }
 }

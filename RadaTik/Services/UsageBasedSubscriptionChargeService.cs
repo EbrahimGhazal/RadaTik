@@ -85,17 +85,91 @@ public sealed class UsageBasedSubscriptionChargeService : IUsageBasedSubscriptio
             List<string> currentUnitKeys = await GetCurrentUnitKeysAsync(networkIds, pricing.ChargeUnit, ct);
             HashSet<string> currentSet = currentUnitKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            List<ServiceUnitChargeLedger> ledger = await _db.ServiceUnitChargeLedgers
-                .Where(l => l.NetworkServiceSubscriptionId == sub.Id && l.ChargeUnit == pricing.ChargeUnit)
-                .ToListAsync(ct);
-            Dictionary<string, ServiceUnitChargeLedger> existingByKey = ledger.ToDictionary(l => l.UnitEntityKey, StringComparer.OrdinalIgnoreCase);
             FeaturePricing? initialPricing = await ResolveInitialPerUnitPricingAsync(
                 sub.FeatureKey,
                 pricing.ChargeUnit,
                 fallbackBillingPeriod: sub.BillingPeriod,
                 ct);
             RecurringPricingPolicy policy = RecurringPricingPolicyCodec.ReadFromPricings(initialPricing, pricing);
-            int provisionedUnitsCount = ledger.Count;
+
+            // مسار سريع عند إضافة وحدة واحدة (موظف/مشترك/...): لا نحمّل كل الـ ledger ثم نزامن Active/Inactive.
+            // المزامنة الكاملة تبقى لمهمة الخلفية Periodic charge.
+            if (onlyUnit.HasValue)
+            {
+                HashSet<string> existingKeys = (await _db.ServiceUnitChargeLedgers
+                    .AsNoTracking()
+                    .Where(l => l.NetworkServiceSubscriptionId == sub.Id && l.ChargeUnit == pricing.ChargeUnit)
+                    .Select(l => l.UnitEntityKey)
+                    .ToListAsync(ct))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                int provisionedUnitsCount = existingKeys.Count;
+
+                List<string> missingKeys = currentSet
+                    .Where(k => !existingKeys.Contains(k))
+                    .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                foreach (string unitKey in missingKeys)
+                {
+                    decimal chargeAmount = initialPricing != null
+                        ? WalletMath.CeilSyp(initialPricing.AmountSYP)
+                        : 0m;
+                    bool shouldChargeThisUnit = provisionedUnitsCount >= policy.FreeInitialUnits;
+                    if (!shouldChargeThisUnit)
+                    {
+                        chargeAmount = 0m;
+                    }
+                    if (chargeAmount > 0)
+                    {
+                        if (company.Balance < chargeAmount)
+                        {
+                            sub.Status = NetworkServiceSubscriptionStatus.Suspended;
+                            sub.UpdatedAt = now;
+                            _logger.LogWarning(
+                                "Suspended subscription #{SubscriptionId} due to insufficient balance for unit {UnitKey}. Required={Required}, Balance={Balance}",
+                                sub.Id, unitKey, chargeAmount, company.Balance);
+                            break;
+                        }
+
+                        decimal previousBalance = company.Balance;
+                        company.Balance -= chargeAmount;
+
+                        _db.NetworkWalletTransactions.Add(new NetworkWalletTransaction
+                        {
+                            NetworkId = companyNetworkId,
+                            Type = NetworkWalletTransactionType.ServiceCharge,
+                            SignedAmount = -chargeAmount,
+                            PreviousBalance = previousBalance,
+                            NewBalance = company.Balance,
+                            NetworkServiceSubscriptionId = sub.Id,
+                            CreatedByUserId = actorUserId,
+                            CreatedAt = now,
+                            Notes = $"خصم عنصر جديد: {sub.FeatureKey} / {(initialPricing?.BillingPeriod ?? sub.BillingPeriod)} / {pricing.ChargeUnit} / {unitKey}"
+                        });
+                    }
+
+                    _db.ServiceUnitChargeLedgers.Add(new ServiceUnitChargeLedger
+                    {
+                        NetworkServiceSubscriptionId = sub.Id,
+                        ChargeUnit = pricing.ChargeUnit,
+                        UnitEntityKey = unitKey,
+                        IsActive = true,
+                        FirstChargedAt = chargeAmount > 0 ? now : null,
+                        LastChargedAt = chargeAmount > 0 ? now : null,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    });
+                    provisionedUnitsCount++;
+                }
+
+                continue;
+            }
+
+            List<ServiceUnitChargeLedger> ledger = await _db.ServiceUnitChargeLedgers
+                .Where(l => l.NetworkServiceSubscriptionId == sub.Id && l.ChargeUnit == pricing.ChargeUnit)
+                .ToListAsync(ct);
+            Dictionary<string, ServiceUnitChargeLedger> existingByKey = ledger.ToDictionary(l => l.UnitEntityKey, StringComparer.OrdinalIgnoreCase);
+            int provisionedUnitsCountFull = ledger.Count;
 
             foreach (ServiceUnitChargeLedger? item in ledger)
             {
@@ -122,7 +196,7 @@ public sealed class UsageBasedSubscriptionChargeService : IUsageBasedSubscriptio
                 decimal chargeAmount = initialPricing != null
                     ? WalletMath.CeilSyp(initialPricing.AmountSYP)
                     : 0m;
-                bool shouldChargeThisUnit = provisionedUnitsCount >= policy.FreeInitialUnits;
+                bool shouldChargeThisUnit = provisionedUnitsCountFull >= policy.FreeInitialUnits;
                 if (!shouldChargeThisUnit)
                 {
                     chargeAmount = 0m;
@@ -167,7 +241,7 @@ public sealed class UsageBasedSubscriptionChargeService : IUsageBasedSubscriptio
                     CreatedAt = now,
                     UpdatedAt = now
                 });
-                provisionedUnitsCount++;
+                provisionedUnitsCountFull++;
             }
         }
 

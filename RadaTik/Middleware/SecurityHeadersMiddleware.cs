@@ -2,7 +2,6 @@ namespace RadaTik.Middleware;
 
 /// <summary>
 /// Adds baseline security headers for all HTTP responses.
-/// Keep values conservative to avoid breaking existing behavior.
 /// </summary>
 public sealed class SecurityHeadersMiddleware
 {
@@ -29,39 +28,49 @@ public sealed class SecurityHeadersMiddleware
         {
             var headers = context.Response.Headers;
 
-            // Prevent MIME sniffing
             headers.TryAdd("X-Content-Type-Options", "nosniff");
-
-            // Mitigate clickjacking while still allowing same-origin frames if needed
-            headers.TryAdd("X-Frame-Options", "SAMEORIGIN");
-
-            // Avoid leaking full URLs to external sites
+            headers.TryAdd("X-Frame-Options", "DENY");
             headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
-
-            // Disable powerful browser features by default
-            headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            headers.TryAdd("Cross-Origin-Opener-Policy", "same-origin");
+            headers.TryAdd("Cross-Origin-Resource-Policy", "same-origin");
+            headers.TryAdd("X-Permitted-Cross-Domain-Policies", "none");
+            headers.TryAdd("X-DNS-Prefetch-Control", "off");
+            headers.TryAdd("Permissions-Policy", "camera=(), microphone=(self), geolocation=(self), payment=(), usb=()");
 
             var reportToHeader = $$"""
                 {"group":"{{CspReportGroupName}}","max_age":10886400,"endpoints":[{"url":"{{_cspReportEndpoint}}"}]}
                 """;
             headers.TryAdd("Report-To", reportToHeader);
 
-            // Start CSP safely in report-only mode, then enable enforced mode via config.
+            // Styles/scripts still need unsafe-inline for Razor/Bootstrap legacy pages, but:
+            // - block eval
+            // - block inline event-handler attributes (onclick=...) via script-src-attr
+            // - lock base/object/frame ancestors
+            string upgradeDirective = _enforceCsp ? "upgrade-insecure-requests; " : string.Empty;
             var cspPolicy =
                 "default-src 'self'; " +
                 "base-uri 'self'; " +
                 "object-src 'none'; " +
-                "frame-ancestors 'self'; " +
+                "frame-ancestors 'none'; " +
+                "frame-src 'self'; " +
                 "form-action 'self'; " +
-                "img-src 'self' data: blob:; " +
-                "style-src 'self' 'unsafe-inline'; " +
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
-                "font-src 'self' data:; " +
+                "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com https://*.arcgisonline.com; " +
+                "media-src 'self' blob:; " +
+                "worker-src 'self' blob:; " +
+                "manifest-src 'self'; " +
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://cdn.datatables.net; " +
+                "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net; " +
+                "script-src-attr 'none'; " +
+                "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
                 "connect-src 'self' ws: wss:; " +
+                upgradeDirective +
                 $"report-uri {_cspReportEndpoint}; " +
                 $"report-to {CspReportGroupName};";
 
-            if (_enableReportOnly)
+            // Enforced CSP already reports via report-uri/report-to. Sending the same
+            // policy again as Report-Only doubles response headers and can trip nginx
+            // "upstream sent too big header" (Cloudflare 502) after auth cookie refresh.
+            if (_enableReportOnly && !_enforceCsp)
             {
                 headers.TryAdd("Content-Security-Policy-Report-Only", cspPolicy);
             }
@@ -71,10 +80,9 @@ public sealed class SecurityHeadersMiddleware
                 headers.TryAdd("Content-Security-Policy", cspPolicy);
             }
 
-            // Enforce HTTPS for compatible clients in production.
             if (!_environment.IsDevelopment())
             {
-                headers.TryAdd("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+                headers.TryAdd("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
             }
 
             return Task.CompletedTask;

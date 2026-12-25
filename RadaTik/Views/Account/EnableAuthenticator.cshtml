@@ -1,0 +1,125 @@
+@model RadaTik.ViewModels.Account.EnableAuthenticatorViewModel
+@{
+    ViewData["Title"] = Model.IsEnabled ? "التحقق بخطوتين" : "تفعيل التحقق بخطوتين";
+    ViewData["BodyClass"] = "login-page login-page--radatik-spa-identity";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
+    string? success = TempData["Success"] as string;
+    string? error = TempData["Error"] as string;
+    string? info = TempData["Info"] as string;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+}
+
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-header">
+            <h1 class="h4 mb-2">@ViewData["Title"]</h1>
+            <p class="login-subtitle">
+                @if (Model.IsEnabled)
+                {
+                    <text>التحقق بخطوتين مفعّل على حسابك. يمكنك إبقاؤه أو تعطيله.</text>
+                }
+                else
+                {
+                    @(Model.IsOptional
+                        ? "غير مفعّل افتراضياً. يمكنك تفعيله لتعزيز أمان حسابك: امسح الرمز بتطبيق المصادقة ثم أدخل الرمز الظاهر."
+                        : "مطلوب لحماية هذا الحساب. امسح الرمز بتطبيق المصادقة ثم أدخل الرمز الظاهر.")
+                }
+            </p>
+        </div>
+        <div class="login-body">
+            @if (!string.IsNullOrWhiteSpace(success))
+            {
+                <div class="alert alert-success">@success</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(error))
+            {
+                <div class="alert alert-danger">@error</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(info))
+            {
+                <div class="alert alert-info">@info</div>
+            }
+
+            @if (Model.IsEnabled)
+            {
+                @if (Model.CanDisable)
+                {
+                    <form method="post" asp-action="DisableTwoFactor" asp-controller="Account" asp-area="">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <div class="form-group">
+                            <label class="form-label" for="disableTwoFactorPassword">كلمة المرور الحالية</label>
+                            <input type="password"
+                                   class="form-control rt-input"
+                                   id="disableTwoFactorPassword"
+                                   name="currentPassword"
+                                   autocomplete="current-password"
+                                   required />
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary w-100">تعطيل التحقق بخطوتين</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="mb-3">التحقق بخطوتين مطلوب لهذا الحساب.</p>
+                }
+            }
+            else
+            {
+                @if (!string.IsNullOrWhiteSpace(Model.QrCodeImageBase64))
+                {
+                    <div class="text-center mb-3">
+                        <img src="@Model.QrCodeImageBase64" alt="QR للتحقق بخطوتين" width="180" height="180" />
+                    </div>
+                }
+                <p class="small text-muted text-center mb-3" dir="ltr">
+                    المفتاح اليدوي: <strong>@Model.SharedKey</strong>
+                </p>
+                <form method="post" asp-action="EnableAuthenticator" asp-controller="Account" asp-area="">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="validation-error"></div>
+                    <div class="form-group">
+                        <label asp-for="Code" class="form-label"></label>
+                        <input asp-for="Code"
+                               class="form-control rt-input"
+                               inputmode="numeric"
+                               autocomplete="one-time-code"
+                               autofocus />
+                        <span asp-validation-for="Code" class="validation-error"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary rt-btn-submit w-100">تفعيل والحفظ</button>
+                </form>
+                @if (Model.IsOptional)
+                {
+                    <form method="post" asp-action="SkipEnableAuthenticator" asp-controller="Account" asp-area="" class="mt-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="btn btn-outline-primary w-100">
+                            @(string.IsNullOrWhiteSpace(Model.ReturnUrl) ? "تخطي الآن" : "العودة إلى إعدادات الحساب")
+                        </button>
+                    </form>
+                }
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.ReturnUrl))
+            {
+                <a class="btn btn-outline-secondary w-100 mt-3" href="@Model.ReturnUrl">العودة إلى إعدادات الحساب</a>
+            }
+            else
+            {
+                <form method="post" asp-action="Logout" asp-controller="Account" asp-area="" class="mt-3">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-secondary w-100">تسجيل الخروج</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+}

@@ -21,6 +21,8 @@
                     @ViewData["Title"]
                 </h3>
             </div>
+            <form asp-action="Delete" method="post">
+            <input type="hidden" asp-for="Id" />
             <div class="card-body">
                 <div class="alert alert-warning">
                     <h5 class="alert-heading">
@@ -75,20 +77,66 @@
                 @if (Model.Sectors?.Any() == true)
                 {
                     <div class="alert alert-danger">
-                        <h6><i class="fas fa-ban"></i> تحذير هام:</h6>
-                        <p>هذا الخادم مرتبط بـ @Model.Sectors.Count() قطاع. لا يمكن حذفه إلا بعد إزالة جميع القطاعات المرتبطة به.</p>
+                        <h6><i class="fas fa-ban"></i> لا يمكن الحذف مع وجود قطاعات:</h6>
+                        <p class="mb-0">مرتبط بـ @Model.Sectors.Count() قطاع. انقل أو احذف القطاعات أولاً.</p>
+                    </div>
+                }
+                else if (((ViewBag.LinkedClientCount as int?) ?? 0) > 0)
+                {
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-info-circle"></i> الحل المناسب دون مشاكل جانبية</h6>
+                        <p class="mb-1">هذا الخادم مرتبط بـ <strong>@ViewBag.LinkedClientCount</strong> مشتركاً. لن يُحذف أي مشترك أو محفظة أو باقة تشغيل.</p>
+                        <p class="mb-0">انقل الحسابات إلى خادم MikroTik آخر في نفس الشبكة، ثم يُحذف هذا الخادم بعد أن يصبح فارغاً.</p>
+                    </div>
+                    @if ((ViewBag.HasReplacementServers as bool?) == true)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label" for="targetServerId">الخادم الذي سيُنقل إليه المشتركون</label>
+                            <select name="targetServerId" id="targetServerId" class="form-select" asp-items="ViewBag.ReplacementServers">
+                                <option value="">— اختر خادماً —</option>
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning">
+                            لا يوجد خادم نشط آخر في هذه الشبكة. أضف خادماً بديلاً أولاً، أو عطّل هذا الخادم دون حذفه.
+                        </div>
+                    }
+                }
+                else if (((ViewBag.LinkedProfileCount as int?) ?? 0) > 0)
+                {
+                    <div class="alert alert-warning">
+                        سيتم حذف @ViewBag.LinkedProfileCount باقة خاصة بهذا الخادم مع عينات الترافك المرتبطة به.
                     </div>
                 }
             </div>
             <div class="card-footer">
-                <form asp-action="Delete" method="post">
-                    <input type="hidden" asp-for="Id" />
-
                     @if (Model.Sectors?.Any() == true)
                     {
                         <div class="d-grid gap-2">
                             <a asp-action="Index" class="btn btn-secondary">
                                 <i class="fas fa-arrow-right"></i> العودة للقائمة
+                            </a>
+                        </div>
+                    }
+                    else if (((ViewBag.LinkedClientCount as int?) ?? 0) > 0)
+                    {
+                        <div class="d-grid gap-2">
+                            @if ((ViewBag.HasReplacementServers as bool?) == true)
+                            {
+                                <button type="submit" name="deleteMode" value="move" class="btn btn-primary">
+                                    <i class="fas fa-exchange-alt"></i> نقل المشتركين ثم حذف الخادم
+                                </button>
+                            }
+                            @if (Model.IsActive)
+                            {
+                                <button type="submit" name="deleteMode" value="deactivate" class="btn btn-outline-warning">
+                                    <i class="fas fa-pause-circle"></i> تعطيل الخادم دون حذف أحد
+                                </button>
+                            }
+                            <a asp-action="Index" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> إلغاء
                             </a>
                         </div>
                     }
@@ -103,8 +151,8 @@
                             </a>
                         </div>
                     }
-                </form>
             </div>
+            </form>
         </div>
     </div>
 </div>

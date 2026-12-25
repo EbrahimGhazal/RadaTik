@@ -12,9 +12,16 @@
          */
         formatDate: function(date, includeTime = false) {
             if (!date) return '';
-            
+
+            if (window.RadatikTime) {
+                return includeTime
+                    ? window.RadatikTime.formatDateTime(date)
+                    : window.RadatikTime.formatDate(date);
+            }
+
             const d = new Date(date);
             const options = {
+                timeZone: 'Asia/Damascus',
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric',
@@ -25,6 +32,7 @@
             if (includeTime) {
                 options.hour = '2-digit';
                 options.minute = '2-digit';
+                options.hour12 = false;
             }
 
             return new Intl.DateTimeFormat('ar-SA', options).format(d);
@@ -91,6 +99,12 @@
          * Confirm dialog
          */
         confirm: function(message, callback) {
+            if (window.radatikConfirm) {
+                window.radatikConfirm({ title: 'تأكيد', message: message }).then(function (ok) {
+                    if (ok) callback();
+                });
+                return;
+            }
             if (window.confirm(message)) {
                 callback();
             }
@@ -143,6 +157,13 @@
                             sidebarBadge.style.display = 'none';
                         }
                     }
+
+                    try {
+                        window.dispatchEvent(new CustomEvent('radatik:nav-badges'));
+                        if (window.RadatikShell && typeof window.RadatikShell.syncSidebarRailAlerts === 'function') {
+                            window.RadatikShell.syncSidebarRailAlerts();
+                        }
+                    } catch (_) { /* ignore */ }
                 })
                 .catch(error => console.log('Error fetching pending requests:', error));
         },

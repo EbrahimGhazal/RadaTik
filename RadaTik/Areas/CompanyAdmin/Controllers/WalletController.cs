@@ -15,26 +15,29 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers;
 
 [Area("CompanyAdmin")]
 [Authorize(Roles = RoleNames.NetworkOrSystemAdministrator)]
-public class WalletController : Controller
+public partial class WalletController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<WalletController> _logger;
     private readonly IWebHostEnvironment _environment;
     private readonly ICompanyWalletOnboardingFundingService _fundingService;
+    private readonly IRequestNotificationService _notifications;
 
     public WalletController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         ILogger<WalletController> logger,
         IWebHostEnvironment environment,
-        ICompanyWalletOnboardingFundingService fundingService)
+        ICompanyWalletOnboardingFundingService fundingService,
+        IRequestNotificationService notifications)
     {
         _context = context;
         _userManager = userManager;
         _logger = logger;
         _environment = environment;
         _fundingService = fundingService;
+        _notifications = notifications;
     }
 
     private async Task<(Network selected, Network effective)?> ResolveCompanyNetworksAsync(ApplicationUser user)
@@ -82,10 +85,8 @@ public class WalletController : Controller
         CashBox? cashBox = await CashBoxHelper.GetOrCreateCashBoxAsync(
             _context, CashBoxOwnerType.Network, networks.Value.effective.Id);
 
-        int pendingTopUps = await _context.NetworkTopUpRequests.AsNoTracking()
-            .CountAsync(r =>
-                r.NetworkId == networks.Value.effective.Id &&
-                r.Status == NetworkTopUpRequestStatus.Pending);
+        List<CompanyWalletPendingTopUpItem> pendingItems =
+            await LoadPendingTopUpItemsAsync(networks.Value.effective.Id);
 
         List<int> scopeIds = await PricingChargeHelper.GetCompanyScopeNetworkIdsAsync(_context, networks.Value.effective.Id);
         int pendingClientTopUps = await _context.ClientWalletTopUpRequests.AsNoTracking()
@@ -102,8 +103,11 @@ public class WalletController : Controller
             CompanyBalanceUsd = networks.Value.effective.BalanceUsd,
             CashBoxBalanceSyp = cashBox?.Balance ?? 0m,
             CashBoxBalanceUsd = cashBox?.BalanceUsd ?? 0m,
-            PendingTopUpRequests = pendingTopUps,
-            PendingClientTopUpRequests = pendingClientTopUps
+            PendingTopUpRequests = pendingItems.Count,
+            OverduePendingTopUpRequests = pendingItems.Count(p => p.IsOverdue),
+            PendingClientTopUpRequests = pendingClientTopUps,
+            PendingRequests = pendingItems,
+            SlaMinutes = (int)CompanyWalletFundingSla.PendingEscalationAfter.TotalMinutes
         };
 
         return View(vm);
@@ -170,7 +174,8 @@ public class WalletController : Controller
             CashBoxBalanceUsd = cashBox?.BalanceUsd ?? 0m,
             Amount = funding.RequiresFundingGate ? funding.MinimumRequiredSyp : 0m,
             MinimumRequiredSyp = funding.RequiresFundingGate ? funding.MinimumRequiredSyp : 0m,
-            IsOnboardingFundingRequired = funding.RequiresFundingGate
+            IsOnboardingFundingRequired = funding.RequiresFundingGate,
+            PendingRequests = await LoadPendingTopUpItemsAsync(effectiveNetworkId)
         };
 
         if (funding.RequiresFundingGate)
@@ -184,6 +189,8 @@ public class WalletController : Controller
             .OrderBy(m => m.DisplayOrder)
             .ThenBy(m => m.Name)
             .ToListAsync();
+        ViewBag.SystemAdminShamCashQrCodePath =
+            await ShamCashFundingHints.ResolveSystemAdminQrPathAsync(_userManager, HttpContext.RequestAborted);
 
         return View(vm);
     }
@@ -245,6 +252,8 @@ public class WalletController : Controller
             .ThenBy(m => m.Name)
             .ToListAsync();
         ViewBag.PaymentMethods = paymentMethods;
+        ViewBag.SystemAdminShamCashQrCodePath =
+            await ShamCashFundingHints.ResolveSystemAdminQrPathAsync(_userManager, HttpContext.RequestAborted);
 
         if (funding.RequiresFundingGate && model.Amount < funding.MinimumRequiredSyp)
         {
@@ -255,6 +264,7 @@ public class WalletController : Controller
 
         if (!ModelState.IsValid)
         {
+            model.PendingRequests = await LoadPendingTopUpItemsAsync(effectiveNetworkId);
             return View(model);
         }
 
@@ -346,14 +356,30 @@ public class WalletController : Controller
             _context.NetworkTopUpRequests.Add(req);
             await _context.SaveChangesAsync();
 
+            try
+            {
+                string? requesterName = string.IsNullOrWhiteSpace(user.FullName)
+                    ? user.UserName
+                    : user.FullName;
+                await _notifications.NotifyCompanyWalletTopUpRequestSubmittedAsync(
+                    req,
+                    model.EffectiveCompanyNetworkName,
+                    requesterName);
+            }
+            catch (Exception notifyEx)
+            {
+                _logger.LogWarning(notifyEx, "Failed to notify system staff of company top-up {RequestId}", req.Id);
+            }
+
             if (funding.RequiresFundingGate && model.Amount >= funding.MinimumRequiredSyp)
             {
                 TempData["Success"] =
-                    "تم إرسال طلب التعبئة. يمكنك متابعة استخدام النظام بينما يراجع مدير النظام الطلب.";
+                    "تم إرسال طلب التعبئة. يمكنك متابعة استخدام النظام بينما يراجع مدير النظام أو موظف النظام الطلب.";
                 return RedirectToRoute("networkManager-dashboard");
             }
 
-            TempData["Success"] = AppMessages.OperationSuccess;
+            TempData["Success"] =
+                "تم إرسال الطلب إلى إدارة النظام. الرصيد لا يُضاف إلا بعد الاعتماد — تابع حالة الانتظار من هذه الصفحة.";
             return RedirectToAction(nameof(TopUp));
         }
         catch (Exception ex)
@@ -364,59 +390,28 @@ public class WalletController : Controller
         }
     }
 
-    [HttpGet]
-    public async Task<IActionResult> Transactions()
+    private async Task<List<CompanyWalletPendingTopUpItem>> LoadPendingTopUpItemsAsync(int companyNetworkId)
     {
-        ViewData["Title"] = "عمليات التعبئة";
-
-        ApplicationUser? user = await _userManager.GetUserAsync(User);
-        if (user == null || !user.NetworkId.HasValue)
-        {
-            TempData["Info"] = "يرجى إنشاء شبكة أولاً قبل استخدام المحفظة.";
-            return RedirectToAction("Create", "Network", new { area = "CompanyAdmin" });
-        }
-
-        int? selectedNetworkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
-        if (!selectedNetworkId.HasValue)
-        {
-            TempData["Error"] = AppMessages.SelectNetworkFirst;
-            return RedirectToAction("Index", "Network", new { area = "CompanyAdmin" });
-        }
-
-        ViewBag.Networks = await NetworkHelper.GetAvailableNetworksAsync(_context, user, _userManager);
-        ViewBag.CurrentNetworkId = selectedNetworkId;
-
-        Network? selectedNetwork = await _context.Networks.AsNoTracking().FirstOrDefaultAsync(n => n.Id == selectedNetworkId.Value);
-        if (selectedNetwork == null)
-        {
-            TempData["Error"] = "تعذر العثور على الشبكة المحددة.";
-            return RedirectToAction("Index", "Network", new { area = "CompanyAdmin" });
-        }
-
-        int effectiveNetworkId = selectedNetwork.ParentNetworkId ?? selectedNetwork.Id;
-        Network? effectiveNetwork = (selectedNetwork.ParentNetworkId.HasValue)
-            ? await _context.Networks.AsNoTracking().FirstOrDefaultAsync(n => n.Id == effectiveNetworkId)
-            : selectedNetwork;
-
-        List<NetworkWalletTransaction> txs = await _context.NetworkWalletTransactions
+        DateTime now = DateTime.Now;
+        List<NetworkTopUpRequest> rows = await _context.NetworkTopUpRequests
             .AsNoTracking()
-            .Include(t => t.CreatedByUser)
-            .Where(t => t.NetworkId == effectiveNetworkId)
-            .OrderByDescending(t => t.CreatedAt)
-            .Take(500)
+            .Include(r => r.PaymentMethod)
+            .Where(r =>
+                r.NetworkId == companyNetworkId &&
+                r.Status == NetworkTopUpRequestStatus.Pending)
+            .OrderBy(r => r.RequestedAt)
+            .Take(20)
             .ToListAsync();
 
-        CompanyWalletTransactionsViewModel vm = new CompanyWalletTransactionsViewModel
+        return rows.Select(r => new CompanyWalletPendingTopUpItem
         {
-            EffectiveCompanyNetworkId = effectiveNetworkId,
-            EffectiveCompanyNetworkName = effectiveNetwork?.Name ?? selectedNetwork.Name,
-            CompanyBalance = effectiveNetwork?.Balance ?? 0m,
-            CompanyBalanceUsd = effectiveNetwork?.BalanceUsd ?? 0m,
-            Transactions = txs
-        };
-
-        return View(vm);
+            Id = r.Id,
+            Amount = r.Amount,
+            Method = r.PaymentMethod?.Name ?? r.Method,
+            ReferenceNumber = r.ReferenceNumber,
+            RequestedAt = r.RequestedAt,
+            IsOverdue = CompanyWalletFundingSla.IsOverdue(r.RequestedAt, now),
+            WaitingAgeLabel = CompanyWalletFundingSla.FormatWaitingAge(r.RequestedAt, now)
+        }).ToList();
     }
-
 }
-

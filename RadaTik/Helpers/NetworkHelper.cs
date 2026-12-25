@@ -48,6 +48,42 @@ namespace RadaTik.Helpers
                 return await context.Networks.AnyAsync(n => n.Id == networkId && n.ParentNetworkId == user.NetworkId.Value);
             }
 
+            // المشترك: شبكة ملف العميل أو شبكة خادم MikroTik المرتبط به
+            if (httpContext.User.IsInRole(RoleNames.Client))
+            {
+                if (user.ClientId is int clientId)
+                {
+                    var clientInfo = await context.Clients.AsNoTracking()
+                        .Where(c => c.Id == clientId)
+                        .Select(c => new { c.NetworkId, c.MikroTikServerId })
+                        .FirstOrDefaultAsync();
+                    if (clientInfo == null)
+                    {
+                        return false;
+                    }
+
+                    if (clientInfo.NetworkId == networkId)
+                    {
+                        return true;
+                    }
+
+                    if (user.NetworkId.HasValue && user.NetworkId.Value == networkId)
+                    {
+                        return true;
+                    }
+
+                    if (clientInfo.MikroTikServerId.HasValue)
+                    {
+                        return await context.MikroTikServers.AsNoTracking()
+                            .AnyAsync(s => s.Id == clientInfo.MikroTikServerId.Value && s.NetworkId == networkId);
+                    }
+
+                    return false;
+                }
+
+                return user.NetworkId.HasValue && user.NetworkId.Value == networkId;
+            }
+
             // باقي الأدوار: الشبكة المرتبطة مباشرة بالمستخدم فقط
             return user.NetworkId.HasValue && user.NetworkId.Value == networkId;
         }
@@ -122,6 +158,79 @@ namespace RadaTik.Helpers
         public static void SetCurrentNetworkId(HttpContext httpContext, int networkId)
         {
             httpContext.Session.SetInt32("SelectedNetworkId", networkId);
+        }
+
+        /// <summary>
+        /// الشركة/الشبكة مجمّدة عندما تكون حالتها Inactive، أو عندما تكون الشركة الأم مجمّدة.
+        /// </summary>
+        public static async Task<bool> IsNetworkOrCompanyFrozenAsync(
+            ApplicationDbContext context,
+            int networkId,
+            CancellationToken cancellationToken = default)
+        {
+            var row = await context.Networks
+                .AsNoTracking()
+                .Where(n => n.Id == networkId)
+                .Select(n => new { n.Status, n.ParentNetworkId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (row == null)
+            {
+                return false;
+            }
+
+            if (row.Status == NetworkStatus.Inactive)
+            {
+                return true;
+            }
+
+            if (!row.ParentNetworkId.HasValue)
+            {
+                return false;
+            }
+
+            NetworkStatus? parentStatus = await context.Networks
+                .AsNoTracking()
+                .Where(n => n.Id == row.ParentNetworkId.Value)
+                .Select(n => (NetworkStatus?)n.Status)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return parentStatus == NetworkStatus.Inactive;
+        }
+
+        /// <summary>
+        /// هل شركة المستخدم مجمّدة؟ يُفضَّل شبكة المشترك المرتبط، ثم شبكة المستخدم.
+        /// </summary>
+        public static async Task<bool> IsUserCompanyFrozenAsync(
+            ApplicationDbContext context,
+            ApplicationUser user,
+            CancellationToken cancellationToken = default)
+        {
+            if (user.ClientId is int clientId)
+            {
+                int? clientNetworkId = await context.Clients
+                    .AsNoTracking()
+                    .Where(c => c.Id == clientId)
+                    .Select(c => c.NetworkId)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (clientNetworkId is int networkId)
+                {
+                    return await IsNetworkOrCompanyFrozenAsync(context, networkId, cancellationToken);
+                }
+            }
+
+            if (user.NetworkId is int userNetworkId)
+            {
+                return await IsNetworkOrCompanyFrozenAsync(context, userNetworkId, cancellationToken);
+            }
+
+            return false;
+        }
+
+        public static void ClearCurrentNetworkId(HttpContext httpContext)
+        {
+            httpContext.Session.Remove("SelectedNetworkId");
         }
 
         /// <summary>

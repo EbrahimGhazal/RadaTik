@@ -1,0 +1,40 @@
+@model IReadOnlyList<RadaTik.Services.ErpDossierEvent>
+@{
+    var events = Model ?? Array.Empty<RadaTik.Services.ErpDossierEvent>();
+}
+@if (events.Count == 0)
+{
+    <p class="dossier-empty mb-0"><i class="fas fa-inbox me-1"></i> لا توجد سجلات.</p>
+}
+else
+{
+    <div class="dossier-table-wrap">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>التاريخ</th>
+                    <th>البيان</th>
+                    <th>الحالة</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ev in events)
+                {
+                    <tr>
+                        <td class="text-nowrap small">@AppClock.ToDamascus(ev.OccurredAt).ToString("yyyy/MM/dd HH:mm")</td>
+                        <td>
+                            <div class="fw-semibold"><i class="@ev.IconClass text-muted me-1"></i>@ev.Title</div>
+                            @if (!string.IsNullOrWhiteSpace(ev.Detail))
+                            {
+                                <div class="small text-muted">@ev.Detail</div>
+                            }
+                        </td>
+                        <td class="small">@(ev.StatusLabel ?? "—")</td>
+                        <td class="text-end">@await Html.PartialAsync("_EventDeepLink", ev)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

@@ -17,7 +17,7 @@ public sealed class ProfileImportPreviewService(
     public async Task<ImportProfilesPreviewResult> GetPreviewWithTimeoutAsync(
         int serverId,
         int networkId,
-        int timeoutMs = 5000,
+        int timeoutMs = 40000,
         CancellationToken ct = default)
     {
         Task<ImportProfilesPreviewResult> previewTask =
@@ -28,7 +28,8 @@ public sealed class ProfileImportPreviewService(
             return await previewTask;
         }
 
-        throw new TimeoutException($"Profile import preview timed out after {timeoutMs}ms.");
+        throw new TimeoutException(
+            $"انتهت مهلة الاتصال بسيرفر MikroTik بعد {Math.Max(1, timeoutMs / 1000)} ثانية أثناء جلب معاينة البروفايلات.");
     }
 
     public async Task<ProfileImportPreviewJsonModel> BuildImportPreviewJsonAsync(

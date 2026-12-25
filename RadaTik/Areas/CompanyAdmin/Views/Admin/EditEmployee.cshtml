@@ -3,164 +3,198 @@
 
 @{
     ViewData["Title"] = "تعديل موظف";
+    var returnUrl = string.IsNullOrWhiteSpace(Model.ReturnUrl)
+        ? (Url.RouteUrl("networkManager-users-employees") ?? "/networkManager/Users/Employee")
+        : Model.ReturnUrl;
 }
 <div class="radtk-page--companyadmin-views-admin-editemployee">
 
 <div class="employee-edit-page">
-<div class="employee-edit-hero card border-0 shadow-sm mb-3">
-    <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
-        <div>
-            <h1 class="mb-1 employee-edit-title">
-                <i class="fas fa-user-edit"></i>
-                @ViewData["Title"]
-            </h1>
-            <p class="text-muted mb-0">تعديل بيانات الموظف وصلاحياته التشغيلية لكل خدمة مفعّلة للشركة.</p>
-        </div>
-        <div class="d-flex gap-2">
-            <a class="btn btn-outline-secondary"
-               href="@(string.IsNullOrWhiteSpace(Model.ReturnUrl) ? (Url.RouteUrl("networkManager-users-employees") ?? "/networkManager/Users/Employee") : Model.ReturnUrl)">
+    <div class="employee-edit-hero card border-0 shadow-sm mb-3">
+        <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div>
+                <h1 class="mb-1 employee-edit-title">
+                    <i class="fas fa-user-edit"></i>
+                    @ViewData["Title"]
+                </h1>
+                <p class="text-muted mb-0">بيانات الحساب وصلاحيات التشغيل للخدمات المفعّلة.</p>
+            </div>
+            <a class="btn btn-outline-secondary" href="@returnUrl">
                 <i class="fas fa-arrow-right"></i> رجوع
             </a>
         </div>
     </div>
-</div>
 
-<div class="alert alert-info border-0 shadow-sm employee-edit-note" role="alert">
-    <i class="fas fa-circle-info me-2"></i>
-    مدير الشركة يملك كامل الصلاحيات. أدناه تظهر الخدمات المفعّلة للشركة فقط، وتُمنح صلاحيات الموظف بشكل مقيد حسب سياسة الشركة.
-</div>
+    <div class="card border-0 shadow-sm employee-edit-form-card">
+        <div class="card-body">
+            <form asp-area="CompanyAdmin" asp-controller="Admin" asp-action="EditEmployee" method="post" class="employee-edit-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+                <input type="hidden" asp-for="ReturnUrl" />
 
-<div class="card border-0 shadow-sm employee-edit-form-card">
-    <div class="card-body">
-        <form asp-area="CompanyAdmin" asp-controller="Admin" asp-action="EditEmployee" method="post" class="row g-3">
-            @Html.AntiForgeryToken()
-            <input type="hidden" asp-for="Id" />
-            <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-            <div class="col-12">
-                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            </div>
-
-            <div class="col-md-4">
-                <label asp-for="UserName" class="form-label"></label>
-                <input asp-for="UserName" class="form-control" autocomplete="off" />
-                <span asp-validation-for="UserName" class="text-danger"></span>
-            </div>
-
-            <div class="col-md-4">
-                <label asp-for="Email" class="form-label"></label>
-                <input asp-for="Email" class="form-control" autocomplete="off" />
-                <span asp-validation-for="Email" class="text-danger"></span>
-            </div>
-
-            <div class="col-md-4">
-                <label asp-for="PhoneNumber" class="form-label"></label>
-                <input asp-for="PhoneNumber" class="form-control" autocomplete="off" />
-                <span asp-validation-for="PhoneNumber" class="text-danger"></span>
-            </div>
-
-            <div class="col-md-6">
-                <label asp-for="FullName" class="form-label"></label>
-                <input asp-for="FullName" class="form-control" autocomplete="off" />
-                <span asp-validation-for="FullName" class="text-danger"></span>
-            </div>
-
-            <div class="col-md-3">
-                <label asp-for="NewPassword" class="form-label"></label>
-                <div class="sp-password-field-wrap">
-                    <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
-                    <input asp-for="NewPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
-                    <button type="button" class="sp-password-toggle" data-sp-toggle-password="NewPassword" aria-label="إظهار كلمة المرور الجديدة" aria-pressed="false">
-                        <i class="fas fa-eye" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <span asp-validation-for="NewPassword" class="text-danger"></span>
-                <div class="form-text">اتركها فارغة إذا لا تريد تغيير كلمة المرور.</div>
-            </div>
-
-            <div class="col-md-3">
-                <label asp-for="ConfirmNewPassword" class="form-label"></label>
-                <div class="sp-password-field-wrap">
-                    <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
-                    <input asp-for="ConfirmNewPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
-                    <button type="button" class="sp-password-toggle" data-sp-toggle-password="ConfirmNewPassword" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">
-                        <i class="fas fa-eye" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <span asp-validation-for="ConfirmNewPassword" class="text-danger"></span>
-            </div>
-
-            <div class="col-12">
-                @{
-                    ViewData["SpRulesMinLength"] = StrongPasswordRules.MinimumLength;
-                    ViewData["SpRulesPasswordFieldId"] = "NewPassword";
-                    ViewData["SpRulesUserNameFieldId"] = "UserName";
-                    ViewData["SpRulesEmailFieldId"] = "Email";
-                    ViewData["SpRulesInteractive"] = true;
-                    ViewData["SpRulesPanelId"] = "editEmployeePasswordRules";
-                    ViewData["SpRulesSubtitle"] = "تُطبَّق فقط عند إدخال كلمة مرور جديدة";
-                }
-                <partial name="_StrongPasswordRulesPanel" />
-            </div>
-
-            <div class="col-12">
-                <div class="form-check form-switch radtk-switch-left-label" dir="ltr">
-                    <label class="form-check-label" asp-for="IsActive"></label>
-                    <input class="form-check-input" asp-for="IsActive" />
-                </div>
-            </div>
-
-            <div class="col-12">
-                <partial name="_EmployeeDepartmentSelector" model="Model.Department" />
-            </div>
-
-            <div class="col-12">
-                <hr class="my-2" />
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h5 class="mb-0"><i class="fas fa-key"></i> صلاحيات الخدمات المفعّلة</h5>
-                    <div class="d-flex gap-2 align-items-center">
-                        <span class="small text-muted">صلاحيات محددة: <strong id="permSelectedCount">0</strong></span>
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="permSelectAll">
-                            تحديد الكل
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="permClearAll">
-                            إلغاء الكل
-                        </button>
+                <section class="employee-edit-section">
+                    <div class="employee-edit-section__head">
+                        <h2 class="employee-edit-section__title"><i class="fas fa-id-card"></i> بيانات الحساب</h2>
                     </div>
-                </div>
-                <div class="alert alert-info mt-2 mb-2">
-                    <i class="fas fa-circle-info me-1"></i>
-                    <strong>سياسة منح الصلاحيات للموظف:</strong>
-                    <ul class="mb-0 mt-1">
-                        <li>المرسلات والمستقبلات والمشتركين: العرض مباشر. إضافة أو تعديل مشترك من الموظف ترسل طلباً لمدير الشركة، وبعد الموافقة يُنشأ الحساب على سيرفر MikroTik مباشرة.</li>
-                        <li>المخدمات (MikroTik): مجمّدة حالياً للموظفين.</li>
-                        <li>طلبات الصيانة: تعمل كما هي حالياً.</li>
-                            <li>المستودع والمشتريات والمبيعات والمالية: تظهر فقط إذا كانت الخدمة مفعّلة لاشتراك الشركة.</li>
-                    </ul>
-                </div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="UserName" class="form-label"></label>
+                            <input asp-for="UserName" class="form-control" autocomplete="off" />
+                            <span asp-validation-for="UserName" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input asp-for="Email" class="form-control" autocomplete="off" />
+                            <span asp-validation-for="Email" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" class="form-control" autocomplete="off" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="FullName" class="form-label"></label>
+                            <input asp-for="FullName" class="form-control" autocomplete="off" />
+                            <span asp-validation-for="FullName" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="NewPassword" class="form-label"></label>
+                            <div class="sp-password-field-wrap">
+                                <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                                <input asp-for="NewPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
+                                <button type="button" class="sp-password-toggle" data-sp-toggle-password="NewPassword" aria-label="إظهار كلمة المرور الجديدة" aria-pressed="false">
+                                    <i class="fas fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <span asp-validation-for="NewPassword" class="text-danger"></span>
+                            <div class="form-text">اتركها فارغة إن لم ترد التغيير.</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="ConfirmNewPassword" class="form-label"></label>
+                            <div class="sp-password-field-wrap">
+                                <span class="sp-password-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                                <input asp-for="ConfirmNewPassword" class="form-control" autocomplete="new-password" minlength="@StrongPasswordRules.MinimumLength" />
+                                <button type="button" class="sp-password-toggle" data-sp-toggle-password="ConfirmNewPassword" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">
+                                    <i class="fas fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <span asp-validation-for="ConfirmNewPassword" class="text-danger"></span>
+                        </div>
+                        <div class="col-12">
+                            @{
+                                ViewData["SpRulesMinLength"] = StrongPasswordRules.MinimumLength;
+                                ViewData["SpRulesPasswordFieldId"] = "NewPassword";
+                                ViewData["SpRulesUserNameFieldId"] = "UserName";
+                                ViewData["SpRulesEmailFieldId"] = "Email";
+                                ViewData["SpRulesInteractive"] = true;
+                                ViewData["SpRulesPanelId"] = "editEmployeePasswordRules";
+                                ViewData["SpRulesSubtitle"] = "تُطبَّق فقط عند إدخال كلمة مرور جديدة";
+                            }
+                            <partial name="_StrongPasswordRulesPanel" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch radtk-switch-left-label" dir="ltr">
+                                <label class="form-check-label" asp-for="IsActive"></label>
+                                <input class="form-check-input" asp-for="IsActive" />
+                            </div>
+                        </div>
+                    </div>
+                </section>
 
-                <partial name="_EmployeePermissionMatrix" model="Model.SelectedPermissionIds" />
-            </div>
+                <section class="employee-edit-section">
+                    <div class="employee-edit-section__head">
+                        <h2 class="employee-edit-section__title"><i class="fas fa-briefcase"></i> دور الموظف</h2>
+                    </div>
+                    <partial name="_EmployeeDepartmentSelector" model="Model.Department" />
+                </section>
 
-            <div class="col-12 d-flex gap-2 justify-content-end">
-                <a class="btn btn-outline-secondary"
-                   href="@(string.IsNullOrWhiteSpace(Model.ReturnUrl) ? Url.Action("Index","Admin", new { type = "employees" }) : Model.ReturnUrl)">
-                    إلغاء
-                </a>
-                <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-save"></i> حفظ التغييرات
-                </button>
-            </div>
-        </form>
+                <section class="employee-edit-section employee-edit-section--perms">
+                    <div class="employee-edit-section__head employee-edit-section__head--split">
+                        <div>
+                            <h2 class="employee-edit-section__title mb-1"><i class="fas fa-key"></i> صلاحيات الخدمات</h2>
+                            <p class="small text-muted mb-0">جدول الصفحات للـ CRUD، وأقسام إظهار/إخفاء لأزرار الشريط والمزايا.</p>
+                        </div>
+                        <div class="employee-edit-perm-actions">
+                            <span class="small text-muted">محدد: <strong id="permSelectedCount">0</strong></span>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="permSelectAll">تحديد الكل</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="permClearAll">إلغاء الكل</button>
+                        </div>
+                    </div>
+                    <partial name="_EmployeePermissionMatrix" model="Model.SelectedPermissionIds" />
+                </section>
+
+                <div class="employee-edit-actions">
+                    <a class="btn btn-outline-secondary" href="@returnUrl">إلغاء</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> حفظ التغييرات
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
+
+<style>
+    .employee-edit-page { max-width: 100%; }
+    .employee-edit-form { display: flex; flex-direction: column; gap: 1.1rem; }
+    .employee-edit-section {
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 14px;
+        background: #fff;
+        padding: 1rem 1.1rem 1.15rem;
+        overflow: hidden;
+    }
+    .employee-edit-section__head { margin-bottom: .85rem; }
+    .employee-edit-section__head--split {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .75rem 1rem;
+    }
+    .employee-edit-section__title {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: #0f172a;
+        display: inline-flex;
+        align-items: center;
+        gap: .45rem;
+        white-space: nowrap;
+    }
+    .employee-edit-section__title i { color: #0f766e; }
+    .employee-edit-section--perms {
+        background: linear-gradient(180deg, #f8fffd 0%, #ffffff 28%);
+        overflow: visible;
+    }
+    .employee-edit-perm-actions {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: .45rem .55rem;
+        white-space: nowrap;
+    }
+    .employee-edit-actions {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        gap: .55rem;
+        padding-top: .35rem;
+        position: sticky;
+        bottom: 0;
+        background: linear-gradient(180deg, transparent, #fff 35%);
+        padding-bottom: .15rem;
+        z-index: 2;
+        white-space: nowrap;
+    }
+</style>
+
 </div>
 @section Styles {
     <partial name="_StrongPasswordRulesStyles" />
 }
-
-
-</div>
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <partial name="_StrongPasswordRulesScripts" />
@@ -187,6 +221,7 @@
                     document.querySelectorAll('.perm-master').forEach(function (m) {
                         m.checked = true;
                     });
+                    document.dispatchEvent(new Event('employeePermChanged'));
                     updateSelectedCount();
                 });
             }
@@ -198,6 +233,7 @@
                     document.querySelectorAll('.perm-master').forEach(function (m) {
                         m.checked = false;
                     });
+                    document.dispatchEvent(new Event('employeePermChanged'));
                     updateSelectedCount();
                 });
             }
@@ -207,8 +243,8 @@
                     updateSelectedCount();
                 }
             });
+            document.addEventListener('employeePermChanged', updateSelectedCount);
             updateSelectedCount();
         })();
     </script>
 }
-

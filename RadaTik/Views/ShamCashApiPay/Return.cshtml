@@ -1,0 +1,115 @@
+@model RadaTik.Controllers.ShamCashApiPayReturnModel
+@{
+    Layout = "_Layout";
+    string icon = Model.Outcome switch
+    {
+        RadaTik.Controllers.ShamCashPayOutcome.Success => "✓",
+        RadaTik.Controllers.ShamCashPayOutcome.Failed => "✕",
+        _ => "…"
+    };
+}
+<div class="container py-4" style="max-width:560px">
+  <div class="alert @Model.AlertCss" role="alert" id="payOutcomeAlert">
+    <div class="d-flex align-items-start gap-2">
+      <span class="fs-3 lh-1" aria-hidden="true">@icon</span>
+      <div>
+        <div class="fw-bold fs-5 mb-1" id="payOutcomeTitle">@Model.TitleArabic</div>
+        <div id="payOutcomeMessage">@Model.Message</div>
+        @if (!string.IsNullOrWhiteSpace(Model.ProviderNote))
+        {
+          <div class="small mt-2 opacity-75">@Model.ProviderNote</div>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (!string.IsNullOrWhiteSpace(Model.BillNo))
+  {
+    <dl class="row">
+      <dt class="col-5">رقم الفاتورة</dt>
+      <dd class="col-7 font-monospace">@Model.BillNo</dd>
+      <dt class="col-5">الحالة</dt>
+      <dd class="col-7" id="payStatusLabel">@Model.Status</dd>
+      @if (Model.RenewalNet.HasValue)
+      {
+        <dt class="col-5">صافي التجديد</dt>
+        <dd class="col-7">@Model.RenewalNet.Value.ToString("N0") ل.س</dd>
+      }
+      @if (Model.PlatformFee.HasValue)
+      {
+        <dt class="col-5">عمولة رادتك</dt>
+        <dd class="col-7">@Model.PlatformFee.Value.ToString("N0") ل.س</dd>
+      }
+      @if (Model.ExpectedAmount.HasValue)
+      {
+        <dt class="col-5">الإجمالي</dt>
+        <dd class="col-7">@Model.ExpectedAmount.Value.ToString("N0") ل.س</dd>
+      }
+      @if (Model.Outcome == RadaTik.Controllers.ShamCashPayOutcome.Success && Model.CyclesApplied > 0)
+      {
+        <dt class="col-5">الدورات المجدَّدة</dt>
+        <dd class="col-7">@Model.CyclesApplied</dd>
+      }
+      @if (Model.NewExpirationDate.HasValue)
+      {
+        <dt class="col-5">الاشتراك حتى</dt>
+        <dd class="col-7">@Model.NewExpirationDate.Value.ToString("yyyy/MM/dd")</dd>
+      }
+    </dl>
+  }
+
+  <div class="d-flex gap-2 flex-wrap">
+    @if (Model.CanRetry || Model.Outcome == RadaTik.Controllers.ShamCashPayOutcome.Failed)
+    {
+      <a class="btn btn-primary" asp-action="Renew">إعادة المحاولة</a>
+    }
+    <a class="btn btn-outline-primary" asp-action="Renew">عملية جديدة</a>
+  </div>
+</div>
+
+@if (Model.Outcome == RadaTik.Controllers.ShamCashPayOutcome.Pending && !string.IsNullOrWhiteSpace(Model.BillNo))
+{
+  <script>
+    (function () {
+      const billNo = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BillNo));
+      const alertEl = document.getElementById('payOutcomeAlert');
+      const titleEl = document.getElementById('payOutcomeTitle');
+      const msgEl = document.getElementById('payOutcomeMessage');
+      const statusEl = document.getElementById('payStatusLabel');
+      let tries = 0;
+      const maxTries = 40;
+
+      async function poll() {
+        tries += 1;
+        // استعلام شام كاش الخارجي كل 3 محاولات فقط؛ الباقي قراءة محلية سريعة
+        const reconcile = (tries === 1 || tries % 3 === 0) ? '&reconcile=true' : '';
+        try {
+          const res = await fetch('/pay/shamcash/status?billNo=' + encodeURIComponent(billNo) + reconcile, {
+            headers: { 'Accept': 'application/json' }
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            if (tries < maxTries) setTimeout(poll, 1500);
+            return;
+          }
+          if (statusEl && data.status) statusEl.textContent = data.status;
+          if (data.outcome === 'success') {
+            alertEl.className = 'alert alert-success';
+            if (titleEl) titleEl.textContent = 'نجحت العملية';
+            msgEl.textContent = data.message || 'نجحت العملية: تم تأكيد الدفع.';
+            return;
+          }
+          if (data.outcome === 'failed') {
+            alertEl.className = 'alert alert-danger';
+            if (titleEl) titleEl.textContent = 'فشلت العملية';
+            msgEl.textContent = data.message || 'فشلت العملية.';
+            return;
+          }
+        } catch (_) { /* ignore transient */ }
+        if (tries < maxTries) setTimeout(poll, 1500);
+      }
+
+      setTimeout(poll, 800);
+    })();
+  </script>
+}

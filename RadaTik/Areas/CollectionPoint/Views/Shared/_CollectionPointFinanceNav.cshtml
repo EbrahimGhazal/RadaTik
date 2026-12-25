@@ -4,6 +4,7 @@
     var current = controller switch
     {
         "Wallet" when action == "ClientTopUpRequests" => "client-topups",
+        "Wallet" when action is "SmartPayIntents" or "ApproveSmartPay" or "RejectSmartPay" => "smart-pay",
         "Wallet" => "topup",
         "CashBox" => "cashbox",
         "Receipts" => "receipts",
@@ -16,6 +17,9 @@
     </a>
     <a class="cp-finance-nav__item @(current == "client-topups" ? "is-current" : "")" asp-route="collectionPoint-wallet-client-topups">
         <i class="fas fa-user-check"></i> تغذية المشتركين
+    </a>
+    <a class="cp-finance-nav__item @(current == "smart-pay" ? "is-current" : "")" asp-route="collectionPoint-sham-cash">
+        <i class="fas fa-qrcode"></i> شام كاش
     </a>
     <a class="cp-finance-nav__item @(current == "cashbox" ? "is-current" : "")" asp-area="CollectionPoint" asp-controller="CashBox" asp-action="Index">
         <i class="fas fa-cash-register"></i> الصندوق

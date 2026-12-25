@@ -17,6 +17,7 @@ public sealed class ProfileConfiguration : IEntityTypeConfiguration<Profile>
         entity.Property(e => e.DataLimit).HasColumnType("decimal(18,2)");
         entity.Property(e => e.IsActive).HasDefaultValue(true);
         entity.Property(e => e.IsForNewClients).HasDefaultValue(true);
+        entity.Property(e => e.IsVisibleToSubscriber).HasDefaultValue(true);
         entity.Property(e => e.DisplayOrder).HasDefaultValue(0);
         entity.Property(e => e.IsSyncedWithMikroTik).HasDefaultValue(false);
         entity.Property(e => e.MikroTikOnlyOne).HasDefaultValue(true);

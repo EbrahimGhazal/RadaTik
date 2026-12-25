@@ -84,7 +84,14 @@ public static class ServiceCatalogDocumentationHelper
             FeatureKeys.Clients => snapshot.ClientPricing,
             FeatureKeys.Users => snapshot.UserPricing,
             FeatureKeys.Profiles => snapshot.SpeedProfilePricing,
-            _ => null
+            FeatureKeys.Warehouse => snapshot.WarehousePricing,
+            FeatureKeys.MoneyDiary => snapshot.MoneyDiaryPricing,
+            FeatureKeys.Payroll => snapshot.PayrollPricing,
+            FeatureKeys.Erp => snapshot.ErpPricing,
+            FeatureKeys.MikroTikProgramming => snapshot.MikroTikProgrammingPricing,
+            _ => snapshot.AiAgentPricings.TryGetValue(featureKey, out RecurringServiceSnapshot? ai)
+                ? ai
+                : null
         };
     }
 }

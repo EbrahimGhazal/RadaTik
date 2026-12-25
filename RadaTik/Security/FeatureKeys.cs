@@ -9,6 +9,9 @@ public static class FeatureKeys
     // Company Admin / Network modules
     public const string Networks = "Networks";
     public const string MikroTikServers = "MikroTikServers";
+
+    /// <summary>توليد سكربتات RouterOS وتعليمات التنفيذ — بلا اتصال بالراوتر.</summary>
+    public const string MikroTikProgramming = "MikroTikProgramming";
     public const string Profiles = "Profiles";
     public const string Users = "Users";
     public const string CollectionPoints = "CollectionPoints";
@@ -54,5 +57,33 @@ public static class FeatureKeys
 
     /// <summary>عمولة المنصة عند تغذية محفظة الموظف من محفظة الشركة (ثابت لكل عملية أو نسبة).</summary>
     public const string PayrollWalletTransferCommission = "PayrollWalletTransferCommission";
+
+    // موظفو AI — مفتاح لكل دور: AiAgent{RoleName} (انظر AiAgentFeatureCatalog)
+    public const string AiAgentReception = "AiAgentReception";
+    public const string AiAgentFaults = "AiAgentFaults";
+    public const string AiAgentSubscriptions = "AiAgentSubscriptions";
+    public const string AiAgentCollection = "AiAgentCollection";
+    public const string AiAgentInternalCopilot = "AiAgentInternalCopilot";
+    public const string AiAgentAccountant = "AiAgentAccountant";
+    public const string AiAgentAttendance = "AiAgentAttendance";
+    public const string AiAgentWarehouse = "AiAgentWarehouse";
+    public const string AiAgentWarehouseStaff = "AiAgentWarehouseStaff";
+    public const string AiAgentSalesManager = "AiAgentSalesManager";
+    public const string AiAgentSalesStaff = "AiAgentSalesStaff";
+    public const string AiAgentPurchasingManager = "AiAgentPurchasingManager";
+    public const string AiAgentPurchasingStaff = "AiAgentPurchasingStaff";
+    public const string AiAgentSocialMedia = "AiAgentSocialMedia";
+    public const string AiAgentAdvertising = "AiAgentAdvertising";
+    public const string AiAgentDevelopment = "AiAgentDevelopment";
+    public const string AiAgentDevelopmentStaff = "AiAgentDevelopmentStaff";
+    public const string AiAgentCybersecurityLead = "AiAgentCybersecurityLead";
+    public const string AiAgentCybersecurityAnalyst = "AiAgentCybersecurityAnalyst";
+    public const string AiAgentHumanResources = "AiAgentHumanResources";
+    public const string AiAgentTechnicalLead = "AiAgentTechnicalLead";
+    public const string AiAgentTechnicalAnalyst = "AiAgentTechnicalAnalyst";
+    public const string AiAgentStudiesLead = "AiAgentStudiesLead";
+    public const string AiAgentStudiesTrainer = "AiAgentStudiesTrainer";
+    public const string AiAgentMikroTikScriptLead = "AiAgentMikroTikScriptLead";
+    public const string AiAgentMikroTikScriptReviewer = "AiAgentMikroTikScriptReviewer";
 }
 

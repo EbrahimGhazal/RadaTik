@@ -16,17 +16,29 @@ public sealed class ClientLiveConnectionQueryTests
         string refresh = File.ReadAllText(FindFile("RadaTik", "Services", "Clients", "ClientLiveConnectionRefreshService.cs"));
         Assert.Contains("QueryActivePppSessionNamesByServerAsync", refresh);
         Assert.Contains("s.IsActive", refresh);
+        Assert.Contains("SoftFreshnessAge", refresh);
+        Assert.Contains("ApplyServerResultAsync", refresh);
 
-        string service = File.ReadAllText(FindFile("RadaTik", "Services", "MikroTik", "MikroTikUserService.cs"));
-        Assert.Contains("QueryActivePppSessionNamesByServerAsync", service);
-        Assert.Contains("CreateQuickReadConnection", service);
-        Assert.Contains("Task.WhenAll", service);
-        Assert.Contains("PrintList(connection, \"/ppp/active/print\", \"name\")", service);
+        string serviceSessions = File.ReadAllText(FindFile("RadaTik", "Services", "MikroTik", "MikroTikUserService.Sessions.cs"));
+        Assert.Contains("QueryActivePppSessionNamesByServerAsync", serviceSessions);
+        Assert.Contains("CreateQuickReadConnection", serviceSessions);
+        Assert.Contains("Task.WhenAll", serviceSessions);
+        Assert.Contains("PrintList(connection, \"/ppp/active/print\", \"name\")", serviceSessions);
+        Assert.Contains("onServerCompleted", serviceSessions);
 
         string contract = File.ReadAllText(FindFile("RadaTik", "Controllers", "ClientsController.ListAndContract.cs"));
         Assert.Contains("ConnectionStatusJson", contract);
         Assert.Contains("GetLiveConnectionStatusAsync", contract);
         Assert.Contains("ready = status.Ready", contract);
+
+        string listQueryInterface = File.ReadAllText(FindFile("RadaTik", "Services", "Clients", "IClientListQueryService.cs"));
+        Assert.Contains("GetClientLiveSessionAsync", listQueryInterface);
+        Assert.Contains("GetClientLiveSessionAsync", query);
+        Assert.Contains("KickCompanyRefresh", query);
+        Assert.Contains("IsStale", query);
+
+        string background = File.ReadAllText(FindFile("RadaTik", "Services", "Clients", "ClientLiveConnectionBackgroundService.cs"));
+        Assert.Contains("FromSeconds(12)", background);
 
         string hosted = File.ReadAllText(FindFile("RadaTik", "ServiceRegistrationExtensions.cs"));
         Assert.Contains("ClientLiveConnectionBackgroundService", hosted);

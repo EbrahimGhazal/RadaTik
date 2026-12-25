@@ -80,6 +80,34 @@ public class MaintenanceInvoicesController : Controller
     }
 
     [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        ViewData["Title"] = "فاتورة صيانة";
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+            HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            TempData["Error"] = AppMessages.SelectNetworkFirst;
+            return RedirectToAction("Index", "Network");
+        }
+
+        List<int> networkScope = await PricingChargeHelper.GetCompanyScopeNetworkIdsAsync(_context, scope.CompanyNetworkId);
+        MaintenanceInvoice? invoice = await _context.MaintenanceInvoices
+            .AsNoTracking()
+            .Include(i => i.Client)
+            .Include(i => i.MaintenanceRequest)
+            .FirstOrDefaultAsync(i => i.Id == id && networkScope.Contains(i.NetworkId));
+        if (invoice == null)
+        {
+            TempData["Error"] = "فاتورة الصيانة غير موجودة.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        ViewBag.CompanyName = scope.CompanyNetworkName;
+        return View(invoice);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> ExportExcel(MaintenanceInvoiceStatus? status)
     {
         CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(

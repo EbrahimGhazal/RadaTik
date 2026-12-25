@@ -5,25 +5,28 @@
 
 /* --- رموز SPA (Tailwind في radatik-web) --- */
 :root {
-    --rt-primary: #2563eb;
-    --rt-primary-dark: #1e3a8a;
-    --rt-secondary: #06b6d4;
-    --rt-page: #f3f4f6;
+    --rt-primary: #0F766E;
+    --rt-primary-dark: #0B5C56;
+    --rt-secondary: #0F766E;
+    --rt-page: #F4F7FB;
     --rt-surface: #ffffff;
     --rt-border: #e5e7eb;
     --rt-text: #374151;
     --rt-muted: #9ca3af;
 
-    --primary: #2563eb;
-    --primary-dark: #1e3a8a;
-    --primary-light: #60a5fa;
-    --accent: #06b6d4;
-    --accent-dark: #0891b2;
-    --accent-light: #22d3ee;
-    --info: #06b6d4;
-    --info-dark: #0891b2;
-    --primary-gradient: linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%);
-    --border-focus: #2563eb;
+    --primary: #0F766E;
+    --primary-dark: #0B5C56;
+    --primary-light: #14B8A6;
+    --accent: #0F766E;
+    --accent-dark: #0D5F59;
+    --accent-light: #14B8A6;
+    --info: #0F766E;
+    --info-dark: #0D5F59;
+    --primary-gradient: linear-gradient(135deg, #0F766E 0%, #0B5C56 100%);
+    --btn-primary-bg: #0F766E;
+    --btn-primary-bg-hover: #0B5C56;
+    --text-on-primary: #ffffff;
+    --border-focus: #0F766E;
 
     --bg-body: var(--rt-page);
     --bg-card: var(--rt-surface);
@@ -34,11 +37,11 @@
     --text-secondary: #4b5563;
     --text-muted: var(--rt-muted);
 
-    --bs-primary: #2563eb;
-    --bs-primary-rgb: 37, 99, 235;
-    --bs-info: #06b6d4;
-    --bs-link-color: #2563eb;
-    --bs-link-hover-color: #1d4ed8;
+    --bs-primary: #0F766E;
+    --bs-primary-rgb: 15, 118, 110;
+    --bs-info: #0F766E;
+    --bs-link-color: #0F766E;
+    --bs-link-hover-color: #0B5C56;
     --bs-body-bg: var(--rt-page);
     --bs-body-color: var(--rt-text);
     --bs-border-color: var(--rt-border);
@@ -46,21 +49,24 @@
 }
 
 [data-theme="dark"] {
-    --rt-primary: #3b82f6;
-    --rt-primary-dark: #2563eb;
-    --rt-secondary: #22d3ee;
+    --rt-primary: #2DD4BF;
+    --rt-primary-dark: #14B8A6;
+    --rt-secondary: #2DD4BF;
     --rt-page: #0f172a;
     --rt-surface: #1e293b;
     --rt-border: #334155;
     --rt-text: #cbd5e1;
     --rt-muted: #64748b;
 
-    --primary: #60a5fa;
-    --primary-dark: #3b82f6;
-    --primary-light: #93c5fd;
-    --accent: #22d3ee;
-    --primary-gradient: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    --border-focus: #60a5fa;
+    --primary: #2DD4BF;
+    --primary-dark: #14B8A6;
+    --primary-light: #5EEAD4;
+    --accent: #2DD4BF;
+    --primary-gradient: linear-gradient(135deg, #0F766E 0%, #0B5C56 100%);
+    --btn-primary-bg: #0F766E;
+    --btn-primary-bg-hover: #0B5C56;
+    --text-on-primary: #ffffff;
+    --border-focus: #2DD4BF;
 
     --bg-body: var(--rt-page);
     --bg-card: var(--rt-surface);
@@ -71,11 +77,11 @@
     --text-secondary: #e2e8f0;
     --text-muted: var(--rt-muted);
 
-    --bs-primary: #3b82f6;
-    --bs-primary-rgb: 59, 130, 246;
-    --bs-info: #22d3ee;
-    --bs-link-color: #60a5fa;
-    --bs-link-hover-color: #93c5fd;
+    --bs-primary: #2DD4BF;
+    --bs-primary-rgb: 20, 184, 166;
+    --bs-info: #2DD4BF;
+    --bs-link-color: #2DD4BF;
+    --bs-link-hover-color: #5EEAD4;
     --bs-body-bg: var(--rt-page);
     --bs-body-color: var(--rt-text);
     --bs-border-color: var(--rt-border);
@@ -147,12 +153,65 @@ body {
     color: var(--text-muted) !important;
 }
 
-.page-content a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link) {
+/* استثناء التبويبات النشطة والشرائح — وإلا يصبح النص أزرق على خلفية زرقاء (غير مرئي) */
+.page-content a:not(.btn):not(.ntf-btn):not(.ntf-chip):not(.clients-ops-act):not(.nav-link):not(.dropdown-item):not(.page-link):not([class*="btn"]):not(.is-active) {
     color: var(--primary);
 }
 
-.page-content a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):hover {
+.page-content a:not(.btn):not(.ntf-btn):not(.ntf-chip):not(.clients-ops-act):not(.nav-link):not(.dropdown-item):not(.page-link):not([class*="btn"]):not(.is-active):hover {
     color: var(--primary-dark);
+}
+
+.page-content .ntf-switch a.is-active,
+.page-content .ntf-switch a.is-active:hover,
+.page-content .ntf-switch a.is-active:focus,
+.page-content .ntf-switch a.is-active:visited,
+.page-content .ntf-switch a.is-active em {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
+/* أزرار أساسية ممتلئة: نص أبيض صريح — لا يطغى لون الروابط على الخلفية الزرقاء */
+.btn-primary,
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary:visited,
+a.btn-primary,
+a.btn-primary:hover,
+a.btn-primary:focus,
+a.btn-primary:active,
+a.btn-primary:visited,
+.ntf-btn--primary,
+.ntf-btn--primary:hover,
+.ntf-btn--primary:focus,
+.ntf-btn--primary:active,
+.ntf-btn--primary:visited,
+a.ntf-btn--primary,
+a.ntf-btn--primary:hover,
+a.ntf-btn--primary:focus,
+a.ntf-btn--primary:active,
+a.ntf-btn--primary:visited {
+    color: var(--text-on-primary, #fff) !important;
+    background: var(--btn-primary-bg, #0F766E) !important;
+    background-image: none !important;
+    border-color: var(--btn-primary-bg, #0F766E) !important;
+    -webkit-text-fill-color: var(--text-on-primary, #fff);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+    font-weight: 700;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+a.btn-primary:hover,
+a.btn-primary:focus,
+.ntf-btn--primary:hover,
+.ntf-btn--primary:focus,
+a.ntf-btn--primary:hover,
+a.ntf-btn--primary:focus {
+    background: var(--btn-primary-bg-hover, #0B5C56) !important;
+    border-color: var(--btn-primary-bg-hover, #0B5C56) !important;
+    color: var(--text-on-primary, #fff) !important;
 }
 
 /* تركيز لوحة مفاتيح — لون SPA */
@@ -162,7 +221,7 @@ body {
 }
 
 [data-theme="dark"] :where(a, button, input, select, textarea, .btn, .dropdown-item):focus-visible {
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.28);
+    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.28);
 }
 
 /* --- حاويات عامة --- */
@@ -283,7 +342,7 @@ div.dataTables_wrapper {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
-    scrollbar-color: rgba(37, 99, 235, 0.45) rgba(148, 163, 184, 0.15);
+    scrollbar-color: rgba(15, 118, 110, 0.45) rgba(148, 163, 184, 0.15);
 }
 
 @media (max-width: 1199.98px) {
@@ -310,7 +369,7 @@ div.dataTables_wrapper {
 
 [data-theme="dark"] .table-responsive,
 [data-theme="dark"] div.dataTables_wrapper {
-    scrollbar-color: rgba(96, 165, 250, 0.5) rgba(30, 41, 59, 0.8);
+    scrollbar-color: rgba(45, 212, 191, 0.5) rgba(30, 41, 59, 0.8);
 }
 
 .table {

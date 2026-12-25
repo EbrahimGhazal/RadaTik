@@ -182,6 +182,109 @@ public sealed class ClientVipPolicyServiceTests
         Assert.True(policy.SkipAutoDisable);
     }
 
+    [Fact]
+    public async Task ApplyMonthlyPrice_TemporarySpeed_UsesOriginalProfilePrice()
+    {
+        await using ApplicationDbContext db = CreateDb();
+        db.Profiles.Add(new Profile { Id = 1, Name = "أساسية", Price = 20000m, VATPercentage = 0m, DownloadSpeed = 4 });
+        db.Profiles.Add(new Profile { Id = 2, Name = "مؤقتة", Price = 80000m, VATPercentage = 0m, DownloadSpeed = 20 });
+        db.Clients.Add(new Client
+        {
+            Id = 7,
+            Name = "مشترك",
+            UserName = "user",
+            Password = "x",
+            SID = "7",
+            PhoneNumber = "0",
+            ProfileId = 2,
+            Profile = null
+        });
+        db.ClientTemporarySpeedSchedules.Add(new ClientTemporarySpeedSchedule
+        {
+            ClientId = 7,
+            NetworkId = 1,
+            OriginalProfileId = 1,
+            TemporaryProfileId = 2,
+            StartsAt = DateTime.Now.AddHours(-1),
+            EndsAt = DateTime.Now.AddDays(1),
+            Status = ClientTemporarySpeedStatus.Active
+        });
+        await db.SaveChangesAsync();
+
+        Client client = await db.Clients.Include(c => c.Profile).FirstAsync(c => c.Id == 7);
+        ClientVipPolicyService sut = new(db);
+        (decimal basePrice, _, decimal total) = await sut.ApplyMonthlyPriceAsync(client);
+
+        Assert.Equal(20000m, basePrice);
+        Assert.Equal(20000m, total);
+    }
+
+    [Fact]
+    public async Task ApplyMonthlyPrice_RecurringApplied_UsesOriginalProfilePrice()
+    {
+        await using ApplicationDbContext db = CreateDb();
+        db.Profiles.Add(new Profile { Id = 1, Name = "أساسية", Price = 15000m, VATPercentage = 0m, DownloadSpeed = 2 });
+        db.Profiles.Add(new Profile { Id = 3, Name = "دورية", Price = 40000m, VATPercentage = 0m, DownloadSpeed = 10 });
+        db.Clients.Add(new Client
+        {
+            Id = 8,
+            Name = "مشترك",
+            UserName = "user2",
+            Password = "x",
+            SID = "8",
+            PhoneNumber = "0",
+            ProfileId = 3
+        });
+        db.ClientRecurringSpeedSchedules.Add(new ClientRecurringSpeedSchedule
+        {
+            ClientId = 8,
+            NetworkId = 1,
+            OriginalProfileId = 1,
+            ScheduledProfileId = 3,
+            Status = ClientRecurringSpeedStatus.Active,
+            IsCurrentlyApplied = true,
+            DaysOfWeekMask = 127,
+            WindowStart = TimeSpan.Zero,
+            WindowEnd = TimeSpan.Zero,
+            ValidFrom = DateTime.Today.AddDays(-1),
+            ValidTo = DateTime.Today.AddDays(10)
+        });
+        await db.SaveChangesAsync();
+
+        Client client = await db.Clients.Include(c => c.Profile).FirstAsync(c => c.Id == 8);
+        ClientVipPolicyService sut = new(db);
+        (decimal basePrice, _, decimal total) = await sut.ApplyMonthlyPriceAsync(client);
+
+        Assert.Equal(15000m, basePrice);
+        Assert.Equal(15000m, total);
+    }
+
+    [Fact]
+    public async Task ApplyMonthlyPrice_NoSchedule_UsesCurrentProfile()
+    {
+        await using ApplicationDbContext db = CreateDb();
+        Profile profile = new() { Id = 4, Name = "عادية", Price = 12000m, VATPercentage = 0m, DownloadSpeed = 4 };
+        db.Profiles.Add(profile);
+        db.Clients.Add(new Client
+        {
+            Id = 9,
+            Name = "مشترك",
+            UserName = "user3",
+            Password = "x",
+            SID = "9",
+            PhoneNumber = "0",
+            ProfileId = 4,
+            Profile = profile
+        });
+        await db.SaveChangesAsync();
+
+        Client client = await db.Clients.Include(c => c.Profile).FirstAsync(c => c.Id == 9);
+        ClientVipPolicyService sut = new(db);
+        (decimal basePrice, _, _) = await sut.ApplyMonthlyPriceAsync(client);
+
+        Assert.Equal(12000m, basePrice);
+    }
+
     private static ApplicationDbContext CreateDb()
     {
         DbContextOptions<ApplicationDbContext> options = new DbContextOptionsBuilder<ApplicationDbContext>()

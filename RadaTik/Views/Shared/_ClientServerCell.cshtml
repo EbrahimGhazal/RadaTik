@@ -1,0 +1,74 @@
+@model RadaTik.Models.Client
+@using RadaTik.Models
+@{
+    var homeServer = Model.MikroTikServer;
+    var activeServer = Model.ActiveServingServer
+        ?? (Model.ActiveServingServerId == Model.MikroTikServerId ? Model.MikroTikServer : null);
+    var standbyServers = Model.ServerPresences
+        .Where(p => p.Role == ClientServerPresenceRole.Standby && p.MikroTikServer != null)
+        .Select(p => p.MikroTikServer!)
+        .GroupBy(s => s.Id)
+        .Select(g => g.First())
+        .ToList();
+    bool failoverActive = Model.ActiveServingServerId.HasValue
+        && Model.MikroTikServerId.HasValue
+        && Model.ActiveServingServerId.Value != Model.MikroTikServerId.Value;
+
+    var primaryDisplay = activeServer ?? homeServer;
+    string? primaryHost = primaryDisplay?.Host;
+    string? primaryName = primaryDisplay?.Name;
+}
+
+@if (primaryDisplay != null)
+{
+    <div class="client-server-stack@(failoverActive || standbyServers.Count > 0 ? " client-server-stack--rich" : null)">
+        <div class="client-server-row client-server-row--active" title="@(primaryHost ?? "")">
+            @if (failoverActive)
+            {
+                <span class="client-server-role client-server-role--active" title="السيرفر الذي يخدم المشترك حالياً">
+                    <i class="fas fa-broadcast-tower" aria-hidden="true"></i>
+                    <span>فعّال</span>
+                </span>
+            }
+            else
+            {
+                <span class="client-server-role client-server-role--home" title="سيرفر MikroTik">
+                    <i class="fas fa-server" aria-hidden="true"></i>
+                    <span>السيرفر</span>
+                </span>
+            }
+            <span class="client-server-name">@primaryName</span>
+        </div>
+
+        @if (failoverActive && homeServer != null)
+        {
+            <div class="client-server-row client-server-row--home" title="البرج الأساسي / المنزل">
+                <span class="client-server-role client-server-role--home">
+                    <i class="fas fa-home" aria-hidden="true"></i>
+                    <span>أساسي</span>
+                </span>
+                <span class="client-server-name">@homeServer.Name</span>
+            </div>
+        }
+
+        @if (standbyServers.Count > 0)
+        {
+            <div class="client-server-row client-server-row--standby" title="نسخ احتياطي على MikroTik">
+                <span class="client-server-role client-server-role--standby">
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                    <span>احتياطي</span>
+                </span>
+                <div class="client-server-standbys">
+                    @foreach (var s in standbyServers)
+                    {
+                        <span class="client-server-chip" title="@(s.Host ?? s.Name)">@s.Name</span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <span class="text-muted">-</span>
+}

@@ -17,6 +17,12 @@ public static class EmployeeServicePermissionMatrix
 
     private sealed record SpecialDef(string Label, string[] Keys, string? Hint = null);
 
+    /// <summary>قسم صريح لأزرار شريط الإجراءات الجماعية في قائمة المشتركين.</summary>
+    public const string ClientsToolbarGroup = "أزرار شريط الإجراءات الجماعية";
+
+    /// <summary>مزايا داخل صفحة المشتركين (قائمة المزيد وغيرها).</summary>
+    public const string ClientsPageFeaturesGroup = "مزايا صفحة المشتركين";
+
     private sealed record ServiceDef(
         string FeatureKey,
         string Group,
@@ -27,7 +33,8 @@ public static class EmployeeServicePermissionMatrix
         CrudKeyDef? Create,
         CrudKeyDef? Edit,
         CrudKeyDef? Delete,
-        SpecialDef[] Specials);
+        SpecialDef[] Specials,
+        string Presentation = "page");
 
     private static readonly ServiceDef[] Definitions =
     [
@@ -41,20 +48,58 @@ public static class EmployeeServicePermissionMatrix
         new(FeatureKeys.Clients, "المشتركون", "المشتركون", "users", 20,
             new(["Clients.View"], "قائمة المشتركين وتفاصيلهم وعقد الانضمام للمشترك."),
             new(["Clients.Create"], "إضافة مشترك، ومعالج الإضافة، وتجهيز المشترك الخاص."),
-            new(["Clients.Edit"], "تعديل بيانات المشترك وباقته. يشمل أيضاً عمليات شريط الأدوات إن لم تُفصَل."),
+            new(["Clients.Edit"], "تعديل بيانات المشترك وباقته."),
             new(["Clients.Delete"], "حذف مشترك — عملية حساسة (يشمل الحذف الجماعي)."),
-            [
-                new("استيراد من السيرفر", ["Clients.ImportFromServer"], "استيراد المشتركين من MikroTik."),
-                new("استيراد معلومات ملف", ["Clients.ImportInfo"], "استيراد بيانات المشتركين من ملف Excel."),
-                new("شريط: تجميد/تفعيل", ["Clients.Freeze"], "أزرار التجميد والتفعيل في شريط الإجراءات الجماعية."),
-                new("شريط: تجديد اشتراك", ["Clients.Renew"], "زر التجديد في شريط الإجراءات الجماعية."),
-                new("شريط: تمديد 3/5 أيام", ["Clients.CourtesyExtend"], "أزرار التمديد المجاملاتي في شريط الإجراءات الجماعية."),
-                new("شريط: تعديل السرعة", ["Clients.ChangeSpeed"], "أزرار البروفايل والسرعة المؤقتة/الدورية في الشريط."),
-                new("شريط: تاريخ الانتهاء", ["Clients.SetExpiration"], "زر تعديل تاريخ الانتهاء في شريط الإجراءات الجماعية."),
-                new("شريط: نقل/نسخ إلى برج", ["Clients.CopyToTower"], "أزرار النقل والنسخ إلى برج في الشريط."),
-                new("شريط: شحن رصيد", ["Clients.WalletTopUp"], "زر شحن الرصيد في شريط الإجراءات الجماعية."),
-                new("شريط: تصدير Excel/PDF", ["Clients.Export"], "أزرار تصدير Excel وPDF في شريط الإجراءات الجماعية.")
-            ]),
+            []),
+
+        // مزايا صفحة المشتركين (قائمة المزيد) = إظهار / إخفاء
+        new(FeatureKeys.Clients, ClientsPageFeaturesGroup, "استيراد من السيرفر", "download", 20,
+            new(["Clients.ImportFromServer"], "عنصر استيراد من سيرفر في قائمة المزيد."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsPageFeaturesGroup, "استيراد معلومات من ملف", "file-excel", 20,
+            new(["Clients.ImportInfo"], "عنصر استيراد معلومات من ملف في قائمة المزيد."),
+            null, null, null, [], "feature-toggle"),
+
+        // قسم صريح: كل زر في شريط الإجراءات الجماعية = إظهار / إخفاء
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "تجميد / تفعيل", "pause", 21,
+            new(["Clients.Freeze"], "أزرار التشغيل والإيقاف في شريط الإجراءات الجماعية ولوحة التفاصيل."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "تجديد اشتراك", "sync-alt", 21,
+            new(["Clients.Renew"], "زر تجديد الاشتراك في الشريط ولوحة التفاصيل."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "تمديد 3 / 5 أيام", "bolt", 21,
+            new(["Clients.CourtesyExtend"], "أزرار التمديد المجاملاتي في الشريط."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "VIP", "crown", 21,
+            new(["Clients.ManageVip"], "زر تعيين/إلغاء VIP في شريط الإجراءات الجماعية."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "تعديل السرعة / البروفايل", "tachometer-alt", 21,
+            new(["Clients.ChangeSpeed"], "أزرار البروفايل والسرعة المؤقتة والدورية في الشريط."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "تاريخ الانتهاء", "calendar-alt", 21,
+            new(["Clients.SetExpiration"], "زر تعديل تاريخ الانتهاء في الشريط."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "شحن رصيد", "wallet", 21,
+            new(["Clients.WalletTopUp"], "زر شحن رصيد المشتركين في الشريط."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "نقل / نسخ إلى برج", "exchange-alt", 21,
+            new(["Clients.CopyToTower"], "أزرار النقل والنسخ إلى برج في الشريط وقائمة المزيد."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "مزامنة", "cloud-upload-alt", 21,
+            new(["Clients.SyncMikroTik"], "زر مزامنة حساب المشترك مع MikroTik في شريط الإجراءات ولوحة التفاصيل وصفحة التفاصيل."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "تصدير Excel / PDF", "file-export", 21,
+            new(["Clients.Export"], "أزرار التصدير في الشريط."),
+            null, null, null, [], "feature-toggle"),
+        new(FeatureKeys.Clients, ClientsToolbarGroup, "حذف المحدد", "trash-alt", 21,
+            new(["Clients.Delete"], "زر الحذف الجماعي في الشريط ولوحة التفاصيل."),
+            null, null, null, [], "feature-toggle"),
+
+        // لوحة التفاصيل: تجميد/تجديد/حذف تتبع أزرار الشريط؛ التعديل يتبع عمود تعديل؛ هنا كشف كلمات السر فقط
+        new(FeatureKeys.Clients, "لوحة التفاصيل", "كشف كلمات السر", "key", 21,
+            new(["Clients.RevealPasswords"], "زر كلمات السر في لوحة التفاصيل المنزلقة."),
+            null, null, null, [], "feature-toggle"),
+
         new(FeatureKeys.Clients, "المشتركون", "عقد الانضمام", "file-signature", 22,
             new(["SubscriberContract.View"], "عرض إعداد عقد الانضمام."),
             null, null, null,
@@ -156,6 +201,11 @@ public static class EmployeeServicePermissionMatrix
         new(FeatureKeys.MikroTikServers, "الشبكة", "مراقبة الترافك", "chart-area", 86,
             new(["MikroTikTraffic.View"]),
             null, null, null, []),
+        new(FeatureKeys.MikroTikProgramming, "الشبكة", "برمجة MikroTik", "terminal", 87,
+            new(["MikroTikProgramming.View"], "عرض المكتبة وتنزيل السكربت."),
+            new(["MikroTikProgramming.Generate"], "توليد سكربت وتعليمات التنفيذ."),
+            null, null,
+            [new("حذف المشاريع", ["MikroTikProgramming.Manage"])]),
         new(FeatureKeys.Sectors, "الشبكة", "المرسلات", "tower-broadcast", 88,
             new(["Sectors.View"]),
             new(["Sectors.Create"], "ينشئ الموظف المرسل، ويُستكمل بعد موافقة مدير الشركة."),
@@ -368,6 +418,7 @@ public static class EmployeeServicePermissionMatrix
                 Group = def.Group,
                 Title = def.Title,
                 Icon = def.Icon,
+                Presentation = def.Presentation,
                 CrudCells = crudCells,
                 SpecialSlots = specials
             });

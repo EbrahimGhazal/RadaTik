@@ -1,0 +1,310 @@
+@model RadaTik.Services.CustomerService.CustomerServiceAiAgentHubReport
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = $"موظف AI — {Model.Agent.EmployeeName}";
+    ViewData["BodyClass"] = "cs-settings-page";
+    var fromVal = ViewBag.From as string ?? DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd");
+    var toVal = ViewBag.To as string ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var chrome = Model.Chrome;
+    var role = Model.Agent.Role;
+    bool socialTools = role is CustomerServiceAiAgentRole.SocialMedia or CustomerServiceAiAgentRole.Advertising;
+    bool techTools = role is CustomerServiceAiAgentRole.TechnicalLead or CustomerServiceAiAgentRole.TechnicalAnalyst;
+    bool studyTools = role is CustomerServiceAiAgentRole.StudiesLead or CustomerServiceAiAgentRole.StudiesTrainer;
+    bool inboxFocus = role is CustomerServiceAiAgentRole.Faults
+        or CustomerServiceAiAgentRole.Reception
+        or CustomerServiceAiAgentRole.Subscriptions;
+    bool securityFocus = role is CustomerServiceAiAgentRole.CybersecurityLead
+        or CustomerServiceAiAgentRole.CybersecurityAnalyst;
+    bool hrFocus = role == CustomerServiceAiAgentRole.HumanResources;
+
+    string StatusLabel(CustomerServiceConversationStatus s) => s switch
+    {
+        CustomerServiceConversationStatus.Open => "مفتوحة",
+        CustomerServiceConversationStatus.WaitingHuman => "بانتظار بشري",
+        CustomerServiceConversationStatus.Closed => "مغلقة",
+        _ => s.ToString()
+    };
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/company-document-chrome.css" asp-append-version="true" />
+
+<style>
+    .cs-agent-hub { max-width: 1100px; margin: 0 auto; }
+    .cs-agent-hub__hero {
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+        align-items: flex-end; margin-bottom: 1rem;
+        padding: 1.15rem 1.25rem; border-radius: 16px;
+        background: linear-gradient(135deg, #f0f6ff 0%, #eef2ff 45%, #f8fafc 100%);
+        border: 1px solid #dbe3ef;
+    }
+    .cs-agent-hub__hero h1 { margin: 0; font-size: 1.4rem; }
+    .cs-agent-hub__meta { color: #64748b; font-size: .92rem; margin-top: .35rem; }
+    .cs-agent-hub__badge {
+        display: inline-flex; padding: .2rem .55rem; border-radius: 999px;
+        font-size: .8rem; background: #ecfdf5; color: #047857;
+    }
+    .cs-agent-hub__badge.is-off { background: #f1f5f9; color: #64748b; }
+    .cs-agent-hub__kpi {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: .75rem; margin: 1rem 0 1.25rem;
+    }
+    .cs-agent-hub__kpi-item {
+        border: 1px solid #dbe3ef; border-radius: 12px; padding: .85rem 1rem; background: #f8fafc;
+    }
+    .cs-agent-hub__kpi-item strong { display: block; font-size: 1.3rem; }
+    .cs-agent-hub__kpi-item span { color: #64748b; font-size: .85rem; }
+    .cs-agent-hub__tools {
+        display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem;
+    }
+    .cs-agent-hub__tasks {
+        margin: 0 0 1.25rem; padding: .85rem 1rem; border-radius: 12px;
+        border: 1px solid #e2e8f0; background: #fff;
+    }
+    .cs-agent-hub__tasks ul { margin: .5rem 0 0; padding-inline-start: 1.1rem; }
+    .cs-agent-hub__conv {
+        border: 1px solid #dbe3ef; border-radius: 12px; overflow: hidden; margin-bottom: 1.5rem;
+    }
+    .cs-agent-hub__conv table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    .cs-agent-hub__conv th, .cs-agent-hub__conv td {
+        border-bottom: 1px solid #e8eef6; padding: .55rem .7rem; text-align: right;
+    }
+    .cs-agent-hub__conv th { background: #f1f5f9; }
+    .cs-agent-hub__bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+    .ai-report__dept { border: 1px solid #dbe3ef; border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+    .ai-report table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    .ai-report th, .ai-report td { border: 1px solid #e2e8f0; padding: .4rem .55rem; text-align: center; }
+    .ai-report th { background: #f1f5f9; }
+    .ai-report__intents { text-align: right !important; }
+    .ai-report__meta { color: #64748b; font-size: .9rem; }
+    @@media print {
+        .no-print { display: none !important; }
+        body { background: #fff !important; }
+    }
+</style>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success no-print">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger no-print">@TempData["Error"]</div>
+}
+
+<section class="cs-assist cs-agent-hub">
+    <header class="cs-agent-hub__hero no-print">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <a asp-action="AiAgents" class="btn btn-sm btn-link px-0">← دليل الموظفين</a>
+                <span class="cs-agent-hub__badge @(Model.Agent.IsEnabled ? null : "is-off")">
+                    @(Model.Agent.IsEnabled ? "مفعّل" : "معطّل")
+                </span>
+            </div>
+            <h1>@Model.Agent.EmployeeName</h1>
+            <div class="cs-agent-hub__meta">
+                @Model.Agent.DepartmentName · #@Model.Agent.AgentId · @Model.CompanyName
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary btn-sm" asp-action="AiDesk" asp-route-agentId="@Model.Agent.AgentId">افتح في المكتب</a>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">طباعة التقرير</button>
+            <a class="btn btn-outline-primary btn-sm" asp-action="AiTeamReport" asp-route-from="@fromVal" asp-route-to="@toVal">تقرير الفريق</a>
+        </div>
+    </header>
+
+    <div class="no-print cs-agent-hub__bar">
+        <form method="get" asp-action="AiAgent" asp-route-id="@Model.Agent.AgentId" class="row g-2 align-items-end flex-grow-1">
+            <div class="col-auto">
+                <label class="form-label mb-0" for="from">من</label>
+                <input class="form-control" type="date" id="from" name="from" value="@fromVal" />
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0" for="to">إلى</label>
+                <input class="form-control" type="date" id="to" name="to" value="@toVal" />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">عرض</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="cs-agent-hub__tasks no-print">
+        <strong>مهام الدور</strong>
+        <ul>
+            @foreach (string task in Model.RoleTasks)
+            {
+                <li>@task</li>
+            }
+        </ul>
+    </div>
+
+    <div class="cs-agent-hub__kpi no-print">
+        <div class="cs-agent-hub__kpi-item"><span>ردود</span><strong>@Model.Agent.Replies</strong></div>
+        <div class="cs-agent-hub__kpi-item"><span>تحويل بشري</span><strong>@Model.Agent.HumanHandoffs</strong></div>
+        <div class="cs-agent-hub__kpi-item"><span>تذاكر</span><strong>@Model.Agent.Tickets</strong></div>
+        <div class="cs-agent-hub__kpi-item"><span>إحالة صادرة</span><strong>@Model.Agent.ReferralsOut</strong></div>
+        <div class="cs-agent-hub__kpi-item"><span>إحالة واردة</span><strong>@Model.Agent.ReferralsIn</strong></div>
+        <div class="cs-agent-hub__kpi-item"><span>منشورات</span><strong>@Model.Agent.SocialPosts</strong></div>
+        <div class="cs-agent-hub__kpi-item"><span>حل ذاتي %</span><strong>@Model.SelfServePercent%</strong></div>
+    </div>
+
+    <div class="cs-agent-hub__tools no-print">
+        @if (socialTools)
+        {
+            <a class="btn btn-primary btn-sm" asp-action="SocialPosts"><i class="fas fa-share-alt"></i> منشورات السوشال</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index">صندوق المحادثات</a>
+        }
+        else if (techTools)
+        {
+            <a class="btn btn-primary btn-sm" asp-action="AiTechnicalReports"><i class="fas fa-chart-area"></i> التقارير التقنية</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiDesk" asp-route-agentId="@Model.Agent.AgentId">مكتب المدير</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index">صندوق المحادثات</a>
+        }
+        else if (studyTools)
+        {
+            <a class="btn btn-primary btn-sm" asp-action="AiStudyReports"><i class="fas fa-graduation-cap"></i> تقارير الدراسات</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiTraining">التدريب</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="AiDesk" asp-route-agentId="@Model.Agent.AgentId">مكتب المدير</a>
+        }
+        else if (securityFocus || hrFocus)
+        {
+            <a class="btn btn-primary btn-sm" asp-action="AiDesk" asp-route-agentId="@Model.Agent.AgentId"><i class="fas fa-briefcase"></i> مكتب المدير</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Settings">الإعدادات</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index">صندوق المحادثات</a>
+        }
+        else if (inboxFocus)
+        {
+            <a class="btn btn-primary btn-sm" asp-action="Index"><i class="fas fa-comments"></i> صندوق المحادثات</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Settings">الإعدادات</a>
+        }
+        else
+        {
+            <a class="btn btn-primary btn-sm" asp-action="Index"><i class="fas fa-comments"></i> صندوق المحادثات</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Settings">الإعدادات</a>
+            @if (role is CustomerServiceAiAgentRole.Collection or CustomerServiceAiAgentRole.SalesManager or CustomerServiceAiAgentRole.SalesStaff)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="SocialPosts">منشورات السوشال</a>
+            }
+        }
+    </div>
+
+    <h2 class="h6 no-print">أحدث المحادثات في الفترة</h2>
+    <div class="cs-agent-hub__conv no-print">
+        @if (Model.RecentConversations.Count == 0)
+        {
+            <p class="text-muted p-3 mb-0">لا محادثات مرتبطة بهذا الموظف في الفترة المحددة.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>الموضوع / الهاتف</th>
+                        <th>النيّة</th>
+                        <th>الحالة</th>
+                        <th>ردود</th>
+                        <th>آخر نشاط</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (CustomerServiceAiAgentConversationItem c in Model.RecentConversations)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-action="Conversation" asp-route-id="@c.ConversationId">@c.ConversationId</a>
+                            </td>
+                            <td>
+                                @(string.IsNullOrWhiteSpace(c.Subject) ? "—" : c.Subject)
+                                @if (!string.IsNullOrWhiteSpace(c.ContactPhone))
+                                {
+                                    <span class="text-muted"> · @c.ContactPhone</span>
+                                }
+                            </td>
+                            <td>
+                                @(c.Intent.HasValue ? CustomerServiceIntentRouter.IntentLabelArabic(c.Intent.Value) : "—")
+                            </td>
+                            <td>@StatusLabel(c.Status)</td>
+                            <td>@c.MessageCountInPeriod</td>
+                            <td>@c.LastActivityUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <div class="ai-report report-print-area company-doc-chrome" id="agent-print-report">
+        @if (chrome != null)
+        {
+            <header class="company-doc-chrome__head">
+                @if (!string.IsNullOrWhiteSpace(chrome.LogoUrl))
+                {
+                    <img src="@chrome.LogoUrl" alt="" class="company-doc-chrome__logo" />
+                }
+                <div>
+                    <h1 class="h4 mb-1">@chrome.DocumentTitle</h1>
+                    <div class="ai-report__meta">@Model.CompanyName</div>
+                    @if (!string.IsNullOrWhiteSpace(chrome.Subtitle))
+                    {
+                        <div class="ai-report__meta">@chrome.Subtitle</div>
+                    }
+                    <div class="ai-report__meta">تاريخ التوليد: @Model.GeneratedAtLocal.ToString("yyyy/MM/dd HH:mm")</div>
+                </div>
+            </header>
+        }
+        else
+        {
+            <header class="mb-3">
+                <h1 class="h4">تقرير موظف AI — @Model.Agent.EmployeeName</h1>
+                <div class="ai-report__meta">@Model.CompanyName — @fromVal → @toVal</div>
+            </header>
+        }
+
+        <article class="ai-report__dept">
+            <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                <div>
+                    <div><strong>القسم:</strong> @Model.Agent.DepartmentName</div>
+                    <div><strong>الموظف:</strong> @Model.Agent.EmployeeName</div>
+                </div>
+                <div class="ai-report__meta">
+                    @(Model.Agent.IsEnabled ? "مفعّل" : "معطّل") · #@Model.Agent.AgentId
+                </div>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>الردود</th>
+                        <th>تحويل بشري</th>
+                        <th>تذاكر</th>
+                        <th>إحالة صادرة</th>
+                        <th>إحالة واردة</th>
+                        <th>منشورات</th>
+                        <th>حل ذاتي %</th>
+                        <th>أهم النيّات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>@Model.Agent.Replies</td>
+                        <td>@Model.Agent.HumanHandoffs</td>
+                        <td>@Model.Agent.Tickets</td>
+                        <td>@Model.Agent.ReferralsOut</td>
+                        <td>@Model.Agent.ReferralsIn</td>
+                        <td>@Model.Agent.SocialPosts</td>
+                        <td>@Model.SelfServePercent%</td>
+                        <td class="ai-report__intents">
+                            @(Model.Agent.TopIntents.Count == 0 ? "—" : string.Join("، ", Model.Agent.TopIntents))
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </article>
+
+        <footer class="ai-report__meta mt-3">
+            تقرير فردي لموظف AI — شبكة #@Model.CompanyNetworkId · @Model.GeneratedAtLocal.ToString("yyyy/MM/dd HH:mm")
+        </footer>
+    </div>
+</section>

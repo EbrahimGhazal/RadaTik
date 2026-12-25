@@ -1,8 +1,11 @@
 @model RadaTik.Models.Client
+@using System.Globalization
+@using RadaTik.Helpers
 @using RadaTik.Models
 @using RadaTik.Services.Clients
+@inject RadaTik.Services.IPermissionService PermissionService
 @{
-    ViewData["Title"] = ViewBag.IsClientOnly == true ? "بيانات حسابي" : "تفاصيل العميل";
+    ViewData["Title"] = ViewBag.IsClientOnly == true ? "بيانات حسابي" : "تفاصيل المشترك";
     var isClientOnly = ViewBag.IsClientOnly == true;
     var canEditClient = ViewBag.CanEditClient == true;
     var isPendingApproval = (bool?)ViewBag.IsPendingClientApproval == true;
@@ -10,132 +13,207 @@
         || (Model.ActiveServingServerId.HasValue
             && Model.MikroTikServerId.HasValue
             && Model.ActiveServingServerId != Model.MikroTikServerId);
+    var canSyncMikroTik = !isClientOnly
+        && await PermissionService.HasPermissionAsync(User, "Clients.SyncMikroTik");
+    var canManageAccountOps = User.IsInRole("NetworkAdministrator") || canSyncMikroTik;
+    var canOpenDossier = !isClientOnly
+        && (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator"));
+    var canCheckSubscriberTraffic = !isClientOnly
+        && User.IsInRole("NetworkAdministrator")
+        && !string.IsNullOrWhiteSpace(Model.UserName);
+    var trafficServerId = Model.ActiveServingServerId ?? Model.MikroTikServerId;
+    var currencySymbol = CurrencyHelper.GetSymbol(Model.AccountCurrency);
+    bool hasSavedCoords = Model.Latitude.HasValue && Model.Longitude.HasValue
+        && Model.Latitude.Value != 0 && Model.Longitude.Value != 0;
+    double initLat = hasSavedCoords ? Model.Latitude!.Value : 35.52;
+    double initLng = hasSavedCoords ? Model.Longitude!.Value : 35.78;
+    string Dash(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v!;
+
+    string statusBadgeClass = Model.IsActive ? "bg-success" : isPendingApproval ? "bg-warning text-dark" : "bg-danger";
+    string statusBadgeText = Model.IsActive ? "مفعّل" : isPendingApproval ? "بانتظار موافقة المدير" : "معطّل";
+    string statusBadgeIcon = Model.IsActive ? "fa-check" : isPendingApproval ? "fa-hourglass-half" : "fa-times";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>
-        <i class="fas fa-user-circle text-primary"></i>
-        @ViewData["Title"]
-    </h2>
-    <div>
-        @if (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator"))
-        {
-            <a asp-route="networkManager-clients"
-               asp-route-action="ContractTemplateSettings"
-               class="btn btn-outline-primary">
-                <i class="fas fa-file-alt"></i> إعدادات العقد
-            </a>
-            <a asp-route="networkManager-clients"
-               asp-route-action="MembershipContract"
-               asp-route-id="@Model.Id"
-               target="_blank"
-               class="btn btn-outline-dark">
-                <i class="fas fa-print"></i> طباعة عقد الانضمام
-            </a>
-        }
-        @if (User.IsInRole("SystemAdministrator"))
-        {
-            <a asp-route="networkManager-clients" asp-route-action="RenewSubscription" asp-route-id="@Model.Id" class="btn btn-success">
-                <i class="fas fa-sync-alt"></i> تجديد الاشتراك
-            </a>
-        }
-        @if (isClientOnly && Model.Profile != null)
-        {
-            var profile = Model.Profile!;
-            var basePrice = profile.Price;
-            var vatPercentage = profile.VATPercentage;
-            var vatAmount = basePrice * (vatPercentage / 100m);
-            var priceWithVat = basePrice + vatAmount;
-            var canSelfRenew = Model.Balance >= priceWithVat;
-            if (canSelfRenew)
-            {
-                var confirmMsg =
-                    "سيتم خصم " + priceWithVat.ToString("N0") + " ل.س من رصيد محفظتك وتجديد الاشتراك لمدة شهر. " +
-                    "(الأساسي: " + basePrice.ToString("N0") + " + الضريبة " + vatPercentage.ToString("N2") + "%: " + vatAmount.ToString("N0") + "). متابعة؟";
-                <form method="post" action="@Url.RouteUrl("networkManager-clients", new { action = "SelfRenewSubscription", id = Model.Id })" class="d-inline">
-                    @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-success" onclick="return confirm(@Html.Raw(Json.Serialize(confirmMsg)));">
-                        <i class="fas fa-sync-alt"></i> تجديد الاشتراك من المحفظة
-                    </button>
-                </form>
-            }
-        }
-        @if (User.IsInRole("SystemAdministrator") || User.IsInRole("Employee"))
-        {
-            <a asp-route="networkManager-clients" asp-route-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">
-                <i class="fas fa-edit"></i> تعديل
-            </a>
-        }
-        <a asp-route="networkManager-clients" asp-route-action="Index" asp-route-id="" class="btn btn-secondary">
-            <i class="fas fa-arrow-right"></i> العودة للقائمة
-        </a>
-    </div>
-</div>
+<link rel="stylesheet" href="~/css/client-details.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/client-details-passwords.css" asp-append-version="true" />
 
-@if (ViewBag.RenewalBlockedMessage != null)
-{
-    <div class="alert alert-warning">
-        <i class="fas fa-triangle-exclamation"></i>
-        @ViewBag.RenewalBlockedMessage
-    </div>
-}
-@if (TempData["Info"] != null)
-{
-    <div class="alert alert-info">
-        <i class="fas fa-circle-info"></i>
-        @TempData["Info"]
-    </div>
-}
-
-<div class="row">
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-info-circle"></i> المعلومات الأساسية
-                </h5>
+<div class="radtk-page-client-details">
+    <div class="client-details-hero">
+        <div>
+            <h1 class="client-details-hero__title">
+                <i class="fas fa-user-circle"></i>
+                @ViewData["Title"]
+            </h1>
+            <p class="client-details-hero__meta">
+                @(Model.Name ?? Model.UserName) · #@Model.Id
+                @if (!string.IsNullOrWhiteSpace(Model.PhoneNumber))
+                {
+                    <span>· @Model.PhoneNumber</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.UserName))
+                {
+                    <span>· <code>@Model.UserName</code></span>
+                }
+            </p>
+            <div class="client-details-hero__badges">
+                <span class="badge @statusBadgeClass">
+                    <i class="fas @statusBadgeIcon"></i> @statusBadgeText
+                </span>
+                @if (Model.IsVip)
+                {
+                    <span class="badge clients-vip-badge">
+                        <i class="fas fa-crown"></i> @ClientVipBenefitDisplay.BadgeText(Model)
+                    </span>
+                }
+                @if (Model.Profile != null)
+                {
+                    <span class="badge bg-secondary">@Model.Profile.Name · @Model.Profile.DownloadSpeedDisplay</span>
+                }
+                else if (!string.IsNullOrEmpty(Model.ProfileName))
+                {
+                    <span class="badge bg-secondary">@Model.ProfileName</span>
+                }
             </div>
-            <div class="card-body">
-                <dl class="row">
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.Name)</dt>
-                    <dd class="col-sm-8">@Html.DisplayFor(model => model.Name)</dd>
+        </div>
+        <div class="client-details-hero__actions">
+            @if (canOpenDossier)
+            {
+                <a asp-route="networkManager-erp-dossier-subscriber"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-folder-open"></i> الاضبارة
+                </a>
+            }
+            @if (canCheckSubscriberTraffic)
+            {
+                <a asp-route="networkManager-mikrotik-traffic"
+                   asp-route-action="Index"
+                   asp-route-serverId="@trafficServerId"
+                   asp-route-username="@Model.UserName"
+                   class="btn btn-outline-info btn-sm"
+                   title="فتح مراقبة الترافك وتركيز جلسة هذا المشترك">
+                    <i class="fas fa-chart-area"></i> فحص ترافك المشترك
+                </a>
+            }
+            @if (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator"))
+            {
+                <a asp-route="networkManager-clients"
+                   asp-route-action="ContractTemplateSettings"
+                   class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-file-alt"></i> إعدادات العقد
+                </a>
+                <a asp-route="networkManager-clients"
+                   asp-route-action="MembershipContract"
+                   asp-route-id="@Model.Id"
+                   target="_blank"
+                   class="btn btn-outline-dark btn-sm">
+                    <i class="fas fa-print"></i> طباعة عقد الانضمام
+                </a>
+            }
+            @if (User.IsInRole("SystemAdministrator"))
+            {
+                <a asp-action="RenewSubscription" asp-route-id="@Model.Id" class="btn btn-success btn-sm">
+                    <i class="fas fa-sync-alt"></i> تجديد الاشتراك
+                </a>
+            }
+            @if (isClientOnly && Model.Profile != null)
+            {
+                var profile = Model.Profile!;
+                var basePrice = profile.Price;
+                var vatPercentage = profile.VATPercentage;
+                var vatAmount = basePrice * (vatPercentage / 100m);
+                var priceWithVat = basePrice + vatAmount;
+                var canSelfRenew = Model.Balance >= priceWithVat;
+                if (canSelfRenew)
+                {
+                    var confirmMsg =
+                        "سيتم خصم " + priceWithVat.ToString("N0") + " ل.س من رصيد محفظتك وتجديد الاشتراك لمدة شهر. " +
+                        "(الأساسي: " + basePrice.ToString("N0") + " + الضريبة " + vatPercentage.ToString("N2") + "%: " + vatAmount.ToString("N0") + "). متابعة؟";
+                    <form method="post" action="@Url.Action("SelfRenewSubscription", "Clients", new { id = Model.Id })" class="d-inline"
+                          data-radatik-confirm
+                          data-confirm-title="تجديد الاشتراك من المحفظة"
+                          data-confirm-message="@confirmMsg"
+                          data-confirm-client="@(Model.Name ?? Model.UserName)"
+                          data-confirm-amount="@priceWithVat.ToString("N0") ل.س"
+                          data-confirm-label="تجديد شهر">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-success btn-sm">
+                            <i class="fas fa-sync-alt"></i> تجديد الاشتراك من المحفظة
+                        </button>
+                    </form>
+                }
+            }
+            @if (canEditClient || User.IsInRole("SystemAdministrator") || User.IsInRole("NetworkAdministrator") || User.IsInRole("Employee"))
+            {
+                <a asp-area="@RadaTik.Navigation.TenantAreaRoutes.CurrentArea(ViewContext)" asp-controller="Clients" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">
+                    <i class="fas fa-edit"></i> تعديل
+                </a>
+            }
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-right"></i> العودة للقائمة
+            </a>
+        </div>
+    </div>
 
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.SID)</dt>
-                    <dd class="col-sm-8">@Html.DisplayFor(model => model.SID)</dd>
+    @if (ViewBag.RenewalBlockedMessage != null)
+    {
+        <div class="alert alert-warning">
+            <i class="fas fa-triangle-exclamation"></i>
+            @ViewBag.RenewalBlockedMessage
+        </div>
+    }
+    @if (TempData["Info"] != null)
+    {
+        <div class="alert alert-info">
+            <i class="fas fa-circle-info"></i>
+            @TempData["Info"]
+        </div>
+    }
 
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.PhoneNumber)</dt>
-                    <dd class="col-sm-8">
-                        <i class="fas fa-phone text-info"></i>
-                        @Html.DisplayFor(model => model.PhoneNumber)
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <section class="detail-section">
+                <h2 class="detail-section-title"><i class="fas fa-id-card"></i> الهوية والاتصال</h2>
+                <dl class="detail-kv">
+                    <dt>@Html.DisplayNameFor(model => model.Name)</dt>
+                    <dd>@Dash(Model.Name)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.SID)</dt>
+                    <dd>@Dash(Model.SID)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.PhoneNumber)</dt>
+                    <dd>
+                        @if (!string.IsNullOrWhiteSpace(Model.PhoneNumber))
+                        {
+                            <i class="fas fa-phone text-info"></i>
+                            @Model.PhoneNumber
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
                     </dd>
-
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.Occupation)</dt>
-                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Occupation) ? "—" : Model.Occupation)</dd>
-
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.Workplace)</dt>
-                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Workplace) ? "—" : Model.Workplace)</dd>
-
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.CreatedDate)</dt>
-                    <dd class="col-sm-8">@Html.DisplayFor(model => model.CreatedDate)</dd>
-
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.AccountExpirationDate)</dt>
-                    <dd class="col-sm-8">
+                    <dt>@Html.DisplayNameFor(model => model.Occupation)</dt>
+                    <dd>@Dash(Model.Occupation)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.Workplace)</dt>
+                    <dd>@Dash(Model.Workplace)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.CreatedDate)</dt>
+                    <dd>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
+                    <dt>@Html.DisplayNameFor(model => model.AccountExpirationDate)</dt>
+                    <dd>
                         @if (Model.AccountExpirationDate.HasValue)
                         {
                             var expirationDate = Model.AccountExpirationDate.Value;
                             var isExpired = expirationDate < DateTime.Now;
                             var isExpiringSoon = expirationDate <= DateTime.Now.AddDays(7) && expirationDate >= DateTime.Now;
-                            
-                            <span class="badge @(isExpired ? "bg-danger" : isExpiringSoon ? "bg-warning" : "bg-success")">
+                            <span class="badge @(isExpired ? "bg-danger" : isExpiringSoon ? "bg-warning text-dark" : "bg-success")">
                                 <i class="fas fa-calendar-alt"></i> @expirationDate.ToString("yyyy/MM/dd")
                             </span>
                             @if (isExpired)
                             {
-                                <span class="text-danger">(منتهي الصلاحية)</span>
+                                <span class="text-danger ms-1">(منتهي الصلاحية)</span>
                             }
                             else if (isExpiringSoon)
                             {
-                                <span class="text-warning">(ينتهي قريباً)</span>
+                                <span class="text-warning ms-1">(ينتهي قريباً)</span>
                             }
                         }
                         else
@@ -143,31 +221,8 @@
                             <span class="text-muted">غير محدد</span>
                         }
                     </dd>
-
-                    <dt class="col-sm-4">الحالة</dt>
-                    <dd class="col-sm-8">
-                        @if (Model.IsActive)
-                        {
-                            <span class="badge bg-success">
-                                <i class="fas fa-check"></i> مفعل
-                            </span>
-                        }
-                        else if (isPendingApproval)
-                        {
-                            <span class="badge bg-warning text-dark">
-                                <i class="fas fa-hourglass-half"></i> بانتظار موافقة المدير
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-danger">
-                                <i class="fas fa-times"></i> معطل
-                            </span>
-                        }
-                    </dd>
-
-                    <dt class="col-sm-4">التمييز</dt>
-                    <dd class="col-sm-8">
+                    <dt>التمييز</dt>
+                    <dd>
                         @if (Model.IsVip)
                         {
                             <span class="badge clients-vip-badge">
@@ -189,32 +244,67 @@
                         }
                     </dd>
                 </dl>
-            </div>
-        </div>
-    </div>
+            </section>
 
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header bg-info text-white">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-wifi"></i> بيانات الاتصال
-                </h5>
-            </div>
-            <div class="card-body">
-                <dl class="row">
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.UserName)</dt>
-                    <dd class="col-sm-8">
-                        <code>@Html.DisplayFor(model => model.UserName)</code>
+            <section class="detail-section">
+                <h2 class="detail-section-title"><i class="fas fa-home"></i> السكن والموقع</h2>
+                <dl class="detail-kv">
+                    <dt>@Html.DisplayNameFor(model => model.ResidenceAddress)</dt>
+                    <dd>@Dash(Model.ResidenceAddress)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.Building)</dt>
+                    <dd>@Dash(Model.Building)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.Floor)</dt>
+                    <dd>@Dash(Model.Floor)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.Apartment)</dt>
+                    <dd>@Dash(Model.Apartment)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.PowerSource)</dt>
+                    <dd>@Dash(Model.PowerSource)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.SecondaryPowerSource)</dt>
+                    <dd>@Dash(Model.SecondaryPowerSource)</dd>
+                    <dt>الإحداثيات</dt>
+                    <dd>
+                        @if (hasSavedCoords)
+                        {
+                            <code>@Model.Latitude!.Value.ToString("0.######", CultureInfo.InvariantCulture), @Model.Longitude!.Value.ToString("0.######", CultureInfo.InvariantCulture)</code>
+                        }
+                        else
+                        {
+                            <span class="text-muted">غير محددة</span>
+                        }
+                    </dd>
+                </dl>
+                @if (hasSavedCoords)
+                {
+                    <div id="clientDetailsMap" class="detail-map mt-3" aria-label="خريطة موقع المشترك"></div>
+                }
+                else
+                {
+                    <div class="detail-map-empty mt-3">
+                        <div>
+                            <i class="fas fa-map-marker-alt mb-2 d-block"></i>
+                            لم يُحفظ موقع على الخريطة بعد. يمكن تحديده من صفحة التعديل.
+                        </div>
+                    </div>
+                }
+            </section>
+        </div>
+
+        <div class="col-lg-5">
+            <section class="detail-section">
+                <h2 class="detail-section-title"><i class="fas fa-wifi"></i> الخدمة والشبكة</h2>
+                <dl class="detail-kv">
+                    <dt>@Html.DisplayNameFor(model => model.UserName)</dt>
+                    <dd>
+                        <code>@Dash(Model.UserName)</code>
                         @if (Model.HasMultiServerPresence || Model.IsCrossServerDuplicate)
                         {
-                            <span class="badge bg-info text-dark ms-2" title="حساب PPPoE على أكثر من سيرفر — محفظة وبوابة واحدة">
+                            <span class="badge bg-info text-dark ms-1" title="حساب PPPoE على أكثر من سيرفر — محفظة وبوابة واحدة">
                                 <i class="fas fa-network-wired"></i> متعدد السيرفرات
                             </span>
                         }
                     </dd>
-
-                    <dt class="col-sm-4">السيرفر الفعّال</dt>
-                    <dd class="col-sm-8">
+                    <dt>السيرفر الفعّال</dt>
+                    <dd>
                         @{
                             var activeName = Model.ActiveServingServer?.Name
                                 ?? (Model.ActiveServingServerId == Model.MikroTikServerId ? Model.MikroTikServer?.Name : null)
@@ -237,14 +327,11 @@
                             <span class="badge bg-info text-dark ms-1">احتياطي: @p.MikroTikServer!.Name</span>
                         }
                     </dd>
-
-                    <dt class="col-sm-4">البروفايل</dt>
-                    <dd class="col-sm-8">
+                    <dt>البروفايل</dt>
+                    <dd>
                         @if (Model.Profile != null)
                         {
-                            <span class="badge bg-secondary">
-                                @Model.Profile.Name - @Model.Profile.DownloadSpeedDisplay
-                            </span>
+                            <span class="badge bg-secondary">@Model.Profile.Name - @Model.Profile.DownloadSpeedDisplay</span>
                         }
                         else if (!string.IsNullOrEmpty(Model.ProfileName))
                         {
@@ -255,9 +342,8 @@
                             <span class="text-muted">غير محدد</span>
                         }
                     </dd>
-
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.Receiver)</dt>
-                    <dd class="col-sm-8">
+                    <dt>@Html.DisplayNameFor(model => model.Receiver)</dt>
+                    <dd>
                         @if (Model.Receiver != null)
                         {
                             <span class="badge bg-info">@Model.Receiver.Name</span>
@@ -267,322 +353,624 @@
                             <span class="text-muted">غير محدد</span>
                         }
                     </dd>
-
-                    <dt class="col-sm-4">@Html.DisplayNameFor(model => model.Balance)</dt>
-                    <dd class="col-sm-8"><strong class="text-success">@Model.Balance.ToString("N0") ل.س</strong></dd>
+                    <dt>@Html.DisplayNameFor(model => model.Balance)</dt>
+                    <dd><span class="detail-balance">@Model.Balance.ToString("N0") @currencySymbol</span></dd>
+                    <dt>@Html.DisplayNameFor(model => model.AccountCurrency)</dt>
+                    <dd>@currencySymbol</dd>
+                    <dt>@Html.DisplayNameFor(model => model.Service)</dt>
+                    <dd>@Dash(Model.Service)</dd>
+                    <dt>@Html.DisplayNameFor(model => model.Address)</dt>
+                    <dd>
+                        @if (!string.IsNullOrEmpty(Model.Address))
+                        {
+                            <code>@Model.Address</code>
+                        }
+                        else
+                        {
+                            <span class="text-muted">غير محدد</span>
+                        }
+                    </dd>
+                    <dt>@Html.DisplayNameFor(model => model.ConnectionStatus)</dt>
+                    <dd>
+                        @if (isPendingApproval)
+                        {
+                            <span class="badge bg-warning text-dark">
+                                <i class="fas fa-user-clock"></i> قيد الاعتماد
+                            </span>
+                        }
+                        else
+                        {
+                            @Dash(Model.ConnectionStatus)
+                        }
+                    </dd>
+                    <dt>@Html.DisplayNameFor(model => model.MikroTikServer)</dt>
+                    <dd>
+                        @if (Model.MikroTikServer != null)
+                        {
+                            <span class="badge bg-success">@Model.MikroTikServer.Host</span>
+                            @if (!string.IsNullOrWhiteSpace(Model.MikroTikServer.Name))
+                            {
+                                <span class="text-muted ms-1">(@Model.MikroTikServer.Name)</span>
+                            }
+                        }
+                        else
+                        {
+                            <span class="text-muted">غير محدد</span>
+                        }
+                    </dd>
+                    @if (!string.IsNullOrEmpty(Model.MacAddress))
+                    {
+                        <dt>@Html.DisplayNameFor(model => model.MacAddress)</dt>
+                        <dd><code>@Model.MacAddress</code></dd>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.Uptime))
+                    {
+                        <dt>@Html.DisplayNameFor(model => model.Uptime)</dt>
+                        <dd><small class="text-muted">@Model.Uptime</small></dd>
+                    }
                 </dl>
-            </div>
+            </section>
         </div>
     </div>
-</div>
 
-<partial name="_ClientNationalIdCard" model="new RadaTik.ViewModels.Clients.ClientNationalIdCardViewModel
-{
-    ClientId = Model.Id,
-    FrontPath = Model.NationalIdFrontPath,
-    BackPath = Model.NationalIdBackPath,
-    CanUpload = canEditClient && !isClientOnly
-}" />
-
-@if (ViewBag.IsClientOnly != true)
-{
-    <partial name="_SubscriberFaultDiagnosis" model="Model" />
-}
-
-@if (User.IsInRole("SystemAdministrator") || User.IsInRole("NetworkAdministrator"))
-{
-    var recentTopUps = ViewBag.RecentTopUps as IEnumerable<RadaTik.Models.ClientTopUpTransaction> ?? Enumerable.Empty<RadaTik.Models.ClientTopUpTransaction>();
-    <div class="row mt-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header bg-success text-white">
-                    <h5 class="card-title mb-0">
-                        <i class="fas fa-coins"></i> تبويب تغذية الرصيد
-                    </h5>
-                    <small>يمكن تغذية الرصيد من مدير النظام أو مدير الشبكة</small>
+    @if (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator"))
+    {
+        <section class="client-pw-vault" id="clientPasswordRevealPanel" data-client-id="@Model.Id" aria-label="كلمات مرور المشترك">
+            <div class="client-pw-vault__head">
+                <div class="client-pw-vault__title">
+                    <div class="client-pw-vault__icon" aria-hidden="true">
+                        <i class="fas fa-key"></i>
+                    </div>
+                    <div>
+                        <h5>كلمات مرور المشترك</h5>
+                        <p>
+                            مقارنة سريعة بين كلمة سر النظام المحفوظة في Radatik وكلمة سر السيرفر على MikroTik.
+                            الإظهار محمي بكلمة مرور مدير الشركة، ولا تُحمَّل القيم مع الصفحة.
+                        </p>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <form asp-action="TopUpBalance" method="post" class="row g-2 align-items-end mb-4">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="id" value="@Model.Id" />
-                        <div class="col-md-2">
-                            <label class="form-label">المبلغ (ل.س)</label>
-                            <input type="number" name="amount" class="form-control" min="0.01" step="0.01" required placeholder="0" />
+                <div class="client-pw-vault__actions">
+                    <button type="button" class="btn btn-light" id="btnRevealClientPasswords"
+                            data-bs-toggle="modal" data-bs-target="#revealPasswordsModal">
+                        <i class="fas fa-shield-alt"></i> إظهار بعد التحقق
+                    </button>
+                    <button type="button" class="btn btn-outline-light d-none" id="btnHideClientPasswords">
+                        <i class="fas fa-eye-slash"></i> إخفاء فوراً
+                    </button>
+                </div>
+            </div>
+            <div class="client-pw-vault__body">
+                <div class="client-pw-vault__grid">
+                    <article class="client-pw-tile" id="systemPasswordTile">
+                        <div class="client-pw-tile__meta">
+                            <div class="client-pw-tile__label">
+                                <i class="fas fa-database"></i>
+                                <span>كلمة سر النظام</span>
+                            </div>
+                            <span class="client-pw-chip client-pw-chip--locked" id="systemPasswordStateChip">مخفية</span>
                         </div>
-                        <div class="col-md-3">
-                            <label class="form-label">ملاحظات (اختياري)</label>
-                            <input type="text" name="notes" class="form-control" placeholder="ملاحظات" />
-                        </div>
-                        <div class="col-md-2">
-                            <button type="submit" class="btn btn-success w-100" onclick="return confirm('تأكيد تغذية الرصيد؟');">
-                                <i class="fas fa-plus-circle"></i> تغذية الرصيد
+                        <p class="client-pw-tile__hint">القيمة المحفوظة في قاعدة بيانات التطبيق لهذا المشترك.</p>
+                        <div class="client-pw-tile__value-row">
+                            <code id="systemPasswordMasked" class="client-pw-value">••••••••</code>
+                            <button type="button" class="btn btn-outline-secondary d-none" id="btnCopySystemPassword" title="نسخ كلمة سر النظام">
+                                <i class="fas fa-copy"></i>
                             </button>
                         </div>
-                    </form>
-                    @if (Model.IsVip)
-                    {
-                        <form asp-action="GiftVipBalance" method="post" class="row g-2 align-items-end mb-4 p-3 border rounded bg-light">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@Model.Id" />
-                            <div class="col-12">
-                                <div class="fw-semibold mb-1"><i class="fas fa-gift text-warning"></i> هدية مالية للمشترك المميز</div>
-                                <div class="small text-muted mb-2">يُحوَّل المبلغ من محفظة الشركة إلى محفظة المشترك.</div>
+                    </article>
+
+                    <article class="client-pw-tile client-pw-tile--server" id="mikrotikPasswordTile">
+                        <div class="client-pw-tile__meta">
+                            <div class="client-pw-tile__label">
+                                <i class="fas fa-server"></i>
+                                <span>كلمة سر السيرفر</span>
                             </div>
-                            <div class="col-md-2">
-                                <label class="form-label">المبلغ (ل.س)</label>
-                                <input type="number" name="amount" class="form-control" min="0.01" step="0.01" required placeholder="0" />
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">ملاحظة (اختياري)</label>
-                                <input type="text" name="notes" class="form-control" placeholder="مناسبة الهدية" />
-                            </div>
-                            <div class="col-md-2">
-                                <button type="submit" class="btn btn-warning w-100" onclick="return confirm('تأكيد منح هدية VIP من محفظة الشركة؟');">
-                                    <i class="fas fa-gift"></i> منح هدية
-                                </button>
-                            </div>
-                        </form>
-                    }
-                    @if (recentTopUps.Any())
-                    {
-                        <h6 class="mb-2">آخر عمليات التغذية</h6>
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead><tr><th>التاريخ</th><th>المبلغ</th><th>المصدر</th><th>بواسطة</th></tr></thead>
-                                <tbody>
-                                    @foreach (var t in recentTopUps)
-                                    {
-                                        <tr>
-                                            <td>@t.CreatedAt.ToString("yyyy/MM/dd HH:mm")</td>
-                                            <td>+@t.Amount.ToString("N0") ل.س</td>
-                                            <td>@(t.SourceType == RadaTik.Models.ClientTopUpSource.SystemAdmin ? "مدير النظام" : t.SourceType == RadaTik.Models.ClientTopUpSource.NetworkManager ? "مدير الشبكة" : "نقطة التحصيل")</td>
-                                            <td>@(t.CreatedByUser?.UserName ?? "—")</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
+                            <span class="client-pw-chip client-pw-chip--locked" id="mikrotikPasswordStateChip">مخفية</span>
                         </div>
-                    }
+                        <p class="client-pw-tile__hint">تُقرأ مباشرة من حساب PPPoE على MikroTik عند التحقق.</p>
+                        <div class="client-pw-tile__value-row">
+                            <code id="mikrotikPasswordMasked" class="client-pw-value">••••••••</code>
+                            <button type="button" class="btn btn-outline-secondary d-none" id="btnCopyMikroTikPassword" title="نسخ كلمة سر السيرفر">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </article>
                 </div>
-            </div>
-        </div>
-    </div>
-}
 
-@if (!isClientOnly && canEditClient)
-{
-    var installationDate = Model.CreatedDate;
-    <div class="row">
-        <div class="col-12">
-            <div class="card mb-4">
-                <div class="card-header bg-secondary text-white">
-                    <h5 class="card-title mb-0">
-                        <i class="fas fa-hard-hat"></i> موعد التركيب
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted small mb-3">
-                        موعد التركيب مرتبط تلقائياً بتاريخ إضافة العميل (قاعدة البيانات/المزامنة مع MikroTik)، ولا يتم تعديله يدوياً.
-                    </p>
-                    <p class="mb-0">
-                        موعد التركيب الحالي:
-                        <strong>@installationDate.ToString("yyyy/MM/dd HH:mm")</strong>
-                    </p>
+                <div class="client-pw-vault__status" id="passwordRevealStatusRow">
+                    <span class="client-pw-chip client-pw-chip--locked" id="passwordRevealStatus">
+                        <i class="fas fa-lock"></i> بانتظار تحقق مدير الشركة
+                    </span>
+                    <span class="client-pw-chip client-pw-chip--info d-none" id="passwordMatchChip"></span>
                 </div>
             </div>
-        </div>
-    </div>
-}
+        </section>
+    }
 
-<div class="row">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-header bg-secondary text-white">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-server"></i> معلومات الاتصال
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-3">
-                        <dl>
-                            <dt>@Html.DisplayNameFor(model => model.Service)</dt>
-                            <dd>@Html.DisplayFor(model => model.Service)</dd>
-                        </dl>
-                    </div>
-                    <div class="col-md-3">
-                        <dl>
-                            <dt>@Html.DisplayNameFor(model => model.Address)</dt>
-                            <dd>
-                                @if (!string.IsNullOrEmpty(Model.Address))
-                                {
-                                    <span class="badge bg-primary">@Model.Address</span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted">غير محدد</span>
-                                }
-                            </dd>
-                        </dl>
-                    </div>
-                    <div class="col-md-3">
-                        <dl>
-                            <dt>@Html.DisplayNameFor(model => model.ConnectionStatus)</dt>
-                            <dd>
-                                @if (isPendingApproval)
-                                {
-                                    <span class="badge bg-warning text-dark">
-                                        <i class="fas fa-user-clock"></i> قيد الاعتماد
-                                    </span>
-                                }
-                                else
-                                {
-                                    @Html.DisplayFor(model => model.ConnectionStatus)
-                                }
-                            </dd>
-                        </dl>
-                    </div>
-                    <div class="col-md-3">
-                        <dl>
-                            <dt>@Html.DisplayNameFor(model => model.MikroTikServer)</dt>
-                            <dd>
-                                @if (Model.MikroTikServer != null)
-                                {
-                                    <span class="badge bg-success">@Model.MikroTikServer.Host</span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted">غير محدد</span>
-                                }
-                            </dd>
-                        </dl>
-                    </div>
+    <partial name="_ClientNationalIdCard" model="new RadaTik.ViewModels.Clients.ClientNationalIdCardViewModel
+    {
+        ClientId = Model.Id,
+        FrontPath = Model.NationalIdFrontPath,
+        BackPath = Model.NationalIdBackPath,
+        CanUpload = canEditClient && !isClientOnly
+    }" />
+
+    @if (ViewBag.IsClientOnly != true)
+    {
+        <partial name="_SubscriberFaultDiagnosis" model="Model" />
+    }
+
+    @if (User.IsInRole("SystemAdministrator") || User.IsInRole("NetworkAdministrator"))
+    {
+        var recentTopUps = ViewBag.RecentTopUps as IEnumerable<RadaTik.Models.ClientTopUpTransaction> ?? Enumerable.Empty<RadaTik.Models.ClientTopUpTransaction>();
+        <section class="detail-section">
+            <h2 class="detail-section-title"><i class="fas fa-coins"></i> تغذية الرصيد</h2>
+            <p class="text-muted small mb-3">يمكن تغذية الرصيد من مدير النظام أو مدير الشبكة.</p>
+            <form asp-action="TopUpBalance" method="post" class="row g-2 align-items-end mb-4"
+                  data-radatik-confirm
+                  data-confirm-title="تغذية رصيد المشترك"
+                  data-confirm-message="سيُضاف المبلغ إلى محفظة المشترك."
+                  data-confirm-client="@(Model.Name ?? Model.UserName)"
+                  data-confirm-amount-from="amount"
+                  data-confirm-amount-unit="@currencySymbol"
+                  data-confirm-label="تغذية الرصيد"
+                  data-confirm-danger="true">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div class="col-md-2">
+                    <label class="form-label">المبلغ (@currencySymbol)</label>
+                    <input type="number" name="amount" class="form-control" min="0.01" step="0.01" required placeholder="0" />
                 </div>
-                @if (!string.IsNullOrEmpty(Model.Uptime))
+                <div class="col-md-3">
+                    <label class="form-label">ملاحظات (اختياري)</label>
+                    <input type="text" name="notes" class="form-control" placeholder="ملاحظات" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="fas fa-plus-circle"></i> تغذية الرصيد
+                    </button>
+                </div>
+            </form>
+            @if (Model.IsVip)
+            {
+                <form asp-action="GiftVipBalance" method="post" class="row g-2 align-items-end mb-4 p-3 border rounded" style="background: rgba(15,118,110,0.04);"
+                      data-radatik-confirm
+                      data-confirm-title="هدية VIP"
+                      data-confirm-message="يُحوَّل المبلغ من محفظة الشركة إلى محفظة المشترك."
+                      data-confirm-client="@(Model.Name ?? Model.UserName)"
+                      data-confirm-amount-from="amount"
+                      data-confirm-amount-unit="@currencySymbol"
+                      data-confirm-label="منح الهدية"
+                      data-confirm-danger="true">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div class="col-12">
+                        <div class="fw-semibold mb-1"><i class="fas fa-gift text-warning"></i> هدية مالية للمشترك المميز</div>
+                        <div class="small text-muted mb-2">يُحوَّل المبلغ من محفظة الشركة إلى محفظة المشترك.</div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">المبلغ (@currencySymbol)</label>
+                        <input type="number" name="amount" class="form-control" min="0.01" step="0.01" required placeholder="0" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">ملاحظة (اختياري)</label>
+                        <input type="text" name="notes" class="form-control" placeholder="مناسبة الهدية" />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-warning w-100">
+                            <i class="fas fa-gift"></i> منح هدية
+                        </button>
+                    </div>
+                </form>
+            }
+            @if (recentTopUps.Any())
+            {
+                <h6 class="mb-2">آخر عمليات التغذية</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>التاريخ</th><th>المبلغ</th><th>المصدر</th><th>بواسطة</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in recentTopUps)
+                            {
+                                <tr>
+                                    <td>@t.CreatedAt.ToString("yyyy/MM/dd HH:mm")</td>
+                                    <td>+@t.Amount.ToString("N0") @currencySymbol</td>
+                                    <td>@(t.SourceType == RadaTik.Models.ClientTopUpSource.SystemAdmin ? "مدير النظام" : t.SourceType == RadaTik.Models.ClientTopUpSource.NetworkManager ? "مدير الشبكة" : "نقطة التحصيل")</td>
+                                    <td>@(t.CreatedByUser?.UserName ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+
+    @if (!isClientOnly && canEditClient)
+    {
+        var installationDate = Model.ScheduledInstallationDate ?? Model.CreatedDate;
+        <section class="detail-section">
+            <h2 class="detail-section-title"><i class="fas fa-hard-hat"></i> موعد التركيب</h2>
+            <p class="text-muted small mb-3">
+                حدّد موعد زيارة التركيب. إن لم يُحدد، يُستخدم تاريخ إضافة العميل كاحتياطي في لوحة مهام الموظف.
+            </p>
+            <p class="mb-3">
+                الموعد المعتمد حالياً:
+                <strong>@installationDate.ToString("yyyy/MM/dd HH:mm")</strong>
+                @if (!Model.ScheduledInstallationDate.HasValue)
                 {
-                    <div class="row mt-2">
-                        <div class="col-12">
-                            <dl>
-                                <dt>@Html.DisplayNameFor(model => model.Uptime)</dt>
-                                <dd><small class="text-muted">@Model.Uptime</small></dd>
-                            </dl>
-                        </div>
+                    <span class="badge bg-secondary ms-1">من تاريخ الإضافة</span>
+                }
+            </p>
+            <form asp-controller="Clients" asp-action="SetScheduledInstallationDate" method="post" class="row g-2 align-items-end">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div class="col-md-4">
+                    <label class="form-label" for="scheduledInstallationDate">موعد التركيب</label>
+                    <input type="datetime-local"
+                           class="form-control"
+                           id="scheduledInstallationDate"
+                           name="scheduledInstallationDate"
+                           value="@(Model.ScheduledInstallationDate?.ToString("yyyy-MM-ddTHH:mm"))" />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">حفظ الموعد</button>
+                </div>
+                @if (Model.ScheduledInstallationDate.HasValue)
+                {
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-outline-secondary" name="scheduledInstallationDate" value="">مسح الموعد</button>
                     </div>
                 }
-                @if (!string.IsNullOrEmpty(Model.MacAddress))
+            </form>
+        </section>
+    }
+
+    @if (ViewBag.MikroTikInfo != null && User.IsInRole("NetworkAdministrator"))
+    {
+        <section class="detail-section">
+            <h2 class="detail-section-title"><i class="fas fa-sync-alt"></i> معلومات المايكروتك المباشرة</h2>
+            <dl class="detail-kv detail-kv--compact">
+                <dt>اسم المستخدم</dt>
+                <dd><code>@ViewBag.MikroTikInfo.UserName</code></dd>
+                <dt>الحالة</dt>
+                <dd><span class="badge bg-success">@ViewBag.MikroTikInfo.ConnectionStatus</span></dd>
+            </dl>
+        </section>
+    }
+
+    @if (ViewBag.MikroTikError != null)
+    {
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle"></i>
+            @ViewBag.MikroTikError
+        </div>
+    }
+
+    @if (Model.MikroTikServerId.HasValue && canManageAccountOps)
+    {
+        <section class="detail-section detail-section--ops">
+            <h2 class="detail-section-title"><i class="fas fa-cogs"></i> إدارة الحساب</h2>
+            <div class="detail-actions-row">
+                @if (canSyncMikroTik)
                 {
-                    <div class="row mt-2">
-                        <div class="col-12">
-                            <dl>
-                                <dt>@Html.DisplayNameFor(model => model.MacAddress)</dt>
-                                <dd><code>@Model.MacAddress</code></dd>
-                            </dl>
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- قسم معلومات المايكروتك - حصراً لمدير الشركة -->
-@if (ViewBag.MikroTikInfo != null && User.IsInRole("NetworkAdministrator"))
-{
-    <div class="row mt-4">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header bg-success text-white">
-                    <h5 class="card-title mb-0">
-                        <i class="fas fa-sync-alt"></i> معلومات المايكروتك المباشرة
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <strong>اسم المستخدم:</strong>
-                            <code>@ViewBag.MikroTikInfo.UserName</code>
-                        </div>
-                        <div class="col-md-6">
-                            <strong>الحالة:</strong>
-                            <span class="badge bg-success">@ViewBag.MikroTikInfo.ConnectionStatus</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-}
-
-@if (ViewBag.MikroTikError != null)
-{
-    <div class="alert alert-warning mt-3">
-        <i class="fas fa-exclamation-triangle"></i>
-        @ViewBag.MikroTikError
-    </div>
-}
-
-<!-- قسم إدارة الحساب (MikroTik) - حصراً لمدير الشركة -->
-@if (Model.MikroTikServerId.HasValue && User.IsInRole("NetworkAdministrator"))
-{
-    <div class="mt-4">
-        <div class="card">
-            <div class="card-header bg-warning text-dark">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-cogs"></i> إدارة الحساب
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="btn-group" role="group">
-                    <form asp-action="SyncWithMikroTik" method="post" class="d-inline">
+                    <form asp-action="SyncWithMikroTik" method="post" class="d-inline"
+                          data-radatik-confirm
+                          data-confirm-title="مزامنة مع MikroTik"
+                          data-confirm-message="سيتم إضافة المشترك إلى MikroTik إن لم يكن موجوداً، أو تحديث كلمة المرور والبروفايل من بيانات النظام."
+                          data-confirm-client="@(Model.Name ?? Model.UserName)"
+                          data-confirm-mikrotik="@(Model.MikroTikServer?.Name ?? "غير محدد")"
+                          data-confirm-label="مزامنة">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@Model.Id" />
                         <input type="hidden" name="returnTo" value="details" />
-                        <button type="submit" class="btn btn-outline-info"
-                                onclick="return confirm('سيتم إضافة المشترك إلى MikroTik إن لم يكن موجوداً، أو تحديث كلمة المرور والبروفايل (السرعة) من بيانات النظام. متابعة؟');">
-                            <i class="fas fa-cloud-upload-alt"></i> مزامنة مع مايكروتك (إضافة إلى مايكروتك)
+                        <button type="submit" class="btn btn-outline-info btn-sm">
+                            <i class="fas fa-cloud-upload-alt"></i> مزامنة مع مايكروتك
                         </button>
                     </form>
-                    @if (hasFailoverPresence && (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator")))
-                    {
-                        <form asp-action="EndFailover" method="post" class="d-inline ms-1">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@Model.Id" />
-                            <input type="hidden" name="removeStandbyAccounts" value="true" />
-                            <button type="submit" class="btn btn-outline-primary"
-                                    onclick="return confirm('إعادة السيرفر الفعّال إلى البرج الأساسي وحذف الحسابات الاحتياطية من MikroTik؟');">
-                                <i class="fas fa-undo"></i> إنهاء النسخ الاحتياطي
-                            </button>
-                        </form>
-                    }
+                }
+                @if (hasFailoverPresence && (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator")))
+                {
+                    <form asp-action="EndFailover" method="post" class="d-inline"
+                          data-radatik-confirm
+                          data-confirm-title="إنهاء النسخ الاحتياطي"
+                          data-confirm-message="سيعود السيرفر الفعّال إلى البرج الأساسي وتُحذف الحسابات الاحتياطية من MikroTik."
+                          data-confirm-client="@(Model.Name ?? Model.UserName)"
+                          data-confirm-mikrotik="@(Model.MikroTikServer?.Name ?? "غير محدد")"
+                          data-confirm-label="إنهاء النسخ"
+                          data-confirm-danger="true">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <input type="hidden" name="removeStandbyAccounts" value="true" />
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-undo"></i> إنهاء النسخ الاحتياطي
+                        </button>
+                    </form>
+                }
+                @if (User.IsInRole("NetworkAdministrator") && Model.IsActive)
+                {
+                    <form asp-action="Freeze" method="post" class="d-inline"
+                          data-radatik-confirm
+                          data-confirm-title="تجميد الحساب"
+                          data-confirm-message="سيتم تجميد الحساب وقطع الاتصال النشط على MikroTik."
+                          data-confirm-client="@(Model.Name ?? Model.UserName)"
+                          data-confirm-mikrotik="@(Model.MikroTikServer?.Name ?? "غير محدد")"
+                          data-confirm-label="تجميد"
+                          data-confirm-danger="true">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-warning btn-sm">
+                            <i class="fas fa-pause"></i> تجميد الحساب
+                        </button>
+                    </form>
+                }
+                else if (User.IsInRole("NetworkAdministrator"))
+                {
+                    <form asp-action="Unfreeze" method="post" class="d-inline"
+                          data-radatik-confirm
+                          data-confirm-title="تفعيل الحساب"
+                          data-confirm-message="سيتم تفعيل الحساب على MikroTik."
+                          data-confirm-client="@(Model.Name ?? Model.UserName)"
+                          data-confirm-mikrotik="@(Model.MikroTikServer?.Name ?? "غير محدد")"
+                          data-confirm-label="تفعيل">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-success btn-sm">
+                            <i class="fas fa-play"></i> تفعيل الحساب
+                        </button>
+                    </form>
+                }
+            </div>
+        </section>
+    }
+</div>
 
-                    @if (Model.IsActive)
-                    {
-                        <form asp-action="Freeze" method="post" class="d-inline">
-                            <input type="hidden" name="id" value="@Model.Id" />
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline-warning" onclick="return confirm('هل أنت متأكد من تجميد الحساب؟ سيتم قطع الاتصال النشط أيضاً.');">
-                                <i class="fas fa-pause"></i> تجميد الحساب
-                            </button>
-                        </form>
-                    }
-                    else
-                    {
-                        <form asp-action="Unfreeze" method="post" class="d-inline">
-                            <input type="hidden" name="id" value="@Model.Id" />
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline-success" onclick="return confirm('هل أنت متأكد من تفعيل الحساب؟');">
-                                <i class="fas fa-play"></i> تفعيل الحساب
-                            </button>
-                        </form>
-                    }
+@if (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator"))
+{
+    <div class="modal fade client-pw-modal" id="revealPasswordsModal" tabindex="-1" aria-labelledby="revealPasswordsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="revealPasswordsModalLabel">
+                        <i class="fas fa-shield-alt text-success me-1"></i> تحقق مدير الشركة
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="client-pw-modal__note">
+                        <i class="fas fa-user-shield mt-1"></i>
+                        <div>
+                            أدخل كلمة مرور حسابك كمدير شركة لإظهار كلمة سر النظام وكلمة سر السيرفر لهذا المشترك فقط.
+                        </div>
+                    </div>
+                    <form id="revealPasswordsForm">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label for="adminPasswordForReveal" class="form-label fw-semibold">كلمة مرور مدير الشركة</label>
+                            <input type="password" class="form-control" id="adminPasswordForReveal" name="adminPassword"
+                                   autocomplete="current-password" required placeholder="••••••••" />
+                        </div>
+                        <div id="revealPasswordsError" class="alert alert-danger d-none py-2" role="alert"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="button" class="btn btn-success" id="btnConfirmRevealPasswords">
+                        <i class="fas fa-unlock"></i> إظهار كلمات المرور
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 }
 
-<div class="mt-3">
-    <a asp-action="Index" class="btn btn-secondary">
-        <i class="fas fa-arrow-right"></i> العودة للقائمة
-    </a>
-</div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/client-details.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/client-details-passwords.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script>
+        window.ClientDetailsPage = {
+            hasSavedCoords: @(hasSavedCoords ? "true" : "false"),
+            initLat: @initLat.ToString(CultureInfo.InvariantCulture),
+            initLng: @initLng.ToString(CultureInfo.InvariantCulture)
+        };
+    </script>
+    <script src="~/js/client-details.js" asp-append-version="true"></script>
+    @if (User.IsInRole("NetworkAdministrator") || User.IsInRole("SystemAdministrator"))
+    {
+        <script>
+            (function () {
+                const panel = document.getElementById('clientPasswordRevealPanel');
+                if (!panel) return;
+
+                const clientId = panel.getAttribute('data-client-id');
+                const form = document.getElementById('revealPasswordsForm');
+                const adminInput = document.getElementById('adminPasswordForReveal');
+                const errorBox = document.getElementById('revealPasswordsError');
+                const statusEl = document.getElementById('passwordRevealStatus');
+                const matchChip = document.getElementById('passwordMatchChip');
+                const systemEl = document.getElementById('systemPasswordMasked');
+                const mtEl = document.getElementById('mikrotikPasswordMasked');
+                const systemTile = document.getElementById('systemPasswordTile');
+                const mtTile = document.getElementById('mikrotikPasswordTile');
+                const systemStateChip = document.getElementById('systemPasswordStateChip');
+                const mtStateChip = document.getElementById('mikrotikPasswordStateChip');
+                const copySystemBtn = document.getElementById('btnCopySystemPassword');
+                const copyMtBtn = document.getElementById('btnCopyMikroTikPassword');
+                const hideBtn = document.getElementById('btnHideClientPasswords');
+                const confirmBtn = document.getElementById('btnConfirmRevealPasswords');
+                const modalEl = document.getElementById('revealPasswordsModal');
+
+                let revealedSystem = '';
+                let revealedMt = '';
+
+                function setChip(el, text, kind) {
+                    if (!el) return;
+                    el.className = 'client-pw-chip client-pw-chip--' + kind;
+                    el.innerHTML = text;
+                }
+
+                function setError(msg) {
+                    if (!msg) {
+                        errorBox.classList.add('d-none');
+                        errorBox.textContent = '';
+                        return;
+                    }
+                    errorBox.textContent = msg;
+                    errorBox.classList.remove('d-none');
+                }
+
+                function setValue(el, value, available) {
+                    el.classList.toggle('is-empty', !available);
+                    el.textContent = available ? value : 'غير متوفرة';
+                }
+
+                function hidePasswords() {
+                    revealedSystem = '';
+                    revealedMt = '';
+                    systemEl.textContent = '••••••••';
+                    mtEl.textContent = '••••••••';
+                    systemEl.classList.remove('is-empty');
+                    mtEl.classList.remove('is-empty');
+                    systemTile.classList.remove('is-revealed');
+                    mtTile.classList.remove('is-revealed');
+                    copySystemBtn.classList.add('d-none');
+                    copyMtBtn.classList.add('d-none');
+                    hideBtn.classList.add('d-none');
+                    matchChip.classList.add('d-none');
+                    matchChip.textContent = '';
+                    setChip(systemStateChip, 'مخفية', 'locked');
+                    setChip(mtStateChip, 'مخفية', 'locked');
+                    setChip(statusEl, '<i class="fas fa-lock"></i> بانتظار تحقق مدير الشركة', 'locked');
+                }
+
+                function showPasswords(data) {
+                    revealedSystem = data.systemPasswordAvailable ? (data.systemPassword || '') : '';
+                    revealedMt = data.mikrotikPasswordAvailable ? (data.mikrotikPassword || '') : '';
+
+                    setValue(systemEl, revealedSystem, !!data.systemPasswordAvailable);
+                    setValue(mtEl, revealedMt, !!data.mikrotikPasswordAvailable);
+
+                    systemTile.classList.toggle('is-revealed', !!data.systemPasswordAvailable);
+                    mtTile.classList.toggle('is-revealed', !!data.mikrotikPasswordAvailable);
+
+                    copySystemBtn.classList.toggle('d-none', !data.systemPasswordAvailable);
+                    copyMtBtn.classList.toggle('d-none', !data.mikrotikPasswordAvailable);
+                    hideBtn.classList.remove('d-none');
+
+                    setChip(
+                        systemStateChip,
+                        data.systemPasswordAvailable ? '<i class="fas fa-eye"></i> ظاهرة' : 'غير متوفرة',
+                        data.systemPasswordAvailable ? 'ok' : 'warn');
+                    setChip(
+                        mtStateChip,
+                        data.mikrotikPasswordAvailable ? '<i class="fas fa-eye"></i> ظاهرة' : 'غير متوفرة',
+                        data.mikrotikPasswordAvailable ? 'ok' : 'warn');
+
+                    if (data.systemPasswordAvailable && data.mikrotikPasswordAvailable) {
+                        const same = revealedSystem === revealedMt;
+                        matchChip.classList.remove('d-none');
+                        setChip(
+                            matchChip,
+                            same
+                                ? '<i class="fas fa-check-circle"></i> الكلمتان متطابقتان'
+                                : '<i class="fas fa-exclamation-triangle"></i> الكلمتان مختلفتان',
+                            same ? 'ok' : 'warn');
+                    } else {
+                        matchChip.classList.add('d-none');
+                    }
+
+                    if (data.mikrotikError) {
+                        setChip(statusEl, '<i class="fas fa-exclamation-circle"></i> ' + data.mikrotikError, 'warn');
+                    } else {
+                        setChip(statusEl, '<i class="fas fa-shield-alt"></i> تم الإظهار بعد تحقق مدير الشركة', 'ok');
+                    }
+                }
+
+                async function copyText(btn, value) {
+                    if (!value) return;
+                    try {
+                        await navigator.clipboard.writeText(value);
+                    } catch (_) {
+                        const ta = document.createElement('textarea');
+                        ta.value = value;
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        ta.remove();
+                    }
+                    const original = btn.innerHTML;
+                    btn.innerHTML = '<i class="fas fa-check"></i>';
+                    btn.classList.add('btn-success');
+                    btn.classList.remove('btn-outline-secondary');
+                    setTimeout(function () {
+                        btn.innerHTML = original;
+                        btn.classList.remove('btn-success');
+                        btn.classList.add('btn-outline-secondary');
+                    }, 1200);
+                }
+
+                hideBtn.addEventListener('click', hidePasswords);
+                copySystemBtn.addEventListener('click', function () { copyText(copySystemBtn, revealedSystem); });
+                copyMtBtn.addEventListener('click', function () { copyText(copyMtBtn, revealedMt); });
+
+                if (modalEl) {
+                    modalEl.addEventListener('shown.bs.modal', function () {
+                        setError('');
+                        adminInput.value = '';
+                        adminInput.focus();
+                    });
+                }
+
+                confirmBtn.addEventListener('click', async function () {
+                    setError('');
+                    const password = (adminInput.value || '').trim();
+                    if (!password) {
+                        setError('أدخل كلمة مرور مدير الشركة.');
+                        return;
+                    }
+
+                    const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+                    const body = new URLSearchParams();
+                    body.set('id', clientId);
+                    body.set('adminPassword', password);
+                    body.set('__RequestVerificationToken', token);
+
+                    confirmBtn.disabled = true;
+                    confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> جاري التحقق...';
+                    try {
+                        const res = await fetch('@Url.Action("RevealPasswords", "Clients")', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                                'RequestVerificationToken': token
+                            },
+                            body: body.toString()
+                        });
+                        const data = await res.json();
+                        if (!data.success) {
+                            setError(data.message || 'تعذر إظهار كلمات المرور.');
+                            return;
+                        }
+
+                        showPasswords(data);
+                        const modal = bootstrap.Modal.getInstance(modalEl);
+                        if (modal) modal.hide();
+                        adminInput.value = '';
+                    } catch (err) {
+                        setError('حدث خطأ أثناء الاتصال بالخادم.');
+                    } finally {
+                        confirmBtn.disabled = false;
+                        confirmBtn.innerHTML = '<i class="fas fa-unlock"></i> إظهار كلمات المرور';
+                    }
+                });
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    confirmBtn.click();
+                });
+            })();
+        </script>
+    }
+}

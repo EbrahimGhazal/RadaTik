@@ -11,7 +11,7 @@ public sealed class ClientInstallationTaskRulesTests
     {
         DateTime today = new(2026, 8, 26);
         Assert.False(ClientInstallationTaskRules.CountsAsPendingInstallation(
-            createdDate: today,
+            dueDate: today,
             referenceDate: today,
             hasOpenInitialSetupInvoice: false));
     }
@@ -21,7 +21,7 @@ public sealed class ClientInstallationTaskRulesTests
     {
         DateTime today = new(2026, 8, 26);
         Assert.True(ClientInstallationTaskRules.CountsAsPendingInstallation(
-            createdDate: today.AddDays(-2),
+            dueDate: today.AddDays(-2),
             referenceDate: today,
             hasOpenInitialSetupInvoice: true));
     }

@@ -13,15 +13,18 @@
     <title>فاتورة شراء #@Model.Id</title>
     <style>
         body { font-family: Tahoma, sans-serif; margin: 24px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-        th, td { border: 1px solid #ccc; padding: 6px; text-align: right; }
+        table { display: table; width: 100%; border-collapse: collapse; table-layout: auto; margin-top: 16px; }
+        thead { display: table-header-group; }
+        tbody { display: table-row-group; }
+        tr { display: table-row; }
+        th, td { display: table-cell; width: auto; box-sizing: border-box; border: 1px solid #ccc; padding: 6px; text-align: right; white-space: normal; word-break: break-word; }
         th { background: #f0f4f8; }
         .no-print { margin-bottom: 12px; }
         @@media print { .no-print { display: none; } }
     </style>
 </head>
 <body>
-    <div class="no-print"><button type="button" onclick="window.print()">طباعة / PDF</button></div>
+    <div class="no-print"><button type="button" data-print-page="print">طباعة / PDF</button></div>
     <h1>فاتورة شراء مواد #@Model.Id</h1>
     <p>@companyName — @printDate @(Model.IsCancelled ? "(ملغاة)" : "")</p>
     <p>التاريخ: @Model.InvoiceDate.ToString("yyyy-MM-dd") | المورد: @(Model.SupplierName ?? "—") | الإجمالي: @SyrianCurrencyHelper.FormatNew(Model.TotalAmount) ل.س | @(Model.IsPaid ? "مدفوعة" : "غير مدفوعة")</p>
@@ -44,5 +47,6 @@
         }
         </tbody>
     </table>
+    <partial name="_PrintStampSignature" />
 </body>
 </html>

@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using RadaTik.Helpers;
 using RadaTik.Models;
+using RadaTik.Security;
 using tik4net;
 
 namespace RadaTik.Services.MikroTik;
@@ -14,37 +15,91 @@ public sealed class MikroTikConnectionSupport(ILogger<MikroTikConnectionSupport>
     /// <summary>مهلة استقبال ردود API بالمللي ثانية.</summary>
     public const int DefaultReceiveTimeoutMs = 8_000;
 
-    /// <summary>مهلة TCP قصيرة لمسار قراءة /ppp/active.</summary>
-    public const int QuickConnectTimeoutMs = 3_000;
+    /// <summary>
+    /// مهلة TCP لمسار قراءة /ppp/active.
+    /// DDNS/NAT يحتاج مهلة أطول؛ قصيرة جداً تُظهر «غير متصل» رغم وجود جلسات في WinBox.
+    /// </summary>
+    public const int QuickConnectTimeoutMs = 12_000;
 
-    /// <summary>مهلة إرسال قصيرة لمسار قراءة الجلسات.</summary>
-    public const int QuickSendTimeoutMs = 4_000;
+    /// <summary>مهلة إرسال لمسار قراءة الجلسات الحية.</summary>
+    public const int QuickSendTimeoutMs = 12_000;
 
-    /// <summary>مهلة استقبال قصيرة لمسار قراءة الجلسات.</summary>
-    public const int QuickReceiveTimeoutMs = 4_000;
+    /// <summary>مهلة استقبال لمسار قراءة الجلسات الحية.</summary>
+    public const int QuickReceiveTimeoutMs = 12_000;
 
-    /// <summary>سقف انتظار قراءة راوتر واحد بما فيها فتح الاتصال.</summary>
-    public const int QuickReadDeadlineMs = 5_000;
+    /// <summary>سقف انتظار قراءة راوتر واحد بما فيها فتح الاتصال (خلفية فقط).</summary>
+    public const int QuickReadDeadlineMs = 25_000;
+
+    /// <summary>
+    /// سقف عملية إضافة/تحديث مشترك تفاعلي عبر API (قبل مهلة Cloudflare/~100s).
+    /// يمنع تعليق خيط الطلب إلى ما لا نهاية عند بطء الراوتر.
+    /// </summary>
+    public const int InteractiveProvisionDeadlineMs = 35_000;
 
     /// <summary>عدد محاولات فتح الاتصال للعمليات التفاعلية (إضافة/مزامنة).</summary>
     public const int DefaultConnectRetries = 2;
+
+    /// <summary>مهلة TCP لتعديل المشترك على الراوتر. أطول من قراءة الخلفية لأن مهلة 12 ثانية كانت تُسقط الحفظ.</summary>
+    public const int InteractiveConnectTimeoutMs = 18_000;
+
+    /// <summary>محاولات فتح الاتصال عند حفظ تعديل المشترك على MikroTik.</summary>
+    public const int InteractiveConnectRetries = 3;
 
     private readonly ILogger<MikroTikConnectionSupport> _logger = logger;
 
     public ITikConnection CreateQuickReadConnection(MikroTikServer server)
     {
-        if (!TryReachTcp(server.Host, server.Port, QuickConnectTimeoutMs))
-        {
-            throw new TimeoutException(
-                $"تعذر الوصول إلى {server.Host}:{server.Port} خلال {QuickConnectTimeoutMs}ms");
-        }
-
+        // بدون فحص TCP منفصل: كان يفشل على DDNS رغم أن CreateConnectionWithRetry ينجح.
+        // محاولتان: انقطاع NAT شائع على مسار /ppp/active.
         return CreateConnectionWithRetry(
             server,
-            maxRetries: 1,
+            maxRetries: 2,
             verifyWithResourcePrint: false,
             sendTimeoutMs: QuickSendTimeoutMs,
             receiveTimeoutMs: QuickReceiveTimeoutMs);
+    }
+
+    /// <summary>
+    /// اتصال مراقبة الترافك: مهلات قابلة للضبط، بدون /system/resource/print، ومحاولات قليلة.
+    /// </summary>
+    public ITikConnection CreateTrafficMonitoringConnection(
+        MikroTikServer server,
+        int sendTimeoutMs = DefaultSendTimeoutMs,
+        int receiveTimeoutMs = DefaultReceiveTimeoutMs,
+        int maxRetries = 1)
+    {
+        sendTimeoutMs = Math.Clamp(sendTimeoutMs, 1_000, 60_000);
+        receiveTimeoutMs = Math.Clamp(receiveTimeoutMs, 1_000, 60_000);
+        maxRetries = Math.Clamp(maxRetries, 1, 3);
+        return CreateConnectionWithRetry(
+            server,
+            maxRetries: maxRetries,
+            verifyWithResourcePrint: false,
+            sendTimeoutMs: sendTimeoutMs,
+            receiveTimeoutMs: receiveTimeoutMs);
+    }
+
+    public static TikConnectionType ResolveConnectionType(MikroTikServer server)
+    {
+        if (server.UseApiSsl || server.Port == 8729)
+        {
+            return TikConnectionType.ApiSsl;
+        }
+
+        return TikConnectionType.Api;
+    }
+
+    /// <summary>
+    /// API-SSL على المنفذ الافتراضي 8729. تفعيل الخيار مع بقاء 8728 يحوّل المنفذ حتى لا تُفتح TLS على منفذ API النصّي.
+    /// </summary>
+    public static int ResolveApiPort(MikroTikServer server)
+    {
+        if (ResolveConnectionType(server) == TikConnectionType.ApiSsl && server.Port == 8728)
+        {
+            return 8729;
+        }
+
+        return server.Port;
     }
 
     public static bool TryReachTcp(string host, int port, int timeoutMs)
@@ -72,7 +127,8 @@ public sealed class MikroTikConnectionSupport(ILogger<MikroTikConnectionSupport>
         int maxRetries = DefaultConnectRetries,
         bool verifyWithResourcePrint = true,
         int sendTimeoutMs = DefaultSendTimeoutMs,
-        int receiveTimeoutMs = DefaultReceiveTimeoutMs)
+        int receiveTimeoutMs = DefaultReceiveTimeoutMs,
+        int? tcpTimeoutMs = null)
     {
         if (maxRetries < 1)
         {
@@ -89,11 +145,11 @@ public sealed class MikroTikConnectionSupport(ILogger<MikroTikConnectionSupport>
                 _logger.LogInformation(
                     "محاولة الاتصال بالخادم {Host}:{Port} ({Attempt}/{Max})",
                     server.Host,
-                    server.Port,
+                    ResolveApiPort(server),
                     attempt,
                     maxRetries);
 
-                connection = OpenConnectionWithTimeouts(server, sendTimeoutMs, receiveTimeoutMs);
+                connection = OpenConnectionWithTimeouts(server, sendTimeoutMs, receiveTimeoutMs, tcpTimeoutMs);
 
                 if (verifyWithResourcePrint)
                 {
@@ -140,7 +196,7 @@ public sealed class MikroTikConnectionSupport(ILogger<MikroTikConnectionSupport>
         }
 
         throw new InvalidOperationException(
-            $"فشل الاتصال بالخادم {server.Host}:{server.Port} بعد {maxRetries} محاولات (تحقق من API/الجدار الناري).",
+            $"فشل الاتصال بالخادم {server.Host}:{ResolveApiPort(server)} بعد {maxRetries} محاولات (تحقق من API/الجدار الناري).",
             lastException);
     }
 
@@ -191,12 +247,31 @@ public sealed class MikroTikConnectionSupport(ILogger<MikroTikConnectionSupport>
     private static ITikConnection OpenConnectionWithTimeouts(
         MikroTikServer server,
         int sendTimeoutMs = DefaultSendTimeoutMs,
-        int receiveTimeoutMs = DefaultReceiveTimeoutMs)
+        int receiveTimeoutMs = DefaultReceiveTimeoutMs,
+        int? tcpTimeoutMs = null)
     {
-        ITikConnection connection = ConnectionFactory.CreateConnection(TikConnectionType.Api);
+        // دائماً نص صريح: لا ترسل enc:: إلى MikroTik حتى لو تجاوز التحويل في EF.
+        string user = SensitiveDataProtector.ToPlaintext(server.User) ?? server.User;
+        string? pass = SensitiveDataProtector.ToPlaintext(server.Pass);
+        if (string.IsNullOrEmpty(pass))
+        {
+            throw new InvalidOperationException(
+                $"كلمة مرور API فارغة أو غير قابلة للفك للخادم {server.Host}:{server.Port}.");
+        }
+
+        // مهلة TCP صريحة قبل Open: Send/Receive وحدهما لا تحدّان انتظار connect على راوتر غير متاح.
+        int port = ResolveApiPort(server);
+        int connectTimeoutMs = tcpTimeoutMs is > 0 ? tcpTimeoutMs.Value : QuickConnectTimeoutMs;
+        if (!TryReachTcp(server.Host, port, connectTimeoutMs))
+        {
+            throw new TimeoutException(
+                $"تعذر فتح منفذ TCP إلى {server.Host}:{port} خلال {connectTimeoutMs}ms.");
+        }
+
+        ITikConnection connection = ConnectionFactory.CreateConnection(ResolveConnectionType(server));
         connection.SendTimeout = sendTimeoutMs;
         connection.ReceiveTimeout = receiveTimeoutMs;
-        connection.Open(server.Host, server.Port, server.User, server.Pass);
+        connection.Open(server.Host, port, user, pass);
         return connection;
     }
 

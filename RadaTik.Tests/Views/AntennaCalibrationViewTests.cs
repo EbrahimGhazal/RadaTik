@@ -40,12 +40,10 @@ public sealed class AntennaCalibrationViewTests
     [Fact]
     public void Sidebars_LinkToCalibration()
     {
-        string admin = File.ReadAllText(Find("Areas", "CompanyAdmin", "Views", "Shared", "_SidebarNavSections.cshtml"));
-        string emp = File.ReadAllText(Find("Areas", "CompanyEmployee", "Views", "Shared", "_Sidebar.cshtml"));
-        Assert.Contains("networkManager-calibration", admin);
-        Assert.Contains("معايرة الهوائي", admin);
-        Assert.Contains("employee-calibration", emp);
-        Assert.Contains("معايرة الهوائي", emp);
+        string catalog = File.ReadAllText(Find("Navigation", "CompanySidebarCatalog.cs"));
+        Assert.Contains("networkManager-calibration", catalog);
+        Assert.Contains("employee-calibration", catalog);
+        Assert.Contains("معايرة الهوائي", catalog);
     }
 
     private static string Read(params string[] parts) =>

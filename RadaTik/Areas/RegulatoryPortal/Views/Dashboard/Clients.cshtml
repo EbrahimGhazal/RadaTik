@@ -1,0 +1,31 @@
+@model IReadOnlyList<RadaTik.Services.Regulatory.RegulatoryPortalClientRow>
+@{
+    ViewData["Title"] = "المشتركون";
+}
+<div class="container-fluid py-3">
+    <h1 class="h4 mb-3"><i class="fas fa-users"></i> @ViewData["Title"] <span class="text-muted">(@Model.Count)</span></h1>
+    <a href="/regulatory/dashboard" class="btn btn-sm btn-outline-secondary mb-3">العودة</a>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>#</th><th>الاسم</th><th>المستخدم</th><th>SID</th><th>الهاتف</th><th>العنوان</th><th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td>@c.Id</td>
+                    <td>@(c.Name ?? "—")</td>
+                    <td>@(c.UserName ?? "—")</td>
+                    <td>@(c.Sid ?? "—")</td>
+                    <td>@(c.Phone ?? "—")</td>
+                    <td>@(c.Address ?? "—")</td>
+                    <td>@(c.IsActive ? "نشط" : "موقوف")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

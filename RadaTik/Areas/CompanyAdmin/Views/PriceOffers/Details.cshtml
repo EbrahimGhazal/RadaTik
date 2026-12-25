@@ -1,0 +1,259 @@
+@model RadaTik.Services.PriceOffers.PriceOfferDetailsPageModel
+@using RadaTik.Models
+@using RadaTik.Services.PriceOffers
+@{
+    var o = Model.Offer;
+    var t = Model.Template;
+    string statusClass = o.Status switch
+    {
+        CompanyPriceOfferStatus.Active => "is-active",
+        CompanyPriceOfferStatus.Closed => "is-closed",
+        _ => "is-draft"
+    };
+}
+
+<link rel="stylesheet" href="~/css/company-price-offers.css" asp-append-version="true" />
+
+<div class="price-offers-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-tags"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@o.Title</h1>
+                <p class="sys-hero-subtitle mb-0">@t.TitleAr · @PriceOfferScenarioCatalog.ActionModeAr(Model.EffectiveAction)</p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <span class="price-offer-status @statusClass">@PriceOfferScenarioCatalog.StatusAr(o.Status)</span>
+            <a class="sys-hero-chip" asp-route="networkManager-price-offers" asp-route-action="Index">
+                <i class="fas fa-list"></i> كل العروض
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success py-2 mb-3">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 mb-3">@TempData["Error"]</div>
+    }
+
+    <section class="price-offer-form__panel mb-3">
+        <h2>صورة العرض للمشترك</h2>
+        <div class="d-flex flex-wrap gap-3 align-items-start">
+            @if (!string.IsNullOrWhiteSpace(o.ImagePath))
+            {
+                <img src="@o.ImagePath" alt="@o.Title" style="max-width:220px;border-radius:12px;border:1px solid #ddd;" />
+            }
+            else
+            {
+                <p class="text-muted mb-0">لا توجد صورة بعد. أضف صورة لتسهيل فهم العرض لدى المشترك.</p>
+            }
+            <form asp-route="networkManager-price-offers"
+                  asp-route-action="UploadImage"
+                  method="post"
+                  enctype="multipart/form-data"
+                  class="d-flex flex-column gap-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@o.Id" />
+                <input type="file" name="offerImage" accept="image/png,image/jpeg,image/webp,image/gif" required />
+                <button type="submit" class="btn btn-sm btn-outline-primary">رفع / استبدال الصورة</button>
+            </form>
+        </div>
+    </section>
+
+    <div class="price-offer-meta">
+        <div class="price-offer-meta__item">
+            <span>المدة</span>
+            <strong>@(o.StartsOn?.ToString("yyyy-MM-dd") ?? "—") → @(o.EndsOn?.ToString("yyyy-MM-dd") ?? "—")</strong>
+        </div>
+        <div class="price-offer-meta__item">
+            <span>نسبة / مبلغ / سعر</span>
+            <strong>
+                @if (o.DiscountPercent.HasValue) { <text>@o.DiscountPercent.Value.ToString("0.##")%</text> }
+                @if (o.FixedAmountSyp.HasValue) { <text> · @o.FixedAmountSyp.Value.ToString("N0") ل.س</text> }
+                @if (o.UnifiedPriceSyp.HasValue) { <text> · سعر @o.UnifiedPriceSyp.Value.ToString("N0")</text> }
+                @if (o.UsePercentPriceCut) { <text> · تخفيض نسبي</text> }
+                @if (o.ApplyToAllClients) { <text> · كل الشبكة</text> }
+                @if (!o.DiscountPercent.HasValue && !o.FixedAmountSyp.HasValue && !o.UnifiedPriceSyp.HasValue) { <text>—</text> }
+            </strong>
+        </div>
+        <div class="price-offer-meta__item">
+            <span>الأتمتة</span>
+            <strong>
+                @(o.AutoApplyToNewSubscribers ? "تطبيق على الجدد" : "—")
+                @(o.AutoCloseRestorePrices ? " · استرجاع أسعار" : "")
+                @(o.AutoCloseUnsetVip ? " · إلغاء VIP" : "")
+            </strong>
+        </div>
+        <div class="price-offer-meta__item">
+            <span>السبب</span>
+            <strong>@(o.Reason ?? "—")</strong>
+        </div>
+        <div class="price-offer-meta__item">
+            <span>النتيجة</span>
+            <strong>@(o.ResultSummary ?? "—")</strong>
+        </div>
+    </div>
+
+    @{
+        var impact = Model.Impact;
+    }
+    <section class="price-offer-form__panel mb-3">
+        <h2>أثر العرض @(impact.IsActiveWindow ? "(نافذة نشطة)" : "")</h2>
+        <div class="price-offer-meta">
+            <div class="price-offer-meta__item">
+                <span>الفترة</span>
+                <strong>
+                    @(impact.WindowStart?.ToString("yyyy-MM-dd") ?? "—")
+                    →
+                    @(impact.WindowEnd?.ToString("yyyy-MM-dd") ?? "—")
+                </strong>
+            </div>
+            <div class="price-offer-meta__item">
+                <span>مشتركون جدد</span>
+                <strong>@impact.NewClientsInWindow</strong>
+            </div>
+            <div class="price-offer-meta__item">
+                <span>تجديدات</span>
+                <strong>@impact.RenewalsInWindow</strong>
+            </div>
+            <div class="price-offer-meta__item">
+                <span>عمليات شحن</span>
+                <strong>@impact.TopUpCount · @impact.TopUpTotalSyp.ToString("N0") ل.س</strong>
+            </div>
+            <div class="price-offer-meta__item">
+                <span>VIP ضمن المستهدفين</span>
+                <strong>@impact.VipAmongTargeted</strong>
+            </div>
+            <div class="price-offer-meta__item">
+                <span>باقات لمسها العرض</span>
+                <strong>@impact.ProfilesTouched</strong>
+            </div>
+            <div class="price-offer-meta__item">
+                <span>مشاهدات المشتركين</span>
+                <strong>@impact.ConfirmedByClients مؤكَّد / @impact.SeenByClients إجمالي</strong>
+            </div>
+        </div>
+    </section>
+
+    <section class="price-offer-form__panel mb-3">
+        <h2>خطوات السيناريو</h2>
+        <ol class="mb-0 pe-3">
+            @foreach (string step in t.StepsAr)
+            {
+                <li class="mb-1">@step</li>
+            }
+        </ol>
+    </section>
+
+    @if (o.ApplyToAllClients)
+    {
+        <div class="alert alert-secondary py-2 mb-3">النطاق: جميع مشتركي الشبكة عند التطبيق.</div>
+    }
+    else if (Model.SelectedClients.Count > 0)
+    {
+        <section class="price-offer-form__panel mb-3">
+            <h2>المشتركون (@Model.SelectedClients.Count)</h2>
+            <ul class="mb-0">
+                @foreach (var c in Model.SelectedClients.Take(40))
+                {
+                    <li>
+                        @c.DisplayName
+                        @(!string.IsNullOrWhiteSpace(c.ProfileName) ? " · " + c.ProfileName : "")
+                        @(c.AccountExpirationDate.HasValue ? " · ينتهي " + c.AccountExpirationDate.Value.ToString("yyyy-MM-dd") : "")
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (Model.SelectedProfiles.Count > 0)
+    {
+        <section class="price-offer-form__panel mb-3">
+            <h2>الباقات (@Model.SelectedProfiles.Count)</h2>
+            <ul class="mb-0">
+                @foreach (var p in Model.SelectedProfiles)
+                {
+                    <li>@p.Name — @p.Price.ToString("N0") ل.س</li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(o.SocialTopic))
+    {
+        <section class="price-offer-form__panel mb-3">
+            <h2>المنشور</h2>
+            <p class="mb-1"><strong>@o.SocialTopic</strong></p>
+            <p class="mb-0 text-muted">@(o.SocialDetail ?? "")</p>
+            @if (o.SocialPostId.HasValue)
+            {
+                <p class="small mt-2 mb-0">مسودة منشور #@o.SocialPostId</p>
+            }
+        </section>
+    }
+
+    <div class="price-offer-actions">
+        @if (o.Status == CompanyPriceOfferStatus.Draft)
+        {
+            <form asp-route="networkManager-price-offers" asp-route-action="Apply" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@o.Id" />
+                <button type="submit" class="btn btn-primary"
+                        onclick="return confirm('تطبيق العرض الآن على الشبكة الحالية؟');">
+                    تطبيق العرض
+                </button>
+            </form>
+        }
+
+        @if (o.Status != CompanyPriceOfferStatus.Closed)
+        {
+            <form asp-route="networkManager-price-offers" asp-route-action="Hide" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@o.Id" />
+                <button type="submit" class="btn btn-outline-secondary"
+                        onclick="return confirm('إخفاء العرض عن المشتركين؟');">
+                    <i class="fas fa-eye-slash"></i> إخفاء عن المشتركين
+                </button>
+            </form>
+            <form asp-route="networkManager-price-offers" asp-route-action="Close" method="post" class="d-flex flex-wrap gap-2 align-items-center">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@o.Id" />
+                @if (!string.IsNullOrWhiteSpace(o.PreviousProfilePricesJson))
+                {
+                    <label class="small mb-0">
+                        <input type="checkbox" name="restoreProfilePrices" value="true" checked />
+                        استرجاع أسعار الباقات
+                    </label>
+                }
+                else
+                {
+                    <input type="hidden" name="restoreProfilePrices" value="false" />
+                }
+                @if ((Model.ClientIds.Count > 0 || o.ApplyToAllClients) && Model.EffectiveAction == CompanyPriceOfferPrimaryAction.VipDiscount)
+                {
+                    <label class="small mb-0">
+                        <input type="checkbox" name="unsetVip" value="true" />
+                        إلغاء VIP للمستهدفين
+                    </label>
+                }
+                <button type="submit" class="btn btn-outline-warning"
+                        onclick="return confirm('إغلاق العرض الآن؟');">
+                    إغلاق العرض
+                </button>
+            </form>
+        }
+
+        <form asp-route="networkManager-price-offers" asp-route-action="Delete" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@o.Id" />
+            <button type="submit" class="btn btn-outline-danger"
+                    onclick="return confirm('حذف نهائي؟ يُرفض إن وُجد مشتركون مدفوعون. الحجوزات غير المدفوعة تُلغى مع إشعار.');">
+                <i class="fas fa-trash"></i> حذف
+            </button>
+        </form>
+    </div>
+</div>

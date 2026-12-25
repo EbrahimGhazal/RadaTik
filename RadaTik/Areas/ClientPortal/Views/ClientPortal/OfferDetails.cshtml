@@ -1,0 +1,205 @@
+@model RadaTik.Services.PriceOffers.ClientPriceOfferDetailPage
+@using RadaTik.Helpers
+@using RadaTik.Models
+@{
+    ViewData["Title"] = Model.Card.Title;
+    ViewBag.PageHeroIcon = "fas fa-tags";
+    ViewBag.PageHeroBackUrl = Url.RouteUrl("clientPortal-actions", new { action = "Offers" });
+    ViewBag.PageHeroBackText = "كل العروض";
+    var card = Model.Card;
+    decimal? displayDue = Model.QuotedAmountDue ?? Model.AmountDue;
+}
+
+<link rel="stylesheet" href="~/css/client-price-offers.css" asp-append-version="true" />
+
+<div class="radtk-page--clientportal-offer-details client-offer-details">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <article class="client-offer-details__card">
+        <div class="client-offer-details__media">
+            @if (!string.IsNullOrWhiteSpace(card.ImageUrl))
+            {
+                <img src="@card.ImageUrl" alt="@card.Title" />
+            }
+            else
+            {
+                <div class="client-offer-tile__placeholder is-large" aria-hidden="true">
+                    <i class="fas fa-tags"></i>
+                </div>
+            }
+        </div>
+
+        <div class="client-offer-details__body">
+            <div class="client-offer-card__eyebrow">@card.ScenarioTitleAr · @Model.PhaseAr</div>
+            <h1>@card.Title</h1>
+            <p>@card.SummaryAr</p>
+            <p><strong>الميزة:</strong> @card.BenefitAr</p>
+            <p class="client-offer-details__phase">@Model.PhaseHintAr</p>
+            <div class="client-offer-card__meta">
+                المدة: @(card.StartsOn?.ToString("yyyy-MM-dd") ?? "الآن") → @(card.EndsOn?.ToString("yyyy-MM-dd") ?? "حتى إشعار آخر")
+            </div>
+
+            <div class="client-offer-details__quote">
+                <div><span>رصيد محفظتك</span><strong>@CurrencyHelper.FormatAmount(Model.WalletBalance, Model.Currency)</strong></div>
+                @if (displayDue.HasValue)
+                {
+                    <div>
+                        <span>@(Model.QuotedAmountDue.HasValue ? "المبلغ الملتقط — سعر العرض (ثابت)" : "المطلوب عند التفعيل — سعر العرض")</span>
+                        <strong>@CurrencyHelper.FormatAmount(displayDue.Value, Model.Currency)</strong>
+                    </div>
+                }
+                <p class="small mb-0">@Model.AmountLabelAr</p>
+                <p class="small text-muted mb-0">هذا مبلغ العرض الترويجي، وليس بالضرورة سعر باقتك الحالي خارج الحملة.</p>
+            </div>
+
+            @if (Model.AlreadyJoined)
+            {
+                <div class="alert alert-success mb-0">
+                    تم الانضمام والخصم بنجاح@(card.JoinedAtUtc.HasValue ? $" في {card.JoinedAtUtc:yyyy-MM-dd HH:mm} UTC" : "").
+                    لن يُعاد الخصم لهذا العرض.
+                </div>
+            }
+            else if (Model.IsCancelled)
+            {
+                <div class="alert alert-secondary mb-2">
+                    أُلغي حجز الانضمام. @(Model.LastActivationError)
+                    لم يُخصم أي مبلغ.
+                </div>
+                @if (Model.CanJoin && card.IsConfirmed)
+                {
+                    <form asp-route="clientPortal-actions"
+                          asp-route-action="JoinOffer"
+                          method="post"
+                          class="client-offer-details__join"
+                          onsubmit="return confirm('إعادة الانضمام للعرض بالمبلغ الملتقط؟');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="offerId" value="@card.OfferId" />
+                        <button type="submit" class="btn btn-primary">إعادة الانضمام للعرض</button>
+                    </form>
+                }
+            }
+            else if (Model.IsScheduled)
+            {
+                <div class="alert alert-info mb-2">
+                    انضمامك <strong>مجدول مالياً</strong>.
+                    التفعيل المستهدف:
+                    @(card.ScheduledActivateOn?.ToString("yyyy-MM-dd") ?? card.StartsOn?.ToString("yyyy-MM-dd") ?? "بداية الحملة").
+                    @if (Model.QuotedAmountDue.HasValue)
+                    {
+                        <text> المبلغ الملتقط (سعر العرض): @CurrencyHelper.FormatAmount(Model.QuotedAmountDue.Value, Model.Currency).</text>
+                    }
+                    عند توفّر الرصيد يُخصم مرة واحدة فقط عبر مرجع دفع ثابت.
+                </div>
+                <p class="small text-muted mb-2">
+                    يمكنك أيضاً إكمال الانضمام بتجديد الاشتراك من <strong>نقطة التحصيل</strong> دون خصم محفظتك.
+                </p>
+                <div class="d-flex flex-wrap gap-2 mb-0">
+                    @if (Model.InsufficientBalance)
+                    {
+                        <a class="btn btn-warning" asp-route="clientPortal-actions" asp-route-action="RequestTopUp">شحن المحفظة لتسريع التفعيل</a>
+                    }
+                    @if (Model.CanCancelSchedule)
+                    {
+                        <form asp-route="clientPortal-actions"
+                              asp-route-action="CancelOfferJoin"
+                              method="post"
+                              class="d-inline"
+                              onsubmit="return confirm('إلغاء حجز الانضمام؟ لن يُخصم أي مبلغ.');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="offerId" value="@card.OfferId" />
+                            <button type="submit" class="btn btn-outline-secondary">إلغاء الحجز</button>
+                        </form>
+                    }
+                </div>
+            }
+            else if (Model.IsFailed)
+            {
+                <div class="alert alert-warning mb-2">
+                    تعذر آخر تفعيل: @(Model.LastActivationError ?? "خطأ غير محدد").
+                    يمكنك إعادة المحاولة بأمان — النظام يمنع الخصم المزدوج.
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <form asp-route="clientPortal-actions"
+                          asp-route-action="JoinOffer"
+                          method="post"
+                          class="client-offer-details__join"
+                          onsubmit="return confirm('إعادة محاولة التفعيل بالمبلغ الملتقط دون خصم مزدوج؟');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="offerId" value="@card.OfferId" />
+                        <button type="submit" class="btn btn-primary" @(Model.CanJoin ? null : "disabled")>
+                            إعادة محاولة آمنة
+                        </button>
+                    </form>
+                    @if (Model.CanCancelSchedule)
+                    {
+                        <form asp-route="clientPortal-actions"
+                              asp-route-action="CancelOfferJoin"
+                              method="post"
+                              onsubmit="return confirm('إلغاء حجز الانضمام؟ لن يُخصم أي مبلغ.');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="offerId" value="@card.OfferId" />
+                            <button type="submit" class="btn btn-outline-secondary">إلغاء الحجز</button>
+                        </form>
+                    }
+                </div>
+                @if (Model.InsufficientBalance)
+                {
+                    <a class="btn btn-sm btn-outline-warning mt-2" asp-route="clientPortal-actions" asp-route-action="RequestTopUp">أضف رصيداً</a>
+                }
+            }
+            else if (!card.IsConfirmed)
+            {
+                <form asp-route="clientPortal-actions"
+                      asp-route-action="AcknowledgeOffer"
+                      method="post"
+                      class="client-offer-card__ack">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="offerId" value="@card.OfferId" />
+                    <input type="hidden" name="returnAction" value="OfferDetails" />
+                    <label>
+                        <input type="checkbox" name="confirmed" value="true" required />
+                        <span>أؤكد أنني شاهدت العرض وفهمت أن المبلغ سيُلتقط عند الانضمام ويُخصم عند التفعيل مرة واحدة فقط.</span>
+                    </label>
+                    <button type="submit" class="btn btn-primary">تأكيد المشاهدة</button>
+                </form>
+            }
+            else
+            {
+                string confirmMsg = Model.InsufficientBalance || !card.HasStarted
+                    ? "سيتم التقاط المبلغ وحجز انضمامك ثم الخصم تلقائياً عند بداية الحملة أو توفّر الرصيد مرة واحدة فقط. متابعة؟"
+                    : "سيتم خصم المبلغ الملتقط من محفظتك الآن مرة واحدة وتفعيل العرض. متابعة؟";
+                <form asp-route="clientPortal-actions"
+                      asp-route-action="JoinOffer"
+                      method="post"
+                      class="client-offer-details__join"
+                      onsubmit="return confirm('@confirmMsg');">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="offerId" value="@card.OfferId" />
+                    <button type="submit" class="btn btn-lg btn-primary" @(Model.CanJoin ? null : "disabled")>
+                        <i class="fas fa-handshake"></i> انضم إلى العرض
+                    </button>
+                    @if (Model.InsufficientBalance)
+                    {
+                        <p class="small text-warning mt-2 mb-0">رصيدك غير كافٍ — يمكنك الانضمام الآن والحجز بالمبلغ الملتقط ثم التفعيل بعد الشحن.</p>
+                        <a class="btn btn-sm btn-outline-warning mt-2" asp-route="clientPortal-actions" asp-route-action="RequestTopUp">أضف رصيداً</a>
+                    }
+                    else if (!card.HasStarted)
+                    {
+                        <p class="small text-muted mt-2 mb-0">العرض لم يبدأ بعد — بالانضمام يُلتقط المبلغ ويُفعَّل تلقائياً في @card.StartsOn?.ToString("yyyy-MM-dd").</p>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mt-2 mb-0">بالانضمام يُخصم المبلغ مرة واحدة عبر مرجع دفع ثابت ويُمدَّد اشتراكك شهراً.</p>
+                    }
+                </form>
+            }
+        </div>
+    </article>
+</div>

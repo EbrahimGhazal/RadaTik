@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
 using RadaTik.Domain.Clients;
 using RadaTik.Domain.Common;
+using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Services.Documents;
 
@@ -65,9 +66,10 @@ public sealed class ClientContractService(
         Client client,
         ClientContractMeta meta,
         string templateBody,
-        DateTime contractDate)
+        DateTime contractDate,
+        IReadOnlyDictionary<string, string>? extras = null)
     {
-        string rendered = ContractTemplateRenderer.Render(templateBody, client, contractDate);
+        string rendered = ContractTemplateRenderer.Render(templateBody, client, contractDate, extras);
         return new ClientContractPrintViewData
         {
             ContractDate = contractDate,
@@ -80,6 +82,53 @@ public sealed class ClientContractService(
         };
     }
 
+    private async Task<Dictionary<string, string>?> BuildContractExtrasAsync(int clientId, CancellationToken ct)
+    {
+        SubscriberInstallationInvoice? invoice = await Db.SubscriberInstallationInvoices
+            .AsNoTracking()
+            .Include(i => i.Items)
+            .Where(i => i.ClientId == clientId
+                && i.Kind == SubscriberInstallationInvoiceKind.InitialSetup
+                && i.Status != SubscriberInstallationInvoiceStatus.Cancelled)
+            .OrderByDescending(i => i.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (invoice == null)
+        {
+            return null;
+        }
+
+        Dictionary<string, string> extras = new(StringComparer.Ordinal)
+        {
+            ["{{InstallationFee}}"] = string.Format(
+                System.Globalization.CultureInfo.GetCultureInfo("ar-SY"),
+                "{0:N0} ل.س",
+                invoice.TotalAmount)
+        };
+
+        if (invoice.Items is { Count: > 0 })
+        {
+            string devices = string.Join(
+                "، ",
+                invoice.Items
+                    .Where(x => !string.IsNullOrWhiteSpace(x.ItemName))
+                    .Select(x =>
+                    {
+                        string name = x.ItemName.Trim();
+                        return x.Quantity > 1 ? $"{name} × {x.Quantity:0.##}" : name;
+                    })
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .Distinct(StringComparer.Ordinal)
+                    .Take(12));
+            if (!string.IsNullOrWhiteSpace(devices))
+            {
+                extras["{{ProvidedDevices}}"] = devices;
+            }
+        }
+
+        return extras;
+    }
+
     public ClientContractTemplateSettingsViewData BuildTemplateSettingsView(
         Network network,
         ClientContractMeta meta,
@@ -87,13 +136,29 @@ public sealed class ClientContractService(
     {
         Client sampleClient = new()
         {
-            Name = "اسم مشترك تجريبي",
-            SID = "000000",
+            Name = "أحمد محمد العلي",
+            SID = "01020304050",
             UserName = "test-user",
+            PhoneNumber = "0944000000",
+            ResidenceAddress = "دمشق — المزة",
+            Building = "12",
+            Floor = "3",
             CreatedDate = DateTime.Today,
             ServiceStartDate = DateTime.Today,
             AccountExpirationDate = DateTime.Today.AddMonths(1),
-            Profile = new Profile { Name = "باقة تجريبية" },
+            NextBillingDate = DateTime.Today.AddMonths(1),
+            Profile = new Profile
+            {
+                Name = "باقة تجريبية",
+                DownloadSpeed = 10,
+                DownloadSpeedUnit = SpeedUnit.Mbps,
+                UploadSpeed = 5,
+                UploadSpeedUnit = SpeedUnit.Mbps,
+                Price = 100000m,
+                VATPercentage = 0m,
+                MinDevices = 1,
+                MaxDevices = 2
+            },
             Network = network
         };
 
@@ -101,7 +166,7 @@ public sealed class ClientContractService(
         {
             AvailableVariables = ContractTemplateRenderer.VariableLabels,
             VariableSyntaxHint = "اكتب المتغير بهذا الشكل: {{VariableName}}",
-            PreviewHtml = ContractTemplateRenderer.Render(templateBody, sampleClient, DateTime.Now),
+            PreviewHtml = ContractTemplateRenderer.Render(templateBody, sampleClient, AppClock.Now),
             ContractTitle = string.IsNullOrWhiteSpace(meta.ContractTitle)
                 ? "عقد انضمام إلى الشركة / الشبكة"
                 : meta.ContractTitle,
@@ -154,7 +219,7 @@ public sealed class ClientContractService(
 
         Client client = await scopedQuery
             .Include(c => c.Profile)
-            .Include(c => c.Network)
+            .Include(c => c.Network!).ThenInclude(n => n.ManagerUser)
             .FirstAsync(c => c.Id == clientId, ct);
 
         int contractNetworkId = client.NetworkId ?? 0;
@@ -165,7 +230,8 @@ public sealed class ClientContractService(
             ? await GetTemplateBodyAsync(contractNetworkId, ct)
             : DefaultTemplateBody;
 
-        ClientContractPrintViewData printView = BuildPrintView(client, meta, templateBody, DateTime.Now);
+        Dictionary<string, string>? extras = await BuildContractExtrasAsync(client.Id, ct);
+        ClientContractPrintViewData printView = BuildPrintView(client, meta, templateBody, AppClock.Now, extras);
         int appearanceScope = client.Network?.ParentNetworkId ?? contractNetworkId;
         if (appearanceScope > 0)
         {

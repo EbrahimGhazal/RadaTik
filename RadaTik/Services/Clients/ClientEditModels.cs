@@ -25,6 +25,9 @@ public sealed record ClientEditRequest
     /// الافتراضي إبقاء بيانات المايكروتك كما هي وحفظ التعديلات الإدارية فقط.
     /// </summary>
     public bool ApplyMikroTikChanges { get; init; }
+
+    /// <summary>موافقة صريحة عند وجود الجوال في شركة أخرى.</summary>
+    public bool AcknowledgeOtherCompanyPhone { get; init; }
 }
 
 public sealed class ClientEditOutcome

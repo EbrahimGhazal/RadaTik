@@ -18,7 +18,9 @@ public sealed class ClientMikroTikLifecycleServiceTests
         await db.SaveChangesAsync();
 
         Mock<IMikroTikPppoeUserService> mikroTik = new(MockBehavior.Strict);
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
 
         ClientOperationOutcome outcome = await sut.ToggleActiveAsync(1, 10);
 
@@ -35,7 +37,9 @@ public sealed class ClientMikroTikLifecycleServiceTests
         await db.SaveChangesAsync();
 
         Mock<IMikroTikPppoeUserService> mikroTik = new(MockBehavior.Strict);
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
 
         ClientOperationOutcome outcome = await sut.FreezeAsync(2, 10);
 
@@ -56,7 +60,9 @@ public sealed class ClientMikroTikLifecycleServiceTests
             .Setup(m => m.FreezeAccount(5, "ppp-user"))
             .ReturnsAsync(true);
 
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
         ClientOperationOutcome outcome = await sut.FreezeAsync(3, 10);
 
         Assert.True(outcome.IsSuccess);

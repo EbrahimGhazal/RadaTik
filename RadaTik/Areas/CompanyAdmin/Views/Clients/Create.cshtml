@@ -164,8 +164,9 @@ else
                         <div class="col-md-12">
                             <div class="form-group mb-3">
                                 <label asp-for="PhoneNumber" class="form-label">رقم الهاتف</label>
-                                <input asp-for="PhoneNumber" class="form-control" placeholder="أدخل رقم الهاتف" />
+                                <input asp-for="PhoneNumber" class="form-control" id="PhoneNumber" placeholder="أدخل رقم الهاتف" autocomplete="tel" />
                                 <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                                <partial name="~/Areas/CompanyAdmin/Views/Shared/_IdentityDuplicateAck.cshtml" />
                             </div>
                         </div>
                     </div>
@@ -457,6 +458,16 @@ else
                     }
                 }
             });
+
+        });
+    </script>
+    <script src="~/js/identity-duplicate-guard.js" asp-append-version="true"></script>
+    <script>
+        IdentityDuplicateGuard.init({
+            phoneInputId: 'PhoneNumber',
+            sidInputId: 'SID',
+            checkPhoneUrl: '@Url.Action("CheckPhoneDuplicate", "Clients")',
+            checkSidUrl: '@Url.Action("CheckSidDuplicate", "Clients")'
         });
     </script>
 }

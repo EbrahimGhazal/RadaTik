@@ -5,8 +5,8 @@
 (function () {
     'use strict';
 
-    function updateUnreadBadge(count) {
-        var badge = document.getElementById('clientPortalUnreadNotificationsBadge');
+    function updateBadge(elementId, count) {
+        var badge = document.getElementById(elementId);
         if (!badge) {
             return;
         }
@@ -34,13 +34,15 @@
             }
 
             var data = await response.json();
-            updateUnreadBadge(Number(data && data.count ? data.count : 0));
+            updateBadge('clientPortalUnreadNotificationsBadge', Number(data && data.count ? data.count : 0));
+            updateBadge('clientPortalOffersBadge', Number(data && data.offersUnconfirmed ? data.offersUnconfirmed : 0));
         } catch (error) {
             // Ignore transient errors and retry on next poll.
         }
     }
 
-    if (document.getElementById('clientPortalUnreadNotificationsBadge')) {
+    if (document.getElementById('clientPortalUnreadNotificationsBadge')
+        || document.getElementById('clientPortalOffersBadge')) {
         loadUnreadNotificationsCount();
         window.setInterval(loadUnreadNotificationsCount, 60000);
     }

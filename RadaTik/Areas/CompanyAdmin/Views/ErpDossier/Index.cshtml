@@ -1,0 +1,91 @@
+@using RadaTik.Services
+@{
+    ViewData["Title"] = "الأضابير الإلكترونية";
+    var companyName = ViewBag.CompanyName as string ?? "";
+    var q = ViewBag.Query as string;
+    var hits = ViewBag.Hits as IReadOnlyList<ErpDossierSearchHit> ?? Array.Empty<ErpDossierSearchHit>();
+
+    ViewBag.FinancialHeroIcon = "fas fa-folder-open";
+    ViewBag.FinancialHeroTheme = "default";
+    ViewBag.FinancialHeroSubtitle = companyName;
+    ViewBag.FinancialHeroChips = new[] { ("fas fa-sitemap", "ERP"), ("fas fa-id-card", "اضبارة") };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-dossier.css" asp-append-version="true" />
+}
+
+<div class="financial-page financial-hub-page erp-dossier-page">
+    <partial name="_FinancialSysHero" />
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-erp">
+            <i class="fas fa-arrow-right"></i> لوحة ERP
+        </a>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    <div class="card border-0 shadow-sm dossier-search-card mb-3">
+        <div class="card-body">
+            <h2 class="h6 mb-3"><i class="fas fa-search me-1"></i> بحث في الأضابير</h2>
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-8">
+                    <label class="form-label small text-muted">موظف أو مشترك (الاسم / الهاتف / اسم المستخدم / الرقم الوطني)</label>
+                    <input type="search" name="q" value="@q" class="form-control" placeholder="مثال: أحمد، 09…، user01" autofocus />
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-search"></i> بحث
+                    </button>
+                </div>
+            </form>
+            <p class="small text-muted mt-2 mb-0">
+                بدون كلمة بحث تُعرض أحدث السجلات. الاضبارة تجمع الرواتب والصيانة والتركيب وتغيير السرعة في صفحة واحدةحدة.
+            </p>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h2 class="h6 mb-0">النتائج (@hits.Count)</h2>
+        </div>
+        <div class="list-group list-group-flush">
+            @if (hits.Count == 0)
+            {
+                <div class="list-group-item dossier-empty">لا توجد نتائج مطابقة.</div>
+            }
+            else
+            {
+                @foreach (var hit in hits)
+                {
+                    string href = hit.Kind == "subscriber"
+                        ? (Url.RouteUrl("networkManager-erp-dossier-subscriber", new { id = hit.Id }) ?? "#")
+                        : (Url.RouteUrl("networkManager-erp-dossier-employee", new { userId = hit.Id }) ?? "#");
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2" href="@href">
+                        <div>
+                            <span class="badge @(hit.Kind == "subscriber" ? "text-bg-success" : "text-bg-primary") me-1">
+                                @(hit.Kind == "subscriber" ? "مشترك" : "موظف")
+                            </span>
+                            <span class="fw-semibold">@hit.Title</span>
+                            @if (!string.IsNullOrWhiteSpace(hit.Subtitle))
+                            {
+                                <div class="small text-muted">@hit.Subtitle</div>
+                            }
+                        </div>
+                        <span class="badge @(hit.IsActive ? "bg-success-subtle text-success-emphasis border" : "bg-secondary-subtle text-secondary-emphasis border")">
+                            @(hit.IsActive ? "نشط" : "موقوف")
+                        </span>
+                    </a>
+                }
+            }
+        </div>
+    </div>
+</div>

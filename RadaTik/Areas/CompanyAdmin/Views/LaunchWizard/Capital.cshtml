@@ -1,0 +1,93 @@
+@model RadaTik.Areas.CompanyAdmin.ViewModels.LaunchCapitalFormViewModel
+@using RadaTik.Models
+@using RadaTik.Services
+@using RadaTik.ViewModels.Onboarding
+@{
+    var wizard = ViewBag.Wizard as CompanyLaunchWizardViewModel;
+}
+
+<div class="container-fluid py-3" dir="rtl">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <h1 class="h4 mb-2">
+                <i class="fas fa-landmark text-primary me-2"></i>
+                قيد رأس مال الشركة
+            </h1>
+            <p class="text-muted mb-3">
+                شركة <strong>@Model.CompanyName</strong> — مدين الصندوق أو محفظة المنصة، ودائن حساب رأس المال (3000).
+            </p>
+
+            @if (wizard != null)
+            {
+                <partial name="_Stepper" model="wizard" />
+            }
+
+            <partial name="_TempDataAlerts" />
+
+            @if (Model.AlreadyPosted)
+            {
+                <div class="alert alert-success">
+                    تم تسجيل قيد رأس المال مسبقاً.
+                </div>
+                <a class="btn btn-primary" asp-action="Index">متابعة التهيئة</a>
+            }
+            else
+            {
+                <form method="post" asp-action="Capital" class="row g-3" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Amount" class="form-label"></label>
+                        <input asp-for="Amount" class="form-control" inputmode="decimal" />
+                        <span asp-validation-for="Amount" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Currency" class="form-label"></label>
+                        <select asp-for="Currency" class="form-select">
+                            <option value="@((int)PricingCurrency.SYP_New)">ل.س.ج</option>
+                            <option value="@((int)PricingCurrency.USD)">دولار</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="DebitAccountCode" class="form-label"></label>
+                        <div class="d-flex flex-wrap gap-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" asp-for="DebitAccountCode"
+                                       value="@CompanyAccountingService.CashAccountCode" id="debitCash" />
+                                <label class="form-check-label" for="debitCash">
+                                    الصندوق (1000) — نقد محلي في الشركة
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" asp-for="DebitAccountCode"
+                                       value="@CompanyAccountingService.WalletAccountCode" id="debitWallet" />
+                                <label class="form-check-label" for="debitWallet">
+                                    محفظة الشركة (1300) — رصيد المنصة
+                                </label>
+                            </div>
+                        </div>
+                        <span asp-validation-for="DebitAccountCode" class="text-danger small"></span>
+                        <p class="small text-muted mt-2 mb-0">
+                            هذا القيد محاسبي داخل دفاتر الشركة ولا يخصم من رصيد المحفظة تلقائياً.
+                        </p>
+                    </div>
+
+                    <div class="col-12 d-flex flex-wrap gap-2 mt-2">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-check me-1"></i>
+                            ترحيل قيد رأس المال
+                        </button>
+                        <a class="btn btn-outline-secondary" asp-action="Index">رجوع</a>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

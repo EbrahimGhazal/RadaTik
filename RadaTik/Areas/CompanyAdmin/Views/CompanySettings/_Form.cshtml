@@ -1,0 +1,517 @@
+@model RadaTik.Areas.CompanyAdmin.ViewModels.CompanySettingsFormViewModel
+@using RadaTik.Models.Business
+@{
+    string adminsJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.EligibleAdmins.Select(a => new { a.UserId, a.UserName, a.DisplayLabel }));
+    string createPartnerUrl = Url.Action("CreatePartnerAccount", "CompanySettings") ?? "";
+}
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+@if (!string.IsNullOrWhiteSpace(Model.PendingSummary))
+{
+    <div class="alert alert-warning">
+        يوجد طلب معلّق: <strong>@Model.PendingSummary</strong>
+        — <a asp-action="ChangeRequests">عرض الموافقات</a>
+    </div>
+}
+
+<div class="mb-3">
+    <label class="form-label">الشركة</label>
+    <input class="form-control" value="@Model.CompanyName" readonly />
+</div>
+
+<div class="company-setup-panel is-active" data-setup-step="1">
+    <div class="mb-3">
+        <label asp-for="OwnershipType" class="form-label"></label>
+        <select asp-for="OwnershipType" class="form-select" id="ownershipType">
+            <option value="@((int)CompanyOwnershipType.Sole)">فردي (شخص واحد)</option>
+            <option value="@((int)CompanyOwnershipType.MultiPartner)">متعدد الشركاء</option>
+        </select>
+        <div class="form-text">فردي: أنت المالك بنسبة 100%. متعدد: تنشئ حسابات الشركاء هنا ثم توزّع الحصص.</div>
+    </div>
+</div>
+
+<div class="company-setup-panel" data-setup-step="2">
+    <div class="alert alert-success small d-none" id="solePartnerNote">
+        <div class="fw-semibold mb-1">الملكية فردية</div>
+        <p class="mb-2">أنت المالك الوحيد بحصة 100%. لا حاجة لإنشاء شركاء — اضغط «التالي» للمتابعة.</p>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="switchToMultiPartnersBtn">
+            <i class="fas fa-user-plus me-1"></i>
+            أريد إضافة شركاء (تحويل إلى متعدد)
+        </button>
+    </div>
+
+    <div class="card mb-3" id="partnersCard">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold">الشركاء</span>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="splitSharesBtn">توزيع متساوٍ</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="addPartnerBtn">اختيار مدير موجود</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="border rounded p-3 mb-3" id="createPartnerBox"
+                 data-create-url="@createPartnerUrl">
+                <div class="fw-semibold mb-1">إنشاء حساب شريك جديد</div>
+                <p class="text-muted small mb-3">
+                    يُنشأ فوراً حساب مدير شركة على نفس الشبكة، ويُضاف إلى الحصص. يدخله الشريك لاحقاً ليوافق على السياسة.
+                </p>
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label" for="npFullName">الاسم الكامل</label>
+                        <input id="npFullName" class="form-control" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="npUserName">اسم المستخدم</label>
+                        <input id="npUserName" class="form-control" dir="ltr" autocomplete="off" placeholder="partner_name" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="npEmail">البريد</label>
+                        <input id="npEmail" class="form-control" type="email" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="npPhone">الجوال</label>
+                        <input id="npPhone" class="form-control" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="npPassword">كلمة المرور</label>
+                        <input id="npPassword" class="form-control" type="password" autocomplete="new-password" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="npConfirm">تأكيد كلمة المرور</label>
+                        <input id="npConfirm" class="form-control" type="password" autocomplete="new-password" />
+                    </div>
+                </div>
+                <div id="npError" class="text-danger small mt-2"></div>
+                <button type="button" class="btn btn-sm btn-success mt-2" id="createPartnerBtn">
+                    <i class="fas fa-user-plus me-1"></i>
+                    إنشاء الحساب وإضافته
+                </button>
+            </div>
+
+            <p class="small text-muted mb-2">
+                أو اختر مديراً موجوداً على نفس الشبكة. مجموع الحصص = 100%.
+                الحسابات الجاهزة الآن: <strong id="eligibleAdminCount">@Model.EligibleAdmins.Count</strong>.
+            </p>
+            <div class="small mb-2">مجموع الحصص: <strong id="partnerShareTotal">0</strong>%</div>
+            <div id="partnersContainer">
+                @for (int i = 0; i < Model.Partners.Count; i++)
+                {
+                    <div class="border rounded p-3 mb-2 partner-row" data-founder="@(Model.Partners[i].IsFounder ? "true" : "false")">
+                        <input type="hidden" name="Partners[@i].UserId" class="partner-userid" value="@Model.Partners[i].UserId" />
+                        <input type="hidden" name="Partners[@i].IsFounder" value="@(Model.Partners[i].IsFounder ? "true" : "false")" />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label">اختيار حساب مدير الشركة</label>
+                                <select class="form-select partner-pick">
+                                    <option value="">— اختر من القائمة —</option>
+                                    @foreach (var a in Model.EligibleAdmins)
+                                    {
+                                        <option value="@a.UserId"
+                                                data-username="@a.UserName"
+                                                data-label="@a.DisplayLabel"
+                                                selected="@(a.UserId == Model.Partners[i].UserId ? "selected" : null)">
+                                            @a.DisplayLabel
+                                        </option>
+                                    }
+                                </select>
+                                <label class="form-label mt-2 small text-muted">أو اسم المستخدم / البريد</label>
+                                <input class="form-control partner-login" name="Partners[@i].UserLoginOrEmail" value="@Model.Partners[i].UserLoginOrEmail" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">الاسم الظاهر</label>
+                                <input class="form-control partner-display" name="Partners[@i].DisplayName" value="@Model.Partners[i].DisplayName" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">الحصة %</label>
+                                <input class="form-control partner-share" type="number" step="0.01" min="0.01" max="100"
+                                       name="Partners[@i].SharePercent" value="@Model.Partners[i].SharePercent" />
+                            </div>
+                            <div class="col-md-1">
+                                @if (Model.Partners[i].IsFounder)
+                                {
+                                    <span class="badge text-bg-primary">مؤسس</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-outline-danger w-100 remove-partner" title="حذف">&times;</button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="company-setup-panel" data-setup-step="3">
+    <div class="mb-3">
+        <label asp-for="DistributionFeePercent" class="form-label"></label>
+        <input asp-for="DistributionFeePercent" class="form-control" type="number" step="0.01" min="0" max="100" />
+        <div class="form-text">نسبة تُحسم قبل توزيع حصص الشركاء (مثال: 3). اترك 0 إن لم تُستخدم.</div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">الزكاة (اختياري — ل.س و/أو دولار)</div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                يمكن ترك الزكاة متوقفة الآن وتفعيلها لاحقاً من إعدادات الشركة.
+            </p>
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="ZakatBasis" class="form-label"></label>
+                    <select asp-for="ZakatBasis" class="form-select" id="zakatBasis">
+                        <option value="@((int)CompanyZakatBasis.PercentOfNetProfit)">نسبة من صافي الربح</option>
+                        <option value="@((int)CompanyZakatBasis.FixedAmount)">مبلغ ثابت</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="ZakatFrequency" class="form-label"></label>
+                    <select asp-for="ZakatFrequency" class="form-select">
+                        <option value="@((int)CompanyZakatFrequency.Monthly)">شهري</option>
+                        <option value="@((int)CompanyZakatFrequency.Yearly)">سنوي</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="border rounded p-3 mb-2">
+                <div class="form-check mb-2">
+                    <input asp-for="ZakatEnabledSyp" class="form-check-input" id="zakatEnabledSyp" />
+                    <label asp-for="ZakatEnabledSyp" class="form-check-label fw-semibold"></label>
+                </div>
+                <div id="zakatSypFields" class="@(Model.ZakatEnabledSyp ? "" : "d-none")">
+                    <label asp-for="ZakatAmountOrRateSyp" class="form-label zakat-rate-label">نسبة زكاة صافي أرباح ل.س %</label>
+                    <input asp-for="ZakatAmountOrRateSyp" class="form-control" type="number" step="0.01" min="0" />
+                </div>
+            </div>
+
+            <div class="border rounded p-3">
+                <div class="form-check mb-2">
+                    <input asp-for="ZakatEnabledUsd" class="form-check-input" id="zakatEnabledUsd" />
+                    <label asp-for="ZakatEnabledUsd" class="form-check-label fw-semibold"></label>
+                </div>
+                <div id="zakatUsdFields" class="@(Model.ZakatEnabledUsd ? "" : "d-none")">
+                    <label asp-for="ZakatAmountOrRateUsd" class="form-label zakat-rate-label">نسبة زكاة صافي أرباح $ %</label>
+                    <input asp-for="ZakatAmountOrRateUsd" class="form-control" type="number" step="0.01" min="0" />
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.IsInitialSetup)
+{
+    <div class="company-setup-panel company-setup-panel--wizard-only" data-setup-step="4">
+        <p class="mb-3">بعد حفظ السياسة تكمل تشغيل الشركة من دليل البدء بهذا الترتيب:</p>
+        <ol class="company-setup-services">
+            <li>
+                <strong>مركز الخدمات</strong>
+                <span>فعّل ما تحتاجه فقط: مستودع، دفتر إيراد، رواتب.</span>
+            </li>
+            <li>
+                <strong>ربط خادم MikroTik</strong>
+                <span>مطلوب لمزامنة العملاء والباقات.</span>
+            </li>
+            <li>
+                <strong>باقة سرعة</strong>
+                <span>تُستخدم عند إضافة أول مشترك.</span>
+            </li>
+        </ol>
+        <p class="text-muted small mb-0">لا حاجة لضبط الخدمات داخل هذه الشاشة. احفظ السياسة ثم تابع الدليل في لوحة الشركة.</p>
+    </div>
+
+    <div class="company-setup-panel company-setup-panel--wizard-only" data-setup-step="5">
+        <h2 class="h6">راجع ثم احفظ</h2>
+        <div id="setupReviewBody" class="border rounded p-3 bg-light"></div>
+        <p class="text-muted small mt-3 mb-0">
+            عند تعدد الشركاء تُرسل السياسة لموافقتهم داخل التطبيق. الملكية الفردية تُعتمد فوراً.
+        </p>
+    </div>
+}
+
+<template id="partnerRowTemplate">
+    <div class="border rounded p-3 mb-2 partner-row" data-founder="false">
+        <input type="hidden" name="Partners[__i__].UserId" class="partner-userid" value="" />
+        <input type="hidden" name="Partners[__i__].IsFounder" value="false" />
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">اختيار حساب مدير الشركة</label>
+                <select class="form-select partner-pick">
+                    <option value="">— اختر من القائمة —</option>
+                </select>
+                <label class="form-label mt-2 small text-muted">أو اسم المستخدم / البريد</label>
+                <input class="form-control partner-login" name="Partners[__i__].UserLoginOrEmail" value="" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">الاسم الظاهر</label>
+                <input class="form-control partner-display" name="Partners[__i__].DisplayName" value="" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">الحصة %</label>
+                <input class="form-control partner-share" type="number" step="0.01" min="0.01" max="100"
+                       name="Partners[__i__].SharePercent" value="0" />
+            </div>
+            <div class="col-md-1">
+                <button type="button" class="btn btn-outline-danger w-100 remove-partner" title="حذف">&times;</button>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script>
+(function () {
+    const ownership = document.getElementById('ownershipType');
+    const zakatEnabledSyp = document.getElementById('zakatEnabledSyp');
+    const zakatEnabledUsd = document.getElementById('zakatEnabledUsd');
+    const zakatSypFields = document.getElementById('zakatSypFields');
+    const zakatUsdFields = document.getElementById('zakatUsdFields');
+    const zakatBasis = document.getElementById('zakatBasis');
+    const partnersCard = document.getElementById('partnersCard');
+    const soleNote = document.getElementById('solePartnerNote');
+    const createBox = document.getElementById('createPartnerBox');
+    const container = document.getElementById('partnersContainer');
+    const addBtn = document.getElementById('addPartnerBtn');
+    const splitBtn = document.getElementById('splitSharesBtn');
+    const tpl = document.getElementById('partnerRowTemplate');
+    const shareTotal = document.getElementById('partnerShareTotal');
+    const adminCount = document.getElementById('eligibleAdminCount');
+    const admins = @Html.Raw(adminsJson);
+    const multiValue = '@((int)CompanyOwnershipType.MultiPartner)';
+
+    function toggleZakat() {
+        zakatSypFields?.classList.toggle('d-none', !zakatEnabledSyp?.checked);
+        zakatUsdFields?.classList.toggle('d-none', !zakatEnabledUsd?.checked);
+    }
+
+    function updateZakatLabels() {
+        const percent = zakatBasis && zakatBasis.value === '@((int)CompanyZakatBasis.PercentOfNetProfit)';
+        document.querySelectorAll('.zakat-rate-label').forEach((el, idx) => {
+            el.textContent = percent
+                ? (idx === 0 ? 'نسبة زكاة صافي أرباح ل.س %' : 'نسبة زكاة صافي أرباح $ %')
+                : (idx === 0 ? 'مبلغ زكاة ل.س' : 'مبلغ زكاة $');
+        });
+    }
+
+    function visibleRows() {
+        return [...container.querySelectorAll('.partner-row')].filter(row => !row.classList.contains('d-none'));
+    }
+
+    function updateShareTotal() {
+        if (!shareTotal) return;
+        const total = visibleRows().reduce((sum, row) => {
+            const input = row.querySelector('.partner-share');
+            const value = Number(input && input.value ? input.value : 0);
+            return sum + (Number.isFinite(value) ? value : 0);
+        }, 0);
+        shareTotal.textContent = total.toFixed(2);
+    }
+
+    function toggleOwnership() {
+        if (!ownership) return;
+        const multi = ownership.value === multiValue;
+        addBtn?.classList.toggle('d-none', !multi);
+        splitBtn?.classList.toggle('d-none', !multi);
+        createBox?.classList.toggle('d-none', !multi);
+        partnersCard?.classList.toggle('d-none', !multi);
+        soleNote?.classList.toggle('d-none', multi);
+        const rows = container.querySelectorAll('.partner-row');
+        rows.forEach((row, idx) => {
+            const founder = row.dataset.founder === 'true';
+            if (!multi && !founder && idx > 0) row.classList.add('d-none');
+            else row.classList.remove('d-none');
+            const share = row.querySelector('.partner-share');
+            if (!share) return;
+            if (!multi && founder) {
+                share.value = '100';
+                share.readOnly = true;
+            } else {
+                share.readOnly = false;
+            }
+        });
+        updateShareTotal();
+    }
+
+    function fillPickOptions(select, selectedId) {
+        if (!select) return;
+        select.innerHTML = '';
+        const empty = document.createElement('option');
+        empty.value = '';
+        empty.textContent = '— اختر من القائمة —';
+        select.appendChild(empty);
+        admins.forEach(a => {
+            const opt = document.createElement('option');
+            opt.value = a.UserId || a.userId;
+            opt.textContent = a.DisplayLabel || a.displayLabel;
+            opt.dataset.username = a.UserName || a.userName || '';
+            opt.dataset.label = a.DisplayLabel || a.displayLabel || '';
+            if (selectedId && selectedId === opt.value) opt.selected = true;
+            select.appendChild(opt);
+        });
+    }
+
+    function applyPick(row) {
+        const pick = row.querySelector('.partner-pick');
+        const userId = row.querySelector('.partner-userid');
+        const login = row.querySelector('.partner-login');
+        const display = row.querySelector('.partner-display');
+        if (!pick || !pick.value) return;
+        const opt = pick.options[pick.selectedIndex];
+        if (userId) userId.value = pick.value;
+        if (login) login.value = opt.dataset.username || '';
+        if (display && !display.value) {
+            const label = opt.dataset.label || '';
+            display.value = label.replace(/\s*\(.*\)\s*$/, '').trim() || login.value;
+        }
+    }
+
+    function reindex() {
+        const rows = container.querySelectorAll('.partner-row');
+        rows.forEach((row, i) => {
+            row.querySelectorAll('input').forEach(input => {
+                if (!input.name) return;
+                input.name = input.name.replace(/Partners\[\d+]/, 'Partners[' + i + ']');
+                input.name = input.name.replace(/Partners\[__i__]/, 'Partners[' + i + ']');
+            });
+        });
+    }
+
+    function insertPartnerRow(info) {
+        const html = tpl.innerHTML.replaceAll('__i__', String(container.querySelectorAll('.partner-row').length));
+        container.insertAdjacentHTML('beforeend', html);
+        const row = container.querySelector('.partner-row:last-child');
+        fillPickOptions(row.querySelector('.partner-pick'), info?.userId || '');
+        if (info) {
+            const userId = row.querySelector('.partner-userid');
+            const login = row.querySelector('.partner-login');
+            const display = row.querySelector('.partner-display');
+            const share = row.querySelector('.partner-share');
+            if (userId) userId.value = info.userId || '';
+            if (login) login.value = info.userName || '';
+            if (display) display.value = info.displayName || '';
+            if (share && info.share) share.value = info.share;
+        }
+        reindex();
+        toggleOwnership();
+    }
+
+    zakatEnabledSyp?.addEventListener('change', toggleZakat);
+    zakatEnabledUsd?.addEventListener('change', toggleZakat);
+    zakatBasis?.addEventListener('change', updateZakatLabels);
+    ownership?.addEventListener('change', () => {
+        toggleOwnership();
+        document.getElementById('setupStepError') && (document.getElementById('setupStepError').textContent = '');
+    });
+    document.getElementById('switchToMultiPartnersBtn')?.addEventListener('click', () => {
+        if (!ownership) return;
+        ownership.value = multiValue;
+        ownership.dispatchEvent(new Event('change', { bubbles: true }));
+        // إن لم يكن هناك إلا المؤسس، أضف صفاً فارغاً لشريك ثانٍ فوراً.
+        if (visibleRows().length < 2) {
+            insertPartnerRow(null);
+        }
+        createBox?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    addBtn?.addEventListener('click', () => insertPartnerRow(null));
+    splitBtn?.addEventListener('click', () => {
+        const rows = visibleRows();
+        if (!rows.length) return;
+        const each = Math.floor((100 / rows.length) * 100) / 100;
+        let rest = 100;
+        rows.forEach((row, index) => {
+            const input = row.querySelector('.partner-share');
+            if (!input) return;
+            const value = index === rows.length - 1 ? Math.round(rest * 100) / 100 : each;
+            rest = Math.round((rest - value) * 100) / 100;
+            input.value = value.toFixed(2);
+        });
+        updateShareTotal();
+    });
+    container?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.remove-partner');
+        if (!btn) return;
+        const row = btn.closest('.partner-row');
+        if (!row || row.dataset.founder === 'true') return;
+        if (container.querySelectorAll('.partner-row:not(.d-none)').length <= 1) return;
+        row.remove();
+        reindex();
+        updateShareTotal();
+    });
+    container?.addEventListener('change', (e) => {
+        const pick = e.target.closest('.partner-pick');
+        if (!pick) return;
+        applyPick(pick.closest('.partner-row'));
+    });
+    container?.addEventListener('input', (e) => {
+        if (e.target.classList.contains('partner-share')) updateShareTotal();
+    });
+
+    container?.querySelectorAll('.partner-row').forEach(row => {
+        const uid = row.querySelector('.partner-userid')?.value || '';
+        fillPickOptions(row.querySelector('.partner-pick'), uid);
+    });
+
+    createBox?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('createPartnerBtn')?.click();
+        }
+    });
+
+    document.getElementById('createPartnerBtn')?.addEventListener('click', async () => {
+        const boxError = document.getElementById('npError');
+        const button = document.getElementById('createPartnerBtn');
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const payload = new FormData();
+        payload.append('__RequestVerificationToken', token);
+        payload.append('FullName', document.getElementById('npFullName')?.value || '');
+        payload.append('UserName', document.getElementById('npUserName')?.value || '');
+        payload.append('Email', document.getElementById('npEmail')?.value || '');
+        payload.append('PhoneNumber', document.getElementById('npPhone')?.value || '');
+        payload.append('Password', document.getElementById('npPassword')?.value || '');
+        payload.append('ConfirmPassword', document.getElementById('npConfirm')?.value || '');
+        if (boxError) boxError.textContent = '';
+        if (button) button.disabled = true;
+        try {
+            const response = await fetch(createBox.dataset.createUrl, {
+                method: 'POST',
+                body: payload,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await response.json();
+            if (!response.ok || data.ok === false) {
+                if (boxError) {
+                    boxError.className = 'text-danger small mt-2';
+                    boxError.textContent = data.message || 'تعذر إنشاء الحساب.';
+                }
+                return;
+            }
+            const userId = data.userId || data.UserId;
+            const userName = data.userName || data.UserName;
+            const displayName = data.displayName || data.DisplayName;
+            const displayLabel = data.displayLabel || data.DisplayLabel;
+            admins.push({ UserId: userId, UserName: userName, DisplayLabel: displayLabel });
+            if (adminCount) adminCount.textContent = String(admins.length);
+            insertPartnerRow({ userId, userName, displayName, share: '' });
+            ['npFullName', 'npUserName', 'npEmail', 'npPhone', 'npPassword', 'npConfirm'].forEach(id => {
+                const field = document.getElementById(id);
+                if (field) field.value = '';
+            });
+            if (boxError) boxError.className = 'text-success small mt-2';
+            boxError.textContent = 'تم إنشاء الحساب وإضافته. حدّد حصته أو استخدم توزيعاً متساوياً.';
+        } catch {
+            if (boxError) {
+                boxError.className = 'text-danger small mt-2';
+                boxError.textContent = 'تعذر الاتصال. أعد المحاولة.';
+            }
+        } finally {
+            if (button) button.disabled = false;
+        }
+    });
+
+    toggleZakat();
+    updateZakatLabels();
+    toggleOwnership();
+})();
+</script>

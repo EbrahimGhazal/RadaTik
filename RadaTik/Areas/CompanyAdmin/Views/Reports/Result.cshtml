@@ -19,20 +19,62 @@
     .report-print-area { border: none !important; box-shadow: none !important; }
     .report-print-area .card-body { padding: 0.5rem !important; }
 
-    /* فرض جدول أفقي (رأس + صفوف) ومنع تحويل الصفوف إلى كتل عمودية */
-    .report-table-shell .report-data-table,
-    .report-table-shell .report-data-table thead,
-    .report-table-shell .report-data-table tbody {
+    /* كل أنواع التقارير: رأس العمود وبياناته يشتركان في نفس العرض */
+    .report-print-area table,
+    .report-table-shell table,
+    .report-custom-html table,
+    .report-integrated table,
+    .report-summary-table,
+    .report-data-table {
         display: table !important;
         width: 100% !important;
+        max-width: 100% !important;
+        border-collapse: collapse !important;
+        table-layout: auto !important;
     }
-    .report-table-shell .report-data-table tr {
+    .report-print-area table thead,
+    .report-table-shell table thead,
+    .report-custom-html table thead,
+    .report-integrated table thead,
+    .report-summary-table thead,
+    .report-data-table thead {
+        display: table-header-group !important;
+    }
+    .report-print-area table tbody,
+    .report-table-shell table tbody,
+    .report-custom-html table tbody,
+    .report-integrated table tbody,
+    .report-summary-table tbody,
+    .report-data-table tbody {
+        display: table-row-group !important;
+    }
+    .report-print-area table tr,
+    .report-table-shell table tr,
+    .report-custom-html table tr,
+    .report-integrated table tr,
+    .report-summary-table tr,
+    .report-data-table tr {
         display: table-row !important;
     }
-    .report-table-shell .report-data-table thead th,
-    .report-table-shell .report-data-table tbody td,
-    .report-table-shell .report-data-table tbody th.report-data-row-head {
+    .report-print-area table th,
+    .report-print-area table td,
+    .report-table-shell table th,
+    .report-table-shell table td,
+    .report-custom-html table th,
+    .report-custom-html table td,
+    .report-integrated table th,
+    .report-integrated table td,
+    .report-summary-table th,
+    .report-summary-table td,
+    .report-data-table th,
+    .report-data-table td {
         display: table-cell !important;
+        width: auto !important;
+        max-width: none !important;
+        box-sizing: border-box !important;
+        float: none !important;
+        white-space: normal !important;
+        word-break: break-word !important;
     }
 
     .report-data-table-caption {
@@ -58,6 +100,7 @@
     .report-summary-table { font-size: 11px; }
     .report-data-table.report-data-table-elegant {
         table-layout: auto !important;
+        width: 100% !important;
         max-width: 100% !important;
     }
     .report-data-table-elegant { font-size: 9px !important; }
@@ -71,16 +114,20 @@
     .report-table-shell {
         box-shadow: none !important;
         border: 1px solid #999 !important;
+        overflow: visible !important;
+        width: 100% !important;
+        max-width: 100% !important;
     }
 
-    .report-print-area[data-report-kind="2"] .report-data-table-sectors thead th,
-    .report-print-area[data-report-kind="2"] .report-data-table-sectors tbody td,
-    .report-print-area[data-report-kind="2"] .report-data-table-sectors tbody th.report-data-row-head {
+    .report-print-area .report-data-table thead th,
+    .report-print-area .report-data-table tbody td,
+    .report-print-area .report-data-table tbody th.report-data-row-head {
         font-size: 9px !important;
-        white-space: normal;
-        word-break: break-word;
+        white-space: normal !important;
+        word-break: break-word !important;
     }
 </style>
+<link rel="stylesheet" href="~/css/report-print-tables.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/company-document-chrome.css" asp-append-version="true" />
 
 <div class="no-print mb-3 d-flex flex-wrap gap-2 align-items-center">

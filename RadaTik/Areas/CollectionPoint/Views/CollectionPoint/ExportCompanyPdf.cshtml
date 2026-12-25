@@ -1,0 +1,426 @@
+@model RadaTik.ViewModels.CollectionPoint.CollectionPointCompanyPdfExportViewModel
+@using RadaTik.Helpers
+@{
+    Layout = null;
+    var rangeKey = string.IsNullOrWhiteSpace(Model.RangeKey) ? "custom" : Model.RangeKey;
+    var selectedOp = Model.SelectedOperationType ?? "";
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>تقرير تحصيل — @Model.CompanyName</title>
+    <style>
+        :root {
+            --ink: #0f172a;
+            --muted: #64748b;
+            --line: #cbd5e1;
+            --soft: #f8fafc;
+            --teal: #0f766e;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 18px;
+            color: var(--ink);
+            font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+            background: #fff;
+        }
+        .toolbar {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 14px;
+            padding: 12px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: var(--soft);
+        }
+        .toolbar-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar button, .toolbar a.btn {
+            border: 0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            cursor: pointer;
+            text-decoration: none;
+            font: inherit;
+            color: #fff;
+            background: var(--teal);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .toolbar .btn-secondary { background: #334155; }
+        .toolbar .hint {
+            color: var(--muted);
+            font-size: 0.8rem;
+            margin: 0;
+        }
+        .filter-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+        .filter-row label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+        .filter-row select,
+        .filter-row input[type="date"] {
+            font: inherit;
+            padding: 8px 10px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            min-width: 10rem;
+            background: #fff;
+        }
+        .custom-dates { display: none; gap: 8px; flex-wrap: wrap; }
+        .custom-dates.is-open { display: flex; }
+        .sheet { max-width: 1100px; margin: 0 auto; }
+        .brand-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            border-bottom: 2px solid var(--teal);
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+        .brand-block {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .brand-block img {
+            height: 42px;
+            width: auto;
+            max-width: 180px;
+            object-fit: contain;
+        }
+        .company-logo {
+            height: 52px;
+            width: 52px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 1px solid var(--line);
+            background: #fff;
+        }
+        .company-logo-fallback {
+            height: 52px;
+            width: 52px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: #ecfdf5;
+            color: var(--teal);
+            font-weight: 800;
+            border: 1px solid #99f6e4;
+        }
+        .title-block { text-align: center; flex: 1; min-width: 0; }
+        .title-block h1 {
+            margin: 0 0 4px;
+            font-size: 1.25rem;
+            color: var(--teal);
+        }
+        .title-block p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 16px;
+            margin-bottom: 14px;
+            font-size: 0.9rem;
+        }
+        .meta-grid strong { color: var(--teal); }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .stat {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--soft);
+            padding: 10px 12px;
+        }
+        .stat .label {
+            display: block;
+            color: var(--muted);
+            font-size: 0.75rem;
+            margin-bottom: 4px;
+        }
+        .stat .value {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--ink);
+        }
+        table {
+            display: table;
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: auto;
+            font-size: 0.82rem;
+        }
+        thead { display: table-header-group; }
+        tbody { display: table-row-group; }
+        tr { display: table-row; }
+        th, td {
+            display: table-cell;
+            width: auto;
+            box-sizing: border-box;
+            border: 1px solid var(--line);
+            padding: 6px 7px;
+            text-align: right;
+            vertical-align: top;
+            white-space: normal;
+            word-break: break-word;
+        }
+        th {
+            background: #ecfdf5;
+            color: #115e59;
+            font-weight: 800;
+        }
+        tr:nth-child(even) td { background: #f8fafc; }
+        .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .footer {
+            margin-top: 14px;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            color: var(--muted);
+            font-size: 0.8rem;
+            border-top: 1px dashed var(--line);
+            padding-top: 10px;
+        }
+        .empty {
+            text-align: center;
+            color: var(--muted);
+            padding: 24px 8px;
+        }
+        @@media print {
+            .toolbar { display: none !important; }
+            body { padding: 0; }
+            .stat, th {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+        @@page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+        @@media (max-width: 800px) {
+            .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .meta-grid { grid-template-columns: 1fr; }
+            .brand-row { flex-direction: column; align-items: flex-start; }
+            .filter-row select, .filter-row input[type="date"] { min-width: 100%; width: 100%; }
+            .filter-row label { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar" id="exportToolbar">
+        <div class="toolbar-actions">
+            <button type="button" id="btnPrint">طباعة / حفظ PDF</button>
+            <a class="btn btn-secondary" href="@Url.RouteUrl("collectionPoint-actions", new { action = "Index" })">رجوع للوحة</a>
+            <p class="hint">إن لم تظهر نافذة الطباعة على الجوال: قائمة المتصفح ← مشاركة / طباعة ← حفظ PDF</p>
+        </div>
+        <form method="get" id="filterForm" action="@Url.RouteUrl("collectionPoint-actions", new { action = "ExportCompanyPdf", id = Model.NetworkId })">
+            <input type="hidden" name="id" value="@Model.NetworkId" />
+            <div class="filter-row">
+                <label>
+                    الفترة
+                    <select name="range" id="rangeSelect">
+                        @if (rangeKey == "month") { <option value="month" selected>من أول الشهر لليوم</option> } else { <option value="month">من أول الشهر لليوم</option> }
+                        @if (rangeKey == "today") { <option value="today" selected>اليوم فقط</option> } else { <option value="today">اليوم فقط</option> }
+                        @if (rangeKey == "last7") { <option value="last7" selected>آخر 7 أيام</option> } else { <option value="last7">آخر 7 أيام</option> }
+                        @if (rangeKey == "last30") { <option value="last30" selected>آخر 30 يوماً</option> } else { <option value="last30">آخر 30 يوماً</option> }
+                        @if (rangeKey == "custom") { <option value="custom" selected>فترة مخصصة</option> } else { <option value="custom">فترة مخصصة</option> }
+                        @if (rangeKey == "all") { <option value="all" selected>كل العمليات</option> } else { <option value="all">كل العمليات</option> }
+                    </select>
+                </label>
+                <label>
+                    نوع العملية
+                    <select name="op" id="opSelect">
+                        @if (string.IsNullOrEmpty(selectedOp)) { <option value="" selected>الكل</option> } else { <option value="">الكل</option> }
+                        @if (selectedOp == "Renewal") { <option value="Renewal" selected>تجديد</option> } else { <option value="Renewal">تجديد</option> }
+                        @if (selectedOp == "ReceivePayment") { <option value="ReceivePayment" selected>تحصيل</option> } else { <option value="ReceivePayment">تحصيل</option> }
+                        @if (selectedOp == "ClientTopUp") { <option value="ClientTopUp" selected>تغذية</option> } else { <option value="ClientTopUp">تغذية</option> }
+                    </select>
+                </label>
+                <div class="custom-dates @(rangeKey == "custom" ? "is-open" : "")" id="customDates">
+                    <label>
+                        من
+                        <input type="date" name="from" id="fromDate" value="@(Model.From?.ToString("yyyy-MM-dd") ?? "")" />
+                    </label>
+                    <label>
+                        إلى
+                        <input type="date" name="to" id="toDate" value="@(Model.To?.ToString("yyyy-MM-dd") ?? "")" />
+                    </label>
+                </div>
+                <button type="submit">عرض التقرير</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="sheet" id="printSheet">
+        <header class="brand-row">
+            <div class="brand-block">
+                @if (!string.IsNullOrWhiteSpace(Model.SiteLogoUrl))
+                {
+                    <img src="@Model.SiteLogoUrl" alt="@Model.SiteName" />
+                }
+                <div>
+                    <div style="font-weight:800;">@Model.SiteName</div>
+                    <div style="color:var(--muted);font-size:0.8rem;">تقرير تحصيل شركة</div>
+                </div>
+            </div>
+
+            <div class="title-block">
+                <h1>@Model.CompanyName</h1>
+                <p>@Model.PeriodLabel</p>
+            </div>
+
+            <div class="brand-block" style="justify-content:flex-end;">
+                @if (!string.IsNullOrWhiteSpace(Model.CompanyLogoUrl))
+                {
+                    <img class="company-logo" src="@Model.CompanyLogoUrl" alt="@Model.CompanyName" />
+                }
+                else
+                {
+                    <div class="company-logo-fallback" aria-hidden="true">ش</div>
+                }
+            </div>
+        </header>
+
+        <div class="meta-grid">
+            <div><strong>نقطة التحصيل:</strong> @Model.CollectionPointName</div>
+            <div><strong>تاريخ التقرير:</strong> @Model.PrintedAt.ToString("yyyy/MM/dd HH:mm")</div>
+            <div><strong>هاتف الشركة:</strong> @(string.IsNullOrWhiteSpace(Model.CompanyPhone) ? "—" : Model.CompanyPhone)</div>
+            <div><strong>عدد العمليات:</strong> @Model.OperationCount</div>
+        </div>
+
+        <div class="stats">
+            <div class="stat">
+                <span class="label">عدد المشتركين</span>
+                <span class="value">@Model.SubscriberCount</span>
+            </div>
+            <div class="stat">
+                <span class="label">إجمالي المبلغ</span>
+                <span class="value">@SyrianCurrencyHelper.FormatNew(Model.TotalAmount) ل.س.ج</span>
+            </div>
+            <div class="stat">
+                <span class="label">إجمالي العمولة</span>
+                <span class="value">@SyrianCurrencyHelper.FormatNew(Model.TotalCommission) ل.س.ج</span>
+            </div>
+            <div class="stat">
+                <span class="label">الإجمالي الكلي</span>
+                <span class="value">@SyrianCurrencyHelper.FormatNew(Model.GrandTotal) ل.س.ج</span>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>اسم المشترك</th>
+                    <th>رقم الجوال</th>
+                    <th>حساب المشترك</th>
+                    <th>المبلغ</th>
+                    <th>العمولة</th>
+                    <th>المبلغ الكلي</th>
+                    <th>التاريخ</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr>
+                    <td colspan="8" class="empty">لا توجد عمليات تحصيل لهذه الشركة ضمن الفترة المحددة.</td>
+                </tr>
+            }
+            else
+            {
+                foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td class="num">@row.Sequence</td>
+                        <td>@row.FullName</td>
+                        <td class="num">@row.PhoneNumber</td>
+                        <td>@row.AccountUserName</td>
+                        <td class="num">@SyrianCurrencyHelper.FormatNew(row.Amount)</td>
+                        <td class="num">@SyrianCurrencyHelper.FormatNew(row.Commission)</td>
+                        <td class="num">@SyrianCurrencyHelper.FormatNew(row.Total)</td>
+                        <td class="num">@row.PaymentDate.ToString("yyyy/MM/dd HH:mm")</td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+
+        <footer class="footer">
+            <span>RADATIK · تقرير تحصيل شركة · @Model.CompanyName</span>
+            <span>طُبع في @Model.PrintedAt.ToString("yyyy/MM/dd HH:mm")</span>
+        </footer>
+    </div>
+
+    <script>
+        (function () {
+            var printBtn = document.getElementById('btnPrint');
+            var rangeSelect = document.getElementById('rangeSelect');
+            var customDates = document.getElementById('customDates');
+
+            function syncCustomDates() {
+                if (!rangeSelect || !customDates) return;
+                if (rangeSelect.value === 'custom') {
+                    customDates.classList.add('is-open');
+                } else {
+                    customDates.classList.remove('is-open');
+                }
+            }
+
+            function doPrint(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                try { window.focus(); } catch (_) { }
+                // تأخير قصير يساعد الموبايل على فتح حوار الطباعة بعد إيماءة المستخدم
+                window.setTimeout(function () {
+                    try {
+                        window.print();
+                    } catch (_) {
+                        alert('تعذر فتح الطباعة. من قائمة المتصفح اختر مشاركة أو طباعة ثم حفظ PDF.');
+                    }
+                }, 80);
+                return false;
+            }
+
+            if (printBtn) {
+                printBtn.addEventListener('click', doPrint);
+            }
+
+            if (rangeSelect) {
+                rangeSelect.addEventListener('change', syncCustomDates);
+                syncCustomDates();
+            }
+        })();
+    </script>
+</body>
+</html>

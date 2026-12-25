@@ -55,30 +55,27 @@
         }
 
         <div class="@sectionClasses" data-section-key="@sec.Key">
-            @if (!sec.Flat)
+            @if (sec.StaticTitle && !string.IsNullOrWhiteSpace(sec.Title))
             {
-                if (sec.StaticTitle)
-                {
-                    <div class="nav-section-title nav-section-static">
-                        @if (!string.IsNullOrWhiteSpace(sec.IconClass))
-                        {
-                            <i class="@sec.IconClass"></i>
-                        }
-                        <span>@sec.Title</span>
-                    </div>
-                }
-                else
-                {
-                    <div class="nav-section-title nav-section-toggle" role="button" tabindex="0"
-                         aria-expanded="@(sec.IsExpanded ? "true" : "false")">
-                        @if (!string.IsNullOrWhiteSpace(sec.IconClass))
-                        {
-                            <i class="@sec.IconClass"></i>
-                        }
-                        <span>@sec.Title</span>
-                        <i class="fas fa-chevron-down nav-section-chevron"></i>
-                    </div>
-                }
+                <div class="nav-section-title nav-section-static">
+                    @if (!string.IsNullOrWhiteSpace(sec.IconClass))
+                    {
+                        <i class="@sec.IconClass"></i>
+                    }
+                    <span>@sec.Title</span>
+                </div>
+            }
+            else if (!sec.Flat)
+            {
+                <div class="nav-section-title nav-section-toggle" role="button" tabindex="0"
+                     aria-expanded="@(sec.IsExpanded ? "true" : "false")">
+                    @if (!string.IsNullOrWhiteSpace(sec.IconClass))
+                    {
+                        <i class="@sec.IconClass"></i>
+                    }
+                    <span>@sec.Title</span>
+                    <i class="fas fa-chevron-down nav-section-chevron"></i>
+                </div>
             }
 
             <ul class="nav-list@(sec.Flat ? " nav-list--flat" : "")">

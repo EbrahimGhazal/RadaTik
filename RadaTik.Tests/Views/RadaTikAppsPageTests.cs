@@ -72,9 +72,10 @@ public sealed class RadaTikAppsPageTests
         Assert.Contains("Disallow: /networkManager", robots);
         Assert.Contains("Allow: /RadaTik", robots);
 
-        string sitemap = RadaTik.Helpers.PublicSeo.SitemapXml("https://radatik.com", new DateTimeOffset(2026, 8, 30, 0, 0, 0, TimeSpan.Zero));
+        string sitemap = RadaTik.Helpers.PublicSeo.SitemapXml("https://radatik.com");
         Assert.Contains("https://radatik.com/RadaTik/Apps", sitemap);
-        Assert.Contains("<lastmod>2026-08-30</lastmod>", sitemap);
+        Assert.Contains($"<lastmod>{RadaTik.Helpers.PublicSeo.ContentRevision:yyyy-MM-dd}</lastmod>", sitemap);
+        Assert.Contains("<priority>1.0</priority>", sitemap);
     }
 
     [Fact]

@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
+using RadaTik.Domain.CollectionPoint;
 using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Security;
+using RadaTik.Services.Clients;
 using RadaTik.Services.MikroTik;
+using RadaTik.Services.Payments;
 
 namespace RadaTik.Services;
 
@@ -17,6 +20,8 @@ public sealed class PrivateSubscriberSetupOrchestrator
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IMikroTikPppoeUserService _mikroTikService;
     private readonly ISubscriberInstallationInvoiceService _invoiceService;
+    private readonly IClientPhoneDuplicateService _phoneDuplicates;
+    private readonly ISmartPaySettingsService _smartPaySettings;
     private readonly ILogger<PrivateSubscriberSetupOrchestrator> _logger;
 
     public PrivateSubscriberSetupOrchestrator(
@@ -24,12 +29,16 @@ public sealed class PrivateSubscriberSetupOrchestrator
         UserManager<ApplicationUser> userManager,
         IMikroTikPppoeUserService mikroTikService,
         ISubscriberInstallationInvoiceService invoiceService,
+        IClientPhoneDuplicateService phoneDuplicates,
+        ISmartPaySettingsService smartPaySettings,
         ILogger<PrivateSubscriberSetupOrchestrator> logger)
     {
         _context = context;
         _userManager = userManager;
         _mikroTikService = mikroTikService;
         _invoiceService = invoiceService;
+        _phoneDuplicates = phoneDuplicates;
+        _smartPaySettings = smartPaySettings;
         _logger = logger;
     }
 
@@ -45,12 +54,43 @@ public sealed class PrivateSubscriberSetupOrchestrator
         Client client,
         ApplicationUser actor,
         int networkId,
+        bool acknowledgeOtherCompanyPhone = false,
         CancellationToken cancellationToken = default)
     {
         string? duplicateMessage = await ValidateCompanyScopedDuplicateSubscriberAsync(client, networkId, cancellationToken);
         if (!string.IsNullOrWhiteSpace(duplicateMessage))
         {
             return new CreateResult { Success = false, ErrorMessage = duplicateMessage };
+        }
+
+        ClientPhoneDuplicateResult phoneDup = await _phoneDuplicates.CheckAsync(
+            client.PhoneNumber,
+            networkId,
+            excludeClientId: null,
+            cancellationToken);
+        if (phoneDup.BlocksSave)
+        {
+            return new CreateResult { Success = false, ErrorMessage = phoneDup.Message };
+        }
+
+        if (phoneDup.RequiresOtherCompanyAcknowledgement && !acknowledgeOtherCompanyPhone)
+        {
+            return new CreateResult { Success = false, ErrorMessage = phoneDup.Message };
+        }
+
+        ClientPhoneDuplicateResult sidDup = await _phoneDuplicates.CheckSidAsync(
+            client.SID,
+            networkId,
+            excludeClientId: null,
+            cancellationToken);
+        if (sidDup.BlocksSave)
+        {
+            return new CreateResult { Success = false, ErrorMessage = sidDup.Message };
+        }
+
+        if (sidDup.RequiresOtherCompanyAcknowledgement && !acknowledgeOtherCompanyPhone)
+        {
+            return new CreateResult { Success = false, ErrorMessage = sidDup.Message };
         }
 
         if (!client.ReceiverId.HasValue || client.ReceiverId.Value <= 0)
@@ -85,7 +125,7 @@ public sealed class PrivateSubscriberSetupOrchestrator
         {
             try
             {
-                await _mikroTikService.AddPPPoEUser(client);
+                await _mikroTikService.AddPPPoEUser(client, cancellationToken);
                 mikroTikOk = true;
             }
             catch (Exception ex)
@@ -100,7 +140,21 @@ public sealed class PrivateSubscriberSetupOrchestrator
             client.CreatedDate = DateTime.Now;
             client.LastUpdated = DateTime.Now;
             client.ConnectionStatus = client.IsActive ? "مفعل" : "معطل";
-            client.AccountExpirationDate ??= DateTime.Now.AddMonths(1);
+            SmartPayCompanyOptions options =
+                await _smartPaySettings.GetOptionsForNetworkAsync(networkId, cancellationToken);
+            UnifiedSubscriptionEnd? unified = options.EffectiveUnifiedEnd;
+            if (!client.AccountExpirationDate.HasValue)
+            {
+                client.AccountExpirationDate =
+                    SubscriptionRenewalMath.ResolveDefaultNewClientExpiration(DateTime.Now, unified);
+            }
+            else if (unified.HasValue
+                     && client.AccountExpirationDate.Value.TimeOfDay == TimeSpan.Zero)
+            {
+                client.AccountExpirationDate =
+                    SubscriptionRenewalMath.ApplyUnifiedEndTime(client.AccountExpirationDate.Value, unified.Value);
+            }
+
             client.ServiceStartDate ??= DateTime.Now.Date;
             client.LastRenewalDate = DateTime.Now.Date;
 

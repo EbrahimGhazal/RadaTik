@@ -39,10 +39,10 @@ public sealed class ProfileFormViewDataService(
         }
 
         List<MikroTikServer> servers = await catalogService.GetDeployableServersAsync(networkId.Value, null, ct);
-        decimal vat = await profileCompanyWallet.ResolveSystemProfileVatPercentageAsync(ct);
 
         Network? selectedNetwork = await Db.Networks.AsNoTracking().FirstOrDefaultAsync(n => n.Id == networkId.Value, ct);
         int companyNetworkId = selectedNetwork?.ParentNetworkId ?? networkId.Value;
+        decimal vat = await profileCompanyWallet.ResolveSystemProfileVatPercentageAsync(companyNetworkId, ct);
         ProfileImportChargeEstimate estimate =
             await profileImportPricing.CalculateProfileChargeAsync(companyNetworkId, 1, ct);
 
@@ -73,9 +73,18 @@ public sealed class ProfileFormViewDataService(
             ? await Db.MikroTikServers.Where(s => s.IsActive && s.NetworkId == networkId.Value).ToListAsync(ct)
             : await Db.MikroTikServers.Where(s => s.IsActive).ToListAsync(ct);
 
-        decimal vat = networkId.HasValue
-            ? await profileCompanyWallet.ResolveSystemProfileVatPercentageAsync(ct)
-            : 15m;
+        decimal vat;
+        if (networkId.HasValue)
+        {
+            Network? selectedNetwork = await Db.Networks.AsNoTracking()
+                .FirstOrDefaultAsync(n => n.Id == networkId.Value, ct);
+            int companyNetworkId = selectedNetwork?.ParentNetworkId ?? networkId.Value;
+            vat = await profileCompanyWallet.ResolveSystemProfileVatPercentageAsync(companyNetworkId, ct);
+        }
+        else
+        {
+            vat = 15m;
+        }
 
         return new ProfileEditFormViewData
         {

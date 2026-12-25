@@ -3,6 +3,7 @@
 @using RadaTik.Data
 @using RadaTik.Helpers
 @using RadaTik.Models
+@using RadaTik.Navigation
 @using RadaTik.Services.Clients
 @inject ApplicationDbContext Db
 @inject UserManager<ApplicationUser> UserManager
@@ -24,8 +25,7 @@
 
     if (isAuthenticated)
     {
-        userName = User.Identity?.Name ?? "مستخدم";
-        userInitials = userName.Length > 0 ? userName.Substring(0, 1).ToUpper() : "م";
+        (userName, userInitials) = await CurrentUserDisplayName.ResolveAsync(UserManager, Db, User);
 
         if (User.IsInRole("SystemAdministrator"))
         {
@@ -120,6 +120,10 @@
             : "") + " " +
         areaRoleClass + " " +
         (ViewData["BodyClass"]?.ToString() ?? "");
+
+    var headerCaps = HeaderCapabilities.For(User, areaName, isClientOnly, isCollectionPointOnly);
+    ViewData["HeaderCapabilities"] = headerCaps;
+    var hasSidebar = IsSectionDefined("Sidebar");
 }
 
 <!DOCTYPE html>
@@ -130,7 +134,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="نظام RadaTik لإدارة مزود خدمة الإنترنت" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="radatik-timezone" content="@AppClock.TimeZoneId" />
+    <meta name="radatik-now" content="@AppClock.Now.ToString("o")" />
     <title>@ViewData["Title"] - RadaTik</title>
+    <script src="~/js/radatik-time.js" asp-append-version="true"></script>
     <link rel="icon" type="image/png" href="~/images/brand/radatik-favicon.png" asp-append-version="true" />
     @if (areaName == "ClientPortal")
     {
@@ -153,8 +160,18 @@
     @await RenderSectionAsync("Styles", required: false)
     <link rel="stylesheet" href="~/css/radatik-spa-logo.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/brand-identity.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shell-chrome.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-nav-search.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/keyboard-shortcuts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/radatik-confirm.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/primary-btn-contrast.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dark-mode-surfaces.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/client-portal-dark-mode.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/ui-polish.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/native-app.css" asp-append-version="true" />
 </head>
 <body class="@bodyClass">
+    <a class="rt-skip-link" href="#main-content">تخطي إلى المحتوى</a>
     <div class="app-container">
         <!-- Sidebar (Area-specific) -->
         @if (IsSectionDefined("Sidebar"))
@@ -171,42 +188,67 @@
             }
             else
             {
-                <header class="header">
-                    <div class="header-right">
-                        <button class="header-btn d-lg-none" id="sidebarToggle">
-                            <i class="fas fa-bars"></i>
-                        </button>
-
-                        <a asp-controller="Home" asp-action="Index" class="header-brand-mark" title="RadaTik">
-                            @{
-                                ViewData["RtBrandVariant"] = "default";
-                            }
-                            <partial name="_RadaTikBrandLogo" />
-                        </a>
-
-                        @if (isAuthenticated && !isClientOnly && !isCollectionPointOnly)
+                <header class="header header-shell">
+                    <div class="header-shell__inner">
+                    <div class="header-zone header-zone--title header-right">
+                        @if (headerCaps.ShowSidebarToggle && hasSidebar)
                         {
-                            <div class="header-search">
-                                <i class="fas fa-search"></i>
-                                <label for="globalSearch" class="visually-hidden">بحث عام</label>
-                                <input type="text" placeholder="بحث..." id="globalSearch" aria-label="بحث عام">
-                            </div>
+                            <button class="header-btn" id="sidebarToggle" type="button"
+                                    aria-label="القائمة الجانبية" title="القائمة الجانبية" aria-controls="sidebar" aria-expanded="false">
+                                <i class="fas fa-bars"></i>
+                            </button>
                         }
+                        <h1 class="header-page-title">@(string.IsNullOrWhiteSpace(ViewData["Title"] as string) ? "RadaTik" : ViewData["Title"])</h1>
                     </div>
 
-                    <div class="header-left">
-                        <div class="header-actions">
-                            <button class="header-btn" id="themeToggle" title="تبديل الوضع">
-                                <i class="fas fa-moon" id="themeIcon"></i>
-                            </button>
+                    @if (headerCaps.ShowSearch)
+                    {
+                        <div class="header-zone header-zone--search">
+                            <div class="header-search is-role-nav">
+                                <i class="fas fa-search"></i>
+                                <label for="globalSearch" class="visually-hidden">بحث داخل الدور</label>
+                                <input type="text"
+                                       placeholder="بحث في القائمة والصفحة... (/ أو Ctrl+K)"
+                                       id="globalSearch"
+                                       aria-label="بحث في قائمة الدور ومحتوى الصفحة"
+                                       title="اختصار: / أو Ctrl+K — ابحث في القائمة أو داخل الصفحة الحالية"
+                                       readonly
+                                       inputmode="search">
+                            </div>
+                        </div>
+                    }
 
-                            @if (isAuthenticated && !isClientOnly && !isCollectionPointOnly)
+                    <div class="header-zone header-zone--account header-left">
+                        @if (headerCaps.ShowUserMenu)
+                        {
+                            <partial name="_HeaderUserDropdown" />
+                        }
+                        @if (headerCaps.ShowWallet)
+                        {
+                            @await Component.InvokeAsync("WalletBalance")
+                        }
+
+                        <div class="header-actions">
+                            @if (headerCaps.ShowSearch)
                             {
-                                @* مدير النظام: الانتقال لطلبات مديري الشركات *@
-                                @if (User.IsInRole("SystemAdministrator"))
+                                <button class="header-btn role-nav-search-open" id="roleNavSearchOpen" type="button"
+                                        title="بحث داخل الدور" aria-label="بحث داخل الدور">
+                                    <i class="fas fa-search" aria-hidden="true"></i>
+                                </button>
+                            }
+                            @if (headerCaps.ShowThemeToggle)
+                            {
+                                <button class="header-btn" id="themeToggle" type="button" title="الوضع الليلي" aria-label="الوضع الليلي">
+                                    <i class="fas fa-moon" id="themeIcon"></i>
+                                </button>
+                            }
+
+                            @if (headerCaps.ShowNotifications)
+                            {
+                                @if (headerCaps.ShowSystemAdminNotificationDropdown)
                                 {
                                     <div class="header-notification-wrapper dropdown">
-                                        <button type="button" class="header-btn dropdown-toggle" title="الإشعارات" id="notificationBtn"
+                                        <button type="button" class="header-btn dropdown-toggle" title="التنبيهات" id="notificationBtn"
                                                 data-pending-counts-url="/systemAdmin/notifications/pendingCounts"
                                                 data-view-all-url="@Url.RouteUrl("systemAdmin-joinRequests", new { type = "NetworkAdministrator" })">
                                             <i class="fas fa-bell"></i>
@@ -230,8 +272,8 @@
                                 }
                                 else
                                 {
-                                    <a class="header-btn" title="الطلبات المعلقة" id="notificationBtn"
-                                       asp-controller="RequestsManagement" asp-action="Index">
+                                    <a class="header-btn" title="التنبيهات" id="notificationBtn"
+                                       asp-area="@areaName" asp-controller="RequestsManagement" asp-action="Index">
                                         <i class="fas fa-bell"></i>
                                         <span class="badge" id="notificationBadge" style="display: none;">0</span>
                                     </a>
@@ -239,12 +281,7 @@
                             }
                         </div>
 
-                        @if (isAuthenticated)
-                        {
-                            @await Component.InvokeAsync("WalletBalance")
-                            <partial name="_HeaderUserDropdown" />
-                        }
-                        else
+                        @if (!isAuthenticated)
                         {
                             <a asp-route="reglog-login" class="btn btn-primary btn-sm">
                                 <i class="fas fa-sign-in-alt"></i>
@@ -252,11 +289,12 @@
                             </a>
                         }
                     </div>
+                    </div>
                 </header>
             }
 
             <!-- Page Content -->
-            <main class="page-content@(isSystemIdentityArea && isAuthenticated ? " radtk-fields radtk-surface" : "")">
+            <main id="main-content" class="page-content@(isSystemIdentityArea && isAuthenticated ? " radtk-fields radtk-surface" : "")">
                 <!-- Alerts -->
                 @if (TempData["Success"] != null)
                 {
@@ -265,7 +303,7 @@
                         <div class="alert-content">
                             <div class="alert-message">@TempData["Success"]</div>
                         </div>
-                        <button type="button" class="alert-close" title="إغلاق" aria-label="إغلاق" onclick="this.parentElement.remove()">
+                        <button type="button" class="alert-close js-alert-close" title="إغلاق" aria-label="إغلاق">
                             <i class="fas fa-times"></i>
                         </button>
                     </div>
@@ -278,7 +316,7 @@
                         <div class="alert-content">
                             <div class="alert-message">@TempData["Error"]</div>
                         </div>
-                        <button type="button" class="alert-close" title="إغلاق" aria-label="إغلاق" onclick="this.parentElement.remove()">
+                        <button type="button" class="alert-close js-alert-close" title="إغلاق" aria-label="إغلاق">
                             <i class="fas fa-times"></i>
                         </button>
                     </div>
@@ -291,7 +329,7 @@
                         <div class="alert-content">
                             <div class="alert-message">@TempData["Info"]</div>
                         </div>
-                        <button type="button" class="alert-close" title="إغلاق" aria-label="إغلاق" onclick="this.parentElement.remove()">
+                        <button type="button" class="alert-close js-alert-close" title="إغلاق" aria-label="إغلاق">
                             <i class="fas fa-times"></i>
                         </button>
                     </div>
@@ -300,18 +338,74 @@
                 @RenderBody()
             </main>
 
+            @if (headerCaps.ShowMobileDock && isAuthenticated)
+            {
+                if (string.Equals(areaName, "CollectionPoint", StringComparison.OrdinalIgnoreCase))
+                {
+                    <partial name="~/Areas/CollectionPoint/Views/Shared/_CollectionPointMobileDock.cshtml" />
+                }
+                else if (string.Equals(areaName, "ClientPortal", StringComparison.OrdinalIgnoreCase))
+                {
+                    <partial name="~/Areas/ClientPortal/Views/Shared/_MobileDock.cshtml" />
+                }
+                else if (string.Equals(areaName, "CompanyEmployee", StringComparison.OrdinalIgnoreCase))
+                {
+                    <partial name="~/Areas/CompanyEmployee/Views/Shared/_EmployeeMobileDock.cshtml" />
+                }
+                else if (string.Equals(areaName, "CompanyAdmin", StringComparison.OrdinalIgnoreCase))
+                {
+                    <partial name="~/Areas/CompanyAdmin/Views/Shared/_CompanyAdminMobileDock.cshtml" />
+                }
+            }
+
             <!-- Footer -->
-            <footer class="app-footer">
-                <p>© @DateTime.Now.Year RadaTik - نظام إدارة مزود خدمة الإنترنت</p>
+            @{
+                var showPoweredByFooter = isClientOnly || isCompanyEmployee;
+            }
+            <footer class="app-footer@(showPoweredByFooter ? " app-footer--powered" : "")">
+                @if (showPoweredByFooter)
+                {
+                    <div class="app-footer-powered">
+                        @{
+                            ViewData["RtBrandVariant"] = "footer";
+                            ViewData["RtBrandOn"] = "light";
+                            ViewData["RtBrandWordmarkOnly"] = true;
+                            ViewData["RtBrandMarkOnly"] = false;
+                        }
+                        <partial name="_RadaTikBrandLogo" />
+                        <p class="app-footer-powered__text">
+                            تم تصميم التطبيق بواسطة الشركة
+                            <span class="app-footer-powered__sep" aria-hidden="true">·</span>
+                            <span class="app-footer-powered__copy">© @AppClock.Now.Year</span>
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <p>© @AppClock.Now.Year RadaTik - نظام إدارة مزود خدمة الإنترنت</p>
+                }
             </footer>
         </div>
     </div>
 
+    @if (headerCaps.ShowSearch && isAuthenticated)
+    {
+        @await Component.InvokeAsync("RoleNavSearch")
+    }
+
     @await RenderSectionAsync("VendorScripts", required: false)
     @await RenderSectionAsync("Scripts", required: false)
+    @* Final override: page Styles/Scripts often inject late CSS (e.g. clients-ops-list) *@
+    <link rel="stylesheet" href="~/css/ui-polish.css" asp-append-version="true" />
     <script src="~/js/syp-global.js" asp-append-version="true"></script>
     <script src="~/js/radtk-ui-kit.js" asp-append-version="true"></script>
     <script src="~/js/native-app-shell.js" asp-append-version="true"></script>
+    @if (headerCaps.ShowSearch && isAuthenticated)
+    {
+        <script src="~/js/role-nav-search.js" asp-append-version="true"></script>
+    }
+    <script src="~/js/radatik-confirm.js" asp-append-version="true"></script>
+    <script src="~/js/keyboard-shortcuts.js" asp-append-version="true"></script>
 </body>
 </html>
 

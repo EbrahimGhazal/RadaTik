@@ -9,7 +9,10 @@ using global::RadaTik.Models;
 using global::RadaTik.Helpers;
 using global::RadaTik.Models.Business;
 using global::RadaTik.Security;
+using global::RadaTik.Domain.Common;
 using global::RadaTik.Services;
+using global::RadaTik.Services.Warehouse;
+using RadaTik.ViewModels.Warehouse;
 
 namespace RadaTik.Areas.CompanyEmployee.Controllers;
 
@@ -22,17 +25,23 @@ public class WarehouseController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IWarehouseStockService _warehouseStock;
     private readonly IPermissionService _permissionService;
+    private readonly IWarehouseItemImageService _itemImages;
+    private readonly WarehouseItemCardLoader _itemCards;
 
     public WarehouseController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         IWarehouseStockService warehouseStock,
-        IPermissionService permissionService)
+        IPermissionService permissionService,
+        IWarehouseItemImageService itemImages,
+        WarehouseItemCardLoader itemCards)
     {
         _context = context;
         _userManager = userManager;
         _warehouseStock = warehouseStock;
         _permissionService = permissionService;
+        _itemImages = itemImages;
+        _itemCards = itemCards;
     }
 
     [HttpGet]
@@ -66,9 +75,72 @@ public class WarehouseController : Controller
         return View();
     }
 
+    [HttpGet]
+    [RequirePermission("Warehouse.View")]
+    public async Task<IActionResult> ItemHistory(int id)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+            HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            TempData["Error"] = AppMessages.SelectNetworkFirst;
+            return RedirectToAction(nameof(Index));
+        }
+
+        WarehouseItemCardViewModel? card = await _itemCards.LoadAsync(scope.CompanyNetworkId, scope.CompanyNetworkName, id);
+        if (card == null)
+        {
+            TempData["Error"] = "المادة غير موجودة.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        card.CanManageImages = await _permissionService.HasPermissionAsync(User, "Warehouse.Manage");
+        ViewData["Title"] = $"بطاقة مادة: {card.Name}";
+        return View(card);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequirePermission("Warehouse.Manage")]
+    [RequestSizeLimit(28 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 28 * 1024 * 1024)]
+    public async Task<IActionResult> UploadItemImages(int id, List<IFormFile>? images)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+            HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        ApplicationUser? user = await _userManager.GetUserAsync(User);
+        ServiceResult<string> result = await _itemImages.AddAsync(
+            scope.CompanyNetworkId, id, images, user?.Id);
+        TempData[result.IsSuccess ? "Success" : "Error"] = result.IsSuccess ? result.Value : result.ErrorMessage;
+        return RedirectToAction(nameof(ItemHistory), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequirePermission("Warehouse.Manage")]
+    public async Task<IActionResult> DeleteItemImage(int id, int imageId)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+            HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        ServiceResult result = await _itemImages.DeleteAsync(scope.CompanyNetworkId, id, imageId);
+        TempData[result.IsSuccess ? "Success" : "Error"] = result.IsSuccess ? "تم حذف الصورة." : result.ErrorMessage;
+        return RedirectToAction(nameof(ItemHistory), new { id });
+    }
+
     private async Task<List<WarehouseItemRowViewModel>> LoadItemRowsAsync(int companyNetworkId)
     {
         Dictionary<int, decimal> onHandMap = await _warehouseStock.GetOnHandByItemIdAsync(companyNetworkId);
+        IReadOnlyDictionary<int, string> covers = await _itemImages.GetCoverPathsAsync(companyNetworkId);
         List<WarehouseItem> items = await _context.WarehouseItems
             .AsNoTracking()
             .Where(i => i.CompanyNetworkId == companyNetworkId)
@@ -87,7 +159,8 @@ public class WarehouseController : Controller
             WholesalePrice = i.WholesalePrice,
             RetailPrice = i.RetailPrice,
             OnHand = onHandMap.GetValueOrDefault(i.Id, 0m),
-            IsActive = i.IsActive
+            IsActive = i.IsActive,
+            CoverImagePath = covers.GetValueOrDefault(i.Id)
         }).ToList();
     }
 }

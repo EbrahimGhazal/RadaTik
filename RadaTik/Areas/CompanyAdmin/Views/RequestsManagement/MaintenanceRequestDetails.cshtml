@@ -6,11 +6,11 @@
     ViewData["Title"] = $"طلب صيانة #{Model.Id}";
     ViewBag.PageHeroIcon = "fas fa-tools";
     ViewBag.PageHeroSubtitle = Model.Client?.Name;
-    ViewBag.PageHeroBackUrl = Url.RouteUrl("networkManager-requestsManagement", new { action = "MaintenanceRequests" });
+    ViewBag.PageHeroBackUrl = Url.RouteUrl(RadaTik.Navigation.TenantAreaRoutes.RequestsManagement(ViewContext), new { action = "MaintenanceRequests" });
     ViewBag.PageHeroBackText = "العودة للقائمة";
-    ViewBag.MaintenanceRouteName = "networkManager-requestsManagement";
-    ViewBag.ClientProfileUrl = Url.RouteUrl("networkManager-clients", new { action = "Details", id = Model.ClientId });
-    ViewBag.ShowInvoiceLedgerLinks = true;
+    ViewBag.MaintenanceRouteName = RadaTik.Navigation.TenantAreaRoutes.RequestsManagement(ViewContext);
+    ViewBag.ClientProfileUrl = Url.Action("Details", "Clients", new { area = RadaTik.Navigation.TenantAreaRoutes.CurrentArea(ViewContext), id = Model.ClientId });
+    ViewBag.ShowInvoiceLedgerLinks = !RadaTik.Navigation.TenantAreaRoutes.IsEmployeeArea(ViewContext);
     ViewBag.CanMoneyDiary = await FeatureAccess.HasFeatureAsync(User, ViewContext.HttpContext, FeatureKeys.MoneyDiary);
     ViewBag.CanWarehouse = await FeatureAccess.HasFeatureAsync(User, ViewContext.HttpContext, FeatureKeys.Warehouse);
 }

@@ -1,21 +1,58 @@
-@* شعار RADATIK الرسمي (صورة كاملة + أيقونة للطّي) *@
+@* شعار RADATIK الرسمي — نسخة للخلفية الداكنة وأخرى للفاتحة *@
 @{
     var variant = (ViewData["RtBrandVariant"] as string ?? "default").ToLowerInvariant();
     var forceMark = string.Equals(ViewData["RtBrandMarkOnly"] as string, "true", StringComparison.OrdinalIgnoreCase)
                     || (ViewData["RtBrandMarkOnly"] as bool?) == true;
-    var blockClass = forceMark
-        ? $"rt-brand-block rt-brand-block--{variant} rt-brand-block--mark-only"
-        : $"rt-brand-block rt-brand-block--{variant}";
+    var forceWordmark = !forceMark && (
+        string.Equals(ViewData["RtBrandWordmarkOnly"] as string, "true", StringComparison.OrdinalIgnoreCase)
+        || (ViewData["RtBrandWordmarkOnly"] as bool?) == true);
+    // dark = يظهر جيداً على خلفية داكنة (سماوي/أبيض)
+    // light = يظهر جيداً على خلفية فاتحة (كحلي)
+    // dual = كلا النسختين؛ التبديل عبر CSS (مثل شريط التمرير)
+    var onTone = (ViewData["RtBrandOn"] as string ?? "").ToLowerInvariant();
+    if (string.IsNullOrWhiteSpace(onTone))
+    {
+        onTone = variant is "hero" or "auth" ? "dark" : "light";
+    }
+
+    var modeClass = forceMark
+        ? "rt-brand-block--mark-only"
+        : forceWordmark
+            ? "rt-brand-block--wordmark-only"
+            : null;
+    var blockClass = string.IsNullOrEmpty(modeClass)
+        ? $"rt-brand-block rt-brand-block--{variant} rt-brand-block--on-{onTone}"
+        : $"rt-brand-block rt-brand-block--{variant} {modeClass} rt-brand-block--on-{onTone}";
+
+    var fullDarkSrc = forceWordmark
+        ? "~/images/brand/logo-wordmark-dark.svg"
+        : "~/images/brand/logo-horizontal-dark.svg";
+    var fullLightSrc = forceWordmark
+        ? "~/images/brand/logo-wordmark-light.svg"
+        : "~/images/brand/logo-horizontal-light.svg";
 }
 <div class="@blockClass" dir="ltr" translate="no">
-    <img class="rt-logo-img rt-logo-full"
-         src="~/images/brand/radatik-logo.png"
+    <img class="rt-logo-img rt-logo-full rt-logo-on-dark"
+         src="@fullDarkSrc"
          asp-append-version="true"
-         alt="RADATIK technology L.L.C"
+         alt="RadaTik"
          width="220"
-         height="61" />
-    <img class="rt-logo-img rt-logo-mark"
-         src="~/images/brand/radatik-mark.png"
+         height="49" />
+    <img class="rt-logo-img rt-logo-full rt-logo-on-light"
+         src="@fullLightSrc"
+         asp-append-version="true"
+         alt="RadaTik"
+         width="220"
+         height="49" />
+    <img class="rt-logo-img rt-logo-mark rt-logo-on-dark"
+         src="~/images/brand/mark-dark.svg"
+         asp-append-version="true"
+         alt=""
+         aria-hidden="true"
+         width="40"
+         height="40" />
+    <img class="rt-logo-img rt-logo-mark rt-logo-on-light"
+         src="~/images/brand/mark-light.svg"
          asp-append-version="true"
          alt=""
          aria-hidden="true"

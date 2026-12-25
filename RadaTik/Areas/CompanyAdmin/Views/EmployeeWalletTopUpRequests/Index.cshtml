@@ -41,7 +41,14 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <h6 class="mb-3"><i class="fas fa-bolt text-primary"></i> تغذية مباشرة (بدون طلب)</h6>
-                    <form asp-action="DirectTopUp" method="post" class="row g-2 align-items-end">
+                    <form asp-action="DirectTopUp" method="post" class="row g-2 align-items-end"
+                          data-radatik-confirm
+                          data-confirm-title="تغذية محفظة الموظف"
+                          data-confirm-message="سيُخصم المبلغ وعمولة المنصة إن وُجدت من محفظة الشركة."
+                          data-confirm-amount-from="amount"
+                          data-confirm-amount-unit="ل.س.ج"
+                          data-confirm-label="تنفيذ التغذية"
+                          data-confirm-danger="true">
                         @Html.AntiForgeryToken()
                         <div class="col-md-5">
                             <label class="form-label small">الموظف</label>
@@ -62,7 +69,7 @@
                             <input type="text" name="notes" class="form-control form-control-sm" maxlength="200" placeholder="اختياري" />
                         </div>
                         <div class="col-12">
-                            <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('تأكيد التغذية المباشرة؟ سيُخصم المبلغ + عمولة المنصة (إن وُجدت) من محفظة الشركة.');">
+                            <button type="submit" class="btn btn-primary btn-sm">
                                 <i class="fas fa-plus-circle"></i> تنفيذ التغذية
                             </button>
                         </div>
@@ -106,19 +113,33 @@
                             <td>@SyrianCurrencyHelper.FormatNew(r.PlatformCommissionAmount) ل.س.ج</td>
                             <td>@PricingDisplay.EmployeeWalletTopUpSourceLabel(r.RequestSource)</td>
                             <td>@PricingDisplay.EmployeeWalletTopUpRequestStatusLabel(r.Status)</td>
-                            <td>@r.RequestedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
+                            <td>@r.RequestedAt.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</td>
                             <td class="text-nowrap">
                                 @if (r.Status == EmployeeWalletTopUpRequestStatus.Pending)
                                 {
-                                    <form asp-action="Approve" method="post" class="d-inline">
+                                    <form asp-action="Approve" method="post" class="d-inline"
+                                          data-radatik-confirm
+                                          data-confirm-title="موافقة تغذية الموظف"
+                                          data-confirm-message="سيُخصم المبلغ وعمولة المنصة من محفظة الشركة."
+                                          data-confirm-client="@(r.PayrollEmployee?.FullName ?? $"#{r.PayrollEmployeeId}")"
+                                          data-confirm-amount="@SyrianCurrencyHelper.FormatNew(r.Amount + r.PlatformCommissionAmount) ل.س.ج"
+                                          data-confirm-label="موافقة"
+                                          data-confirm-danger="true">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@r.Id" />
-                                        <button type="submit" class="btn btn-sm btn-success micro-btn" title="موافقة" onclick="return confirm('تأكيد الموافقة؟ سيُخصم @(SyrianCurrencyHelper.FormatNew(r.Amount + r.PlatformCommissionAmount)) ل.س.ج من محفظة الشركة.');"><i class="fas fa-check"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-success micro-btn" title="موافقة"><i class="fas fa-check"></i></button>
                                     </form>
-                                    <form asp-action="Reject" method="post" class="d-inline">
+                                    <form asp-action="Reject" method="post" class="d-inline"
+                                          data-radatik-confirm
+                                          data-confirm-title="رفض تغذية الموظف"
+                                          data-confirm-message="لن يُخصم أي مبلغ من محفظة الشركة."
+                                          data-confirm-client="@(r.PayrollEmployee?.FullName ?? $"#{r.PayrollEmployeeId}")"
+                                          data-confirm-amount="@SyrianCurrencyHelper.FormatNew(r.Amount) ل.س.ج"
+                                          data-confirm-label="رفض"
+                                          data-confirm-danger="true">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@r.Id" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger micro-btn" title="رفض" onclick="return confirm('تأكيد رفض الطلب؟');"><i class="fas fa-times"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger micro-btn" title="رفض"><i class="fas fa-times"></i></button>
                                     </form>
                                 }
                             </td>

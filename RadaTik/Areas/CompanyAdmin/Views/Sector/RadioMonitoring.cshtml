@@ -11,10 +11,10 @@
             <p class="text-muted mb-0">Phase 0 PoC: عرض آخر القياسات المقروءة لكل قطاع مع حالة التحديث.</p>
         </div>
         <div class="sys-hero-actions d-flex gap-2">
-            <a asp-route="networkManager-sector" asp-route-action="RadioMonitoring" asp-route-refresh="1" class="btn btn-primary btn-sm">
+            <a asp-action="RadioMonitoring" asp-route-refresh="1" class="btn btn-primary btn-sm">
                 <i class="fas fa-rotate"></i> تحديث القياسات
             </a>
-            <a asp-route="networkManager-sector" asp-route-action="Index" asp-route-id="" class="btn btn-outline-secondary btn-sm">
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
                 <i class="fas fa-arrow-right"></i> العودة للقطاعات
             </a>
         </div>
@@ -127,7 +127,7 @@
                     <tbody>
                         @foreach (var row in Model.Rows)
                         {
-                            var stale = !row.CapturedAt.HasValue || row.CapturedAt.Value < DateTime.Now.AddMinutes(-10);
+                            var stale = !row.CapturedAt.HasValue || row.CapturedAt.Value < AppClock.Now.AddMinutes(-10);
                             <tr class="@(stale ? "table-warning" : "")">
                                 <td class="fw-semibold">
                                     <a asp-action="Details" asp-route-id="@row.SectorId" class="text-decoration-none">@row.SectorName</a>

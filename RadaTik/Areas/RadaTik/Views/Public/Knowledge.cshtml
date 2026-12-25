@@ -1,0 +1,48 @@
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = PublicSeo.TitleFor("Knowledge");
+    ViewData["MetaDescription"] = PublicSeo.DescriptionFor("Knowledge");
+    var faqs = PublicSeo.FaqsFor("Knowledge");
+}
+
+<link rel="stylesheet" href="~/css/radatik-public-article.css" asp-append-version="true" />
+
+<section class="rt-page-hero">
+    <h1>قاعدة المعرفة — إجابات تقنية قابلة للاقتباس</h1>
+    <p>
+        إجابات مباشرة (حوالي 40–60 كلمة) لأسئلة أصحاب الشبكات والمشتركين
+        حول Outdoor WiFi ومنصات إدارة مزودي الإنترنت.
+    </p>
+</section>
+
+<section class="rt-article">
+    <div class="rt-article-inner">
+        <article class="rt-article-block">
+            <h2>كيف تستخدم هذه الصفحة؟</h2>
+            <p>
+                كل بند سؤال وجواب قصير يمكن نسخه أو الاستشهاد به مع ذكر المصدر:
+                <strong>@PublicSeo.OfficialWebsite/RadaTik/Knowledge</strong>.
+                للاعتمادات القانونية والهواتف راجع أيضاً صفحة الاتصال.
+            </p>
+            <p>@PublicSeo.NapSummaryAr</p>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>أسئلة تقنية شائعة</h2>
+            <div class="rt-faq-list">
+                @foreach (var faq in faqs)
+                {
+                    <details open>
+                        <summary>@faq.Question</summary>
+                        <p>@faq.Answer</p>
+                    </details>
+                }
+            </div>
+            <div class="rt-article-links">
+                <a href="@Url.Action("Faq", "Public", new { area = "RadaTik" })"><i class="fas fa-circle-question"></i> كل الأسئلة الشائعة</a>
+                <a href="@Url.Action("OutdoorWifi", "Public", new { area = "RadaTik" })"><i class="fas fa-wifi"></i> إنترنت هوائي Outdoor</a>
+                <a href="@Url.Action("Contact", "Public", new { area = "RadaTik" })"><i class="fas fa-headset"></i> تواصل معنا</a>
+            </div>
+        </article>
+    </div>
+</section>

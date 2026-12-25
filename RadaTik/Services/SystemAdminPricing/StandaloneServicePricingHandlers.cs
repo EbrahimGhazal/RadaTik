@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
 using RadaTik.Models;
 using RadaTik.Security;
+using RadaTik.Services.Profiles;
 
 namespace RadaTik.Services.SystemAdminPricing;
 
@@ -10,6 +11,7 @@ public static class StandalonePricingHandlerKeys
     public const string Reports = "Reports";
     public const string ProfileTax = "ProfileTax";
     public const string MaintenanceCommission = "MaintenanceCommission";
+    public const string PayrollWalletTransferCommission = "PayrollWalletTransferCommission";
 }
 
 public interface IStandaloneServicePricingHandler
@@ -41,11 +43,20 @@ public interface IMaintenanceCommissionPricingHandler : IStandaloneServicePricin
         CancellationToken ct = default);
 }
 
+public interface IPayrollWalletTransferCommissionPricingHandler : IStandaloneServicePricingHandler
+{
+    Task<StandalonePricingUpdateResult> UpdateAsync(
+        MaintenanceCommissionMode commissionMode,
+        decimal commissionValue,
+        CancellationToken ct = default);
+}
+
 public interface IStandaloneServicePricingHandlerResolver
 {
     bool TryResolveReport(out IReportPricingHandler? handler);
     bool TryResolveProfileTax(out IProfileTaxPricingHandler? handler);
     bool TryResolveMaintenanceCommission(out IMaintenanceCommissionPricingHandler? handler);
+    bool TryResolvePayrollWalletTransferCommission(out IPayrollWalletTransferCommissionPricingHandler? handler);
 }
 
 public sealed class StandaloneServicePricingHandlerResolver : IStandaloneServicePricingHandlerResolver
@@ -53,15 +64,18 @@ public sealed class StandaloneServicePricingHandlerResolver : IStandaloneService
     private readonly IReportPricingHandler? _reportHandler;
     private readonly IProfileTaxPricingHandler? _profileTaxHandler;
     private readonly IMaintenanceCommissionPricingHandler? _maintenanceCommissionHandler;
+    private readonly IPayrollWalletTransferCommissionPricingHandler? _payrollWalletTransferCommissionHandler;
 
     public StandaloneServicePricingHandlerResolver(
         IReportPricingHandler? reportHandler,
         IProfileTaxPricingHandler? profileTaxHandler,
-        IMaintenanceCommissionPricingHandler? maintenanceCommissionHandler)
+        IMaintenanceCommissionPricingHandler? maintenanceCommissionHandler,
+        IPayrollWalletTransferCommissionPricingHandler? payrollWalletTransferCommissionHandler = null)
     {
         _reportHandler = reportHandler;
         _profileTaxHandler = profileTaxHandler;
         _maintenanceCommissionHandler = maintenanceCommissionHandler;
+        _payrollWalletTransferCommissionHandler = payrollWalletTransferCommissionHandler;
     }
 
     public bool TryResolveReport(out IReportPricingHandler? handler)
@@ -79,6 +93,12 @@ public sealed class StandaloneServicePricingHandlerResolver : IStandaloneService
     public bool TryResolveMaintenanceCommission(out IMaintenanceCommissionPricingHandler? handler)
     {
         handler = _maintenanceCommissionHandler;
+        return handler != null;
+    }
+
+    public bool TryResolvePayrollWalletTransferCommission(out IPayrollWalletTransferCommissionPricingHandler? handler)
+    {
+        handler = _payrollWalletTransferCommissionHandler;
         return handler != null;
     }
 }
@@ -199,11 +219,16 @@ public sealed class ReportPricingHandler : IReportPricingHandler
 public sealed class ProfileTaxPricingHandler : IProfileTaxPricingHandler
 {
     private readonly ApplicationDbContext _db;
+    private readonly IProfileCompanyWalletService _profileCompanyWallet;
     private readonly ILogger<ProfileTaxPricingHandler> _logger;
 
-    public ProfileTaxPricingHandler(ApplicationDbContext db, ILogger<ProfileTaxPricingHandler> logger)
+    public ProfileTaxPricingHandler(
+        ApplicationDbContext db,
+        IProfileCompanyWalletService profileCompanyWallet,
+        ILogger<ProfileTaxPricingHandler> logger)
     {
         _db = db;
+        _profileCompanyWallet = profileCompanyWallet;
         _logger = logger;
     }
 
@@ -247,7 +272,19 @@ public sealed class ProfileTaxPricingHandler : IProfileTaxPricingHandler
             StandalonePricingRowMutator.MarkInactive(duplicateRows, now);
 
             await _db.SaveChangesAsync(ct);
-            return new StandalonePricingUpdateResult { Success = true, Message = "تم حفظ نسبة ضريبة سعر البروفايل بنجاح." };
+
+            int propagated = await _profileCompanyWallet.ApplyCatalogVatToCompaniesWithoutOverrideAsync(
+                taxPercentage,
+                "SystemAdmin",
+                ct);
+
+            string message = "تم حفظ نسبة ضريبة سعر البروفايل بنجاح.";
+            if (propagated > 0)
+            {
+                message += $" تم تحديث {propagated} بروفايل للشركات التي تعتمد الافتراضي.";
+            }
+
+            return new StandalonePricingUpdateResult { Success = true, Message = message };
         }
         catch (Exception ex)
         {
@@ -324,6 +361,88 @@ public sealed class MaintenanceCommissionPricingHandler : IMaintenanceCommission
         {
             _logger.LogWarning(ex, "Failed to update maintenance commission pricing.");
             return new StandalonePricingUpdateResult { Success = false, Message = "تعذر حفظ عمولة طلبات الصيانة." };
+        }
+    }
+}
+
+public sealed class PayrollWalletTransferCommissionPricingHandler : IPayrollWalletTransferCommissionPricingHandler
+{
+    private readonly ApplicationDbContext _db;
+    private readonly ILogger<PayrollWalletTransferCommissionPricingHandler> _logger;
+
+    public PayrollWalletTransferCommissionPricingHandler(
+        ApplicationDbContext db,
+        ILogger<PayrollWalletTransferCommissionPricingHandler> logger)
+    {
+        _db = db;
+        _logger = logger;
+    }
+
+    public string HandlerKey => StandalonePricingHandlerKeys.PayrollWalletTransferCommission;
+
+    public async Task<StandalonePricingUpdateResult> UpdateAsync(
+        MaintenanceCommissionMode commissionMode,
+        decimal commissionValue,
+        CancellationToken ct = default)
+    {
+        if (commissionValue < 0m)
+        {
+            return new StandalonePricingUpdateResult
+            {
+                Success = false,
+                Message = "قيمة عمولة تغذية محفظة الموظف يجب أن تكون أكبر من أو تساوي صفر."
+            };
+        }
+
+        try
+        {
+            DateTime now = DateTime.UtcNow;
+            // Percent → نسبة من مبلغ التغذية؛ Fixed → مبلغ ثابت لكل عملية (PerRequest) ليتوافق مع EmployeeWalletTopUpCommissionService.
+            PricingChargeUnit chargeUnit = commissionMode == MaintenanceCommissionMode.Percent
+                ? PricingChargeUnit.PercentOfCollectedAmount
+                : PricingChargeUnit.PerRequest;
+
+            FeaturePricing pricing = await StandalonePricingRecordStore.GetOrCreateOneTimeAsync(
+                _db,
+                FeatureKeys.PayrollWalletTransferCommission,
+                null,
+                now,
+                ct);
+
+            pricing.ChargeUnit = chargeUnit;
+            pricing.AmountSYP = commissionValue;
+            pricing.AmountUSD = 0m;
+            pricing.Currency = PricingCurrency.SYP_New;
+            pricing.IsActive = true;
+            pricing.Notes = commissionMode == MaintenanceCommissionMode.Percent
+                ? "عمولة المنصة كنسبة من مبلغ تغذية محفظة الموظف من محفظة الشركة."
+                : "عمولة المنصة كمبلغ ثابت لكل عملية تغذية محفظة الموظف من محفظة الشركة.";
+            pricing.UpdatedAt = now;
+
+            List<FeaturePricing> duplicateRows = await _db.FeaturePricings
+                .Where(p =>
+                    p.FeatureKey == FeatureKeys.PayrollWalletTransferCommission &&
+                    p.BillingPeriod == PricingBillingPeriod.OneTime &&
+                    p.Id != pricing.Id)
+                .ToListAsync(ct);
+
+            StandalonePricingRowMutator.MarkInactive(duplicateRows, now);
+
+            await _db.SaveChangesAsync(ct);
+            return new StandalonePricingUpdateResult
+            {
+                Success = true,
+                Message = "تم حفظ عمولة تغذية محفظة الموظف بنجاح."
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to update payroll wallet transfer commission pricing.");
+            return new StandalonePricingUpdateResult
+            {
+                Success = false,
+                Message = "تعذر حفظ عمولة تغذية محفظة الموظف."
+            };
         }
     }
 }

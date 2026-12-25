@@ -30,6 +30,7 @@
 @{
     ViewData["Title"] = ViewData["Title"] ?? "طلبات تغذية الرصيد";
     var totalPending = Model.PendingCompaniesCount + Model.PendingCollectionPointsCount;
+    var slaNow = DateTime.Now;
 }
 
 <div id="sysFundingRoot" class="sys-funding">
@@ -40,6 +41,7 @@
                 <h1 class="sys-hero-title mb-1">@ViewData["Title"]</h1>
                 <p class="sys-hero-subtitle mb-0">
                     مراجعة واعتماد طلبات تغذية الرصيد للشركات ونقاط التحصيل — مع الإيصال وطريقة الدفع.
+                    يمكن لمدير النظام أو موظف النظام الاعتماد مع تسجيل هوية المعتمد.
                 </p>
             </div>
         </div>
@@ -50,6 +52,13 @@
                     <i class="fas fa-clock"></i>
                     @totalPending قيد الانتظار
                 </span>
+                @if (Model.OverdueCompaniesCount > 0)
+                {
+                    <span class="sys-hero-chip bg-danger text-white">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        @Model.OverdueCompaniesCount تجاوز SLA (@Model.SlaMinutes د)
+                    </span>
+                }
             </div>
         }
         <div class="sys-funding-kpi-row">
@@ -60,6 +69,10 @@
             <div class="sys-funding-kpi">
                 <div class="sys-funding-kpi__value" dir="ltr">@Model.PendingCompaniesCount</div>
                 <div class="sys-funding-kpi__label"><i class="fas fa-building me-1"></i>شركات</div>
+            </div>
+            <div class="sys-funding-kpi">
+                <div class="sys-funding-kpi__value @(Model.OverdueCompaniesCount > 0 ? "text-danger" : "")" dir="ltr">@Model.OverdueCompaniesCount</div>
+                <div class="sys-funding-kpi__label"><i class="fas fa-bolt me-1"></i>شركات متأخرة</div>
             </div>
             <div class="sys-funding-kpi">
                 <div class="sys-funding-kpi__value" dir="ltr">@Model.PendingCollectionPointsCount</div>
@@ -126,6 +139,10 @@
                 <div class="d-flex flex-wrap gap-2 align-items-center sys-funding-summary-badges">
                     <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">الإجمالي: <strong>@Model.CompanyItems.Count</strong></span>
                     <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">معلّقة: <strong>@Model.PendingCompaniesCount</strong></span>
+                    @if (Model.OverdueCompaniesCount > 0)
+                    {
+                        <span class="badge rounded-pill bg-danger">متأخرة &gt; @Model.SlaMinutes د: <strong>@Model.OverdueCompaniesCount</strong></span>
+                    }
                 </div>
 
                 <div class="sys-funding-search-wrap">
@@ -190,10 +207,22 @@
                                 var companyName = (r.Network?.Name ?? $"#{r.NetworkId}");
                                 var methodName = (r.PaymentMethod?.Name ?? r.Method ?? "—");
                                 var requesterName = (r.RequestedByUser?.FullName ?? r.RequestedByUser?.UserName ?? r.RequestedByUserId);
+                                var decidedName = (r.DecidedByUser?.FullName ?? r.DecidedByUser?.UserName ?? r.DecidedByUserId);
+                                var isOverdue = r.Status == NetworkTopUpRequestStatus.Pending
+                                    && CompanyWalletFundingSla.IsOverdue(r.RequestedAt, slaNow);
+                                var waitingLabel = r.Status == NetworkTopUpRequestStatus.Pending
+                                    ? CompanyWalletFundingSla.FormatWaitingAge(r.RequestedAt, slaNow)
+                                    : null;
                                 var searchable = $"{companyName} {r.NetworkId} {methodName} {r.ReferenceNumber} {requesterName} {r.Amount}";
 
-                                <tr class="@(r.Status == NetworkTopUpRequestStatus.Pending ? "is-pending-row" : "")" data-search="@searchable">
-                                    <td class="text-nowrap" data-label="التاريخ">@r.RequestedAt.ToString("yyyy/MM/dd HH:mm")</td>
+                                <tr class="@(r.Status == NetworkTopUpRequestStatus.Pending ? "is-pending-row" : "") @(isOverdue ? "table-danger" : "")" data-search="@searchable">
+                                    <td class="text-nowrap" data-label="التاريخ">
+                                        @r.RequestedAt.ToString("yyyy/MM/dd HH:mm")
+                                        @if (waitingLabel != null)
+                                        {
+                                            <div class="small @(isOverdue ? "text-danger fw-semibold" : "text-muted")">منذ @waitingLabel</div>
+                                        }
+                                    </td>
                                     <td class="sys-funding-cell--lead" data-label="الشركة">
                                         <div class="fw-semibold">@companyName</div>
                                         <div class="text-muted small">#@r.NetworkId</div>
@@ -253,14 +282,26 @@
                                         @if (r.Status == NetworkTopUpRequestStatus.Pending)
                                         {
                                             <span class="badge bg-warning text-dark">معلّق</span>
+                                            @if (isOverdue)
+                                            {
+                                                <div class="mt-1"><span class="badge bg-danger">SLA</span></div>
+                                            }
                                         }
                                         else if (r.Status == NetworkTopUpRequestStatus.Approved)
                                         {
                                             <span class="badge bg-success">مقبول</span>
+                                            @if (!string.IsNullOrWhiteSpace(decidedName))
+                                            {
+                                                <div class="text-muted small mt-1">@decidedName</div>
+                                            }
                                         }
                                         else if (r.Status == NetworkTopUpRequestStatus.Rejected)
                                         {
                                             <span class="badge bg-danger">مرفوض</span>
+                                            @if (!string.IsNullOrWhiteSpace(decidedName))
+                                            {
+                                                <div class="text-muted small mt-1">@decidedName</div>
+                                            }
                                         }
                                         else
                                         {
@@ -520,12 +561,40 @@ else
                                         @if (r.Status == CollectionPointTopUpStatus.Pending)
                                         {
                                             <div class="sys-funding-action-inline">
-                                                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#approvePoint_@r.Id">
-                                                    <i class="fas fa-check"></i> قبول
-                                                </button>
-                                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectPoint_@r.Id">
-                                                    <i class="fas fa-xmark"></i> رفض
-                                                </button>
+                                                <form method="post"
+                                                      asp-area="SystemAdmin"
+                                                      asp-controller="CollectionPointTopUpRequests"
+                                                      asp-action="Approve"
+                                                      class="d-inline"
+                                                      onsubmit="return confirm('قبول الطلب #@r.Id بمبلغ @r.Amount.ToString("N0") ل.س؟ سيتم إضافة المبلغ إلى رصيد نقطة التحصيل.');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@r.Id" />
+                                                    <button type="submit" class="btn btn-success btn-sm">
+                                                        <i class="fas fa-check"></i> قبول
+                                                    </button>
+                                                </form>
+                                                <form method="post"
+                                                      asp-area="SystemAdmin"
+                                                      asp-controller="CollectionPointTopUpRequests"
+                                                      asp-action="Reject"
+                                                      class="d-inline"
+                                                      onsubmit="return confirm('رفض الطلب #@r.Id؟');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@r.Id" />
+                                                    <button type="submit" class="btn btn-danger btn-sm">
+                                                        <i class="fas fa-xmark"></i> رفض
+                                                    </button>
+                                                </form>
+                                                @if (!string.IsNullOrWhiteSpace(r.ReceiptImagePath))
+                                                {
+                                                    <a class="btn btn-outline-secondary btn-sm"
+                                                       href="@NormalizeReceiptUrl(r.ReceiptImagePath)"
+                                                       target="_blank"
+                                                       rel="noopener"
+                                                       title="عرض الإيصال">
+                                                        <i class="fas fa-image"></i>
+                                                    </a>
+                                                }
                                             </div>
                                         }
                                         else
@@ -552,80 +621,6 @@ else
         </div>
     </div>
 
-    @foreach (var r in Model.CollectionPointItems.Where(x => x.Status == CollectionPointTopUpStatus.Pending))
-    {
-        <div class="modal fade" id="approvePoint_@r.Id" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <form method="post" asp-area="SystemAdmin" asp-controller="CollectionPointTopUpRequests" asp-action="Approve">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="id" value="@r.Id" />
-                        <div class="modal-header">
-                            <h5 class="modal-title">موافقة على طلب #@r.Id</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="mb-2">نقطة التحصيل: <strong>@(r.CollectionPointAccount?.User?.UserName ?? r.RequestedByUser?.UserName ?? "—")</strong></div>
-                            <div class="mb-2">الشبكة: <strong>@(r.CollectionPointAccount?.Network?.Name ?? "—")</strong></div>
-                            <div class="mb-2">المبلغ: <strong>@r.Amount.ToString("N0") ل.س</strong></div>
-                            @if (!string.IsNullOrWhiteSpace(r.ReceiptImagePath))
-                            {
-                                <div class="mb-3">
-                                    <span class="form-label d-block">صورة الإيصال</span>
-                                    <a href="@NormalizeReceiptUrl(r.ReceiptImagePath)" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary me-2"><i class="fas fa-external-link-alt"></i> فتح الصورة</a>
-                                    <img src="@NormalizeReceiptUrl(r.ReceiptImagePath)" alt="صورة الإيصال" class="img-thumbnail mt-2" style="max-height: 180px; max-width: 100%;" />
-                                </div>
-                            }
-                            <div class="mb-3">
-                                <label class="form-label">ملاحظات (اختياري)</label>
-                                <textarea name="adminNotes" class="form-control" rows="2"></textarea>
-                            </div>
-                            <div class="alert alert-info mb-0">سيتم إضافة المبلغ مباشرة إلى رصيد نقطة التحصيل. وفي حال كانت الطريقة كاش سيتم إيداع المبلغ في الخزنة النقدية.</div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
-                            <button type="submit" class="btn btn-success">موافقة</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal fade" id="rejectPoint_@r.Id" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <form method="post" asp-area="SystemAdmin" asp-controller="CollectionPointTopUpRequests" asp-action="Reject">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="id" value="@r.Id" />
-                        <div class="modal-header">
-                            <h5 class="modal-title">رفض طلب #@r.Id</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="mb-2">نقطة التحصيل: <strong>@(r.CollectionPointAccount?.User?.UserName ?? r.RequestedByUser?.UserName ?? "—")</strong></div>
-                            <div class="mb-2">المبلغ: <strong>@r.Amount.ToString("N0") ل.س</strong></div>
-                            @if (!string.IsNullOrWhiteSpace(r.ReceiptImagePath))
-                            {
-                                <div class="mb-3">
-                                    <span class="form-label d-block">صورة الإيصال</span>
-                                    <a href="@NormalizeReceiptUrl(r.ReceiptImagePath)" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary me-2"><i class="fas fa-external-link-alt"></i> فتح الصورة</a>
-                                    <img src="@NormalizeReceiptUrl(r.ReceiptImagePath)" alt="صورة الإيصال" class="img-thumbnail mt-2" style="max-height: 180px; max-width: 100%;" />
-                                </div>
-                            }
-                            <div class="mb-3">
-                                <label class="form-label">سبب الرفض (اختياري)</label>
-                                <textarea name="adminNotes" class="form-control" rows="2"></textarea>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
-                            <button type="submit" class="btn btn-danger">رفض</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    }
 }
 
 </div>

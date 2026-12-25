@@ -1,4 +1,5 @@
 @model RadaTik.ViewModels.Public.ContactViewModel
+@using RadaTik.Helpers
 
 @{
     ViewData["Title"] = "اتصل بنا";
@@ -246,7 +247,7 @@
         <div class="contact-grid">
             <div class="contact-info">
                 <h3>معلومات التواصل</h3>
-                <p>نسعد بتواصلكم معنا عبر أي من القنوات التالية. متاح 24/7 — فريقنا جاهز للرد على استفساراتكم على مدار الساعة.</p>
+                <p>نسعد بتواصلكم عبر القنوات الرسمية أدناه. خدمة العملاء @PublicSeo.CustomerSupportPhone.LocalDisplay، وواتساب الشكاوى @PublicSeo.ComplaintsWhatsAppPhone.LocalDisplay.</p>
 
                 <div class="contact-item">
                     <div class="contact-item-icon">
@@ -254,7 +255,7 @@
                     </div>
                     <div class="contact-item-content">
                         <h4>العنوان</h4>
-                        <p>اللاذقية - سوريا<br>فرع 1 - خلف بناء الهجرة والجوازات<br>فرع 2 - المشروع الخامس - دخلة معهد تقنيات الحاسوب</p>
+                        <p>@PublicSeo.FullAddressAr</p>
                     </div>
                 </div>
 
@@ -263,8 +264,15 @@
                         <i class="fas fa-phone-alt"></i>
                     </div>
                     <div class="contact-item-content">
-                        <h4>الهاتف</h4>
-                        <p><a href="tel:+963966284236" style="color: inherit;">+963 966284236</a><br><a href="tel:+905050888882" style="color: inherit;">+90 5050888882</a></p>
+                        <h4>الهواتف الرسمية</h4>
+                        <p>
+                            @foreach (var phone in PublicSeo.PublicPhones)
+                            {
+                                <span>@phone.RoleAr — @phone.PersonNameAr:<br />
+                                <a href="tel:@phone.E164" style="color: inherit;">@phone.LocalDisplay</a></span>
+                                <br /><br />
+                            }
+                        </p>
                     </div>
                 </div>
 
@@ -273,26 +281,28 @@
                         <i class="fas fa-envelope"></i>
                     </div>
                     <div class="contact-item-content">
-                        <h4>البريد الإلكتروني</h4>
-                        <p><a href="mailto:EbrahimGhazal@Gmail.com" style="color: inherit;">EbrahimGhazal@Gmail.com</a><br><a href="mailto:info@skybeam.sy" style="color: inherit;">info@skybeam.sy</a></p>
+                        <h4>البريد والموقع</h4>
+                        <p>
+                            <a href="mailto:@PublicSeo.ContactEmail" style="color: inherit;">@PublicSeo.ContactEmail</a><br>
+                            <a href="@PublicSeo.OfficialWebsite" style="color: inherit;" rel="noopener">@PublicSeo.OfficialWebsite</a>
+                        </p>
                     </div>
                 </div>
 
                 <div class="contact-item">
                     <div class="contact-item-icon">
-                        <i class="fas fa-clock"></i>
+                        <i class="fas fa-id-card"></i>
                     </div>
                     <div class="contact-item-content">
-                        <h4>ساعات العمل</h4>
-                        <p>على مدار الساعة<br>7 أيام في الأسبوع</p>
+                        <h4>الاعتمادات</h4>
+                        <p>@PublicSeo.CredentialsSummaryAr<br>الجهة: @PublicSeo.LicenseAuthorityAr</p>
                     </div>
                 </div>
 
                 <div class="contact-social">
-                    <a href="https://www.facebook.com/share/1Dhy17asAP/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" title="Facebook — SkyBeam"><i class="fab fa-facebook-f"></i></a>
-                    <a href="#" title="X — أضف الرابط لاحقاً"><i class="fab fa-x-twitter"></i></a>
-                    <a href="https://www.instagram.com/skybeam3?igsh=aGVyZnJlZDkxM2Vs&amp;utm_source=qr" target="_blank" rel="noopener noreferrer" title="Instagram — SkyBeam"><i class="fab fa-instagram"></i></a>
-                    <a href="https://wa.me/963966284236" target="_blank" rel="noopener noreferrer" title="واتساب"><i class="fab fa-whatsapp"></i></a>
+                    <a href="@PublicSeo.FacebookUrl" target="_blank" rel="noopener noreferrer" title="Facebook — SkyBeam"><i class="fab fa-facebook-f"></i></a>
+                    <a href="@PublicSeo.InstagramUrl" target="_blank" rel="noopener noreferrer" title="Instagram — SkyBeam"><i class="fab fa-instagram"></i></a>
+                    <a href="https://wa.me/@(PublicSeo.ComplaintsWhatsAppPhone.E164.TrimStart('+'))" target="_blank" rel="noopener noreferrer" title="واتساب الشكاوى"><i class="fab fa-whatsapp"></i></a>
                 </div>
             </div>
 

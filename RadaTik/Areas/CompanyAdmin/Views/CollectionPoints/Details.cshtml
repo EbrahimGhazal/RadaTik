@@ -69,7 +69,9 @@
         <div class="text-muted small mt-2">
             الفترة: <strong>@Model.PeriodLabel</strong>
             — النتائج: <strong>@Model.ResultCount</strong>
-            — الإجمالي: <strong>@SyrianCurrencyHelper.FormatNew(Model.TotalWithTax)</strong> ل.س.ج
+            — المبلغ: <strong>@SyrianCurrencyHelper.FormatNew(Model.TotalAmount)</strong>
+            — العمولة: <strong>@SyrianCurrencyHelper.FormatNew(Model.TotalCommission)</strong>
+            — الكلي: <strong>@SyrianCurrencyHelper.FormatNew(Model.GrandTotal)</strong> ل.س.ج
             <br />
             تُعرض فقط تحصيلات مشتركي هذه الشركة عبر نقطة التحصيل المحددة.
         </div>
@@ -93,7 +95,9 @@
                         <th>نوع العملية</th>
                         <th>اسم المشترك</th>
                         <th>الجوال</th>
-                        <th>المبلغ المدفوع</th>
+                        <th>المبلغ</th>
+                        <th>العمولة</th>
+                        <th>المبلغ الكلي</th>
                         <th>رصيد العميل قبل</th>
                         <th>رصيد العميل بعد</th>
                     </tr>
@@ -101,9 +105,14 @@
                 <tbody>
                     @if (txs.Any())
                     {
-                        foreach (var t in txs)
+                        for (var i = 0; i < txs.Count; i++)
                         {
-                            var paid = t.PaymentAmount > 0 ? t.PaymentAmount : t.Amount;
+                            var t = txs[i];
+                            var row = i < printRows.Count ? printRows[i] : null;
+                            var total = row?.Total ?? (t.PaymentAmount > 0 ? t.PaymentAmount : t.Amount);
+                            var commission = row?.Commission ?? t.CommissionAmount;
+                            if (commission < 0m) { commission = -commission; }
+                            var amount = row?.Amount ?? Math.Max(0m, total - commission);
                             <tr>
                                 <td>@t.PaymentDate.ToString("yyyy/MM/dd HH:mm")</td>
                                 <td>
@@ -122,7 +131,9 @@
                                 </td>
                                 <td>@(t.Client?.Name ?? $"عميل رقم {t.ClientId}")</td>
                                 <td>@(string.IsNullOrWhiteSpace(t.Client?.PhoneNumber) ? "—" : t.Client!.PhoneNumber)</td>
-                                <td>@SyrianCurrencyHelper.FormatNew(paid)</td>
+                                <td>@SyrianCurrencyHelper.FormatNew(amount)</td>
+                                <td>@SyrianCurrencyHelper.FormatNew(commission)</td>
+                                <td>@SyrianCurrencyHelper.FormatNew(total)</td>
                                 <td>@t.PreviousClientBalance.ToString("0.##")</td>
                                 <td>@t.NewClientBalance.ToString("0.##")</td>
                             </tr>
@@ -131,7 +142,7 @@
                     else
                     {
                         <tr>
-                            <td colspan="7" class="text-center text-muted">
+                            <td colspan="9" class="text-center text-muted">
                                 لا توجد عمليات تحصيل ضمن الفترة المحددة لمشتركي هذه الشركة.
                             </td>
                         </tr>
@@ -153,9 +164,9 @@
         </div>
         <div class="cp-history-print-totals">
             <span><strong>عدد العمليات:</strong> @Model.ResultCount</span>
-            <span><strong>إجمالي بدون الضريبة:</strong> @SyrianCurrencyHelper.FormatNew(Model.TotalWithoutTax) ل.س.ج</span>
-            <span><strong>قيمة الضريبة:</strong> @SyrianCurrencyHelper.FormatNew(Model.TaxAmount) ل.س.ج</span>
-            <span><strong>إجمالي بعد الضريبة:</strong> @SyrianCurrencyHelper.FormatNew(Model.TotalWithTax) ل.س.ج</span>
+            <span><strong>إجمالي المبلغ:</strong> @SyrianCurrencyHelper.FormatNew(Model.TotalAmount) ل.س.ج</span>
+            <span><strong>إجمالي العمولة:</strong> @SyrianCurrencyHelper.FormatNew(Model.TotalCommission) ل.س.ج</span>
+            <span><strong>الإجمالي الكلي:</strong> @SyrianCurrencyHelper.FormatNew(Model.GrandTotal) ل.س.ج</span>
         </div>
     </header>
 
@@ -167,7 +178,9 @@
                 <th scope="col">رقم الجوال</th>
                 <th scope="col">البروفايل (السرعة)</th>
                 <th scope="col">نوع العملية</th>
-                <th scope="col">المبلغ المدفوع</th>
+                <th scope="col">المبلغ</th>
+                <th scope="col">العمولة</th>
+                <th scope="col">المبلغ الكلي</th>
                 <th scope="col">تاريخ التسديد</th>
             </tr>
         </thead>
@@ -182,7 +195,9 @@
                         <td>@row.PhoneNumber</td>
                         <td>@row.ProfileSpeed</td>
                         <td>@row.OperationTypeLabel</td>
-                        <td>@SyrianCurrencyHelper.FormatNew(row.AmountPaid)</td>
+                        <td>@SyrianCurrencyHelper.FormatNew(row.Amount)</td>
+                        <td>@SyrianCurrencyHelper.FormatNew(row.Commission)</td>
+                        <td>@SyrianCurrencyHelper.FormatNew(row.Total)</td>
                         <td>@row.PaymentDate.ToString("yyyy/MM/dd HH:mm")</td>
                     </tr>
                 }
@@ -190,7 +205,7 @@
             else
             {
                 <tr>
-                    <td colspan="7" class="text-center">لا توجد بيانات</td>
+                    <td colspan="9" class="text-center">لا توجد بيانات</td>
                 </tr>
             }
         </tbody>

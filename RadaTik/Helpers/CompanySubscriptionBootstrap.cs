@@ -20,7 +20,8 @@ public static class CompanySubscriptionBootstrap
         FeatureKeys.MaintenanceCommission,
         FeatureKeys.MaintenanceTransportFee,
         // ضريبة سعر البروفايل خدمة مرجعية لتسعير العميل فقط، وليست خدمة اشتراك تُخصم من مدير الشركة.
-        FeatureKeys.ProfilePriceTax
+        FeatureKeys.ProfilePriceTax,
+        FeatureKeys.MikroTikProgramming
     };
 
     private static int BillingPeriodPreferenceRank(PricingBillingPeriod period) => period switch
@@ -82,6 +83,12 @@ public static class CompanySubscriptionBootstrap
 
         foreach (string key in allKeys)
         {
+            if (AutoSubscribeExcludedFeatureKeys.Contains(key)
+                && string.Equals(key, FeatureKeys.MikroTikProgramming, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (byKey.TryGetValue(key, out NetworkFeature? feature))
             {
                 if (!feature.IsEnabled)

@@ -1,0 +1,243 @@
+@model RadaTik.Areas.CompanyAdmin.ViewModels.CompanySettingsFormViewModel
+@{
+    ViewData["Title"] = ViewData["Title"] ?? "تهيئة إعدادات الشركة";
+    bool revealAll = ViewData["SetupRevealAll"] as bool? == true;
+    var steps = new (int Number, string Title, string Subtitle)[]
+    {
+        (1, "الملكية", "فردي أو شركاء"),
+        (2, "الشركاء", "حسابات وحصص"),
+        (3, "السياسة", "عمولة وزكاة"),
+        (4, "الخدمات", "ماذا بعدها"),
+        (5, "المراجعة", "حفظ وبدء")
+    };
+}
+
+<div class="container-fluid py-3" dir="rtl">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <h1 class="h4 mb-2"><i class="fas fa-building-user text-primary me-2"></i>@ViewData["Title"]</h1>
+            <p class="text-muted mb-3">
+                خمس خطوات قصيرة بالترتيب. كل شاشة تعرض جزءاً واحداً حتى تكتمل التهيئة دون حشو.
+            </p>
+
+            <nav class="radtk-stepper mb-4" id="companySetupStepper" aria-label="خطوات تهيئة الشركة">
+                <ol class="radtk-stepper__list">
+                    @foreach (var step in steps)
+                    {
+                        string state = step.Number == 1 ? "current" : "upcoming";
+                        <li class="radtk-stepper__item radtk-stepper__item--@state" data-step-marker="@step.Number">
+                            <span class="radtk-stepper__marker" aria-hidden="true">@step.Number</span>
+                            <span class="radtk-stepper__text">
+                                <span class="radtk-stepper__title">@step.Title</span>
+                                <span class="radtk-stepper__subtitle">@step.Subtitle</span>
+                            </span>
+                        </li>
+                    }
+                </ol>
+            </nav>
+
+            <partial name="_TempDataAlerts" />
+
+            <form method="post"
+                  asp-action="Setup"
+                  id="companySetupForm"
+                  class="company-setup-wizard @(revealAll ? "is-reveal-all" : "")"
+                  novalidate
+                  data-initial-step="@(revealAll ? 5 : 1)"
+                  data-ownership-sole="@((int)RadaTik.Models.Business.CompanyOwnershipType.Sole)"
+                  data-ownership-multi="@((int)RadaTik.Models.Business.CompanyOwnershipType.MultiPartner)">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="IsInitialSetup" />
+                <input type="hidden" asp-for="CompanyName" />
+                <partial name="_Form" model="Model" />
+                <div class="d-flex flex-wrap gap-2 mt-4 align-items-center" id="setupNav">
+                    <button type="button" class="btn btn-outline-secondary" id="setupPrev">
+                        <i class="fas fa-arrow-right me-1"></i>
+                        السابق
+                    </button>
+                    <button type="button" class="btn btn-primary" id="setupNext">
+                        التالي
+                        <i class="fas fa-arrow-left ms-1"></i>
+                    </button>
+                    <button type="submit" class="btn btn-success js-setup-submit" id="setupSave">
+                        <i class="fas fa-check me-1"></i>
+                        حفظ وبدء التهيئة
+                    </button>
+                    <p class="text-danger small w-100 mb-0" id="setupStepError" role="alert"></p>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('companySetupForm');
+            if (!form) return;
+            const panels = [...form.querySelectorAll('[data-setup-step]')];
+            const markers = [...document.querySelectorAll('#companySetupStepper [data-step-marker]')];
+            const prev = document.getElementById('setupPrev');
+            const next = document.getElementById('setupNext');
+            const error = document.getElementById('setupStepError');
+            const total = 5;
+            let current = Number(form.dataset.initialStep || '1');
+
+            function ownershipValue() {
+                const ownership = document.getElementById('ownershipType');
+                return ownership ? String(ownership.value || '') : '';
+            }
+
+            function ownershipMulti() {
+                const multi = String(form.dataset.ownershipMulti || '2');
+                return ownershipValue() === multi;
+            }
+
+            function visiblePartnerRows() {
+                // إذا كانت بطاقة الشركاء مخفية (ملكية فردية) فلا تُحتسب صفوف الشركاء.
+                const card = document.getElementById('partnersCard');
+                if (card && card.classList.contains('d-none')) {
+                    return [];
+                }
+                return [...document.querySelectorAll('#partnersContainer .partner-row')]
+                    .filter(row => !row.classList.contains('d-none'));
+            }
+
+            function shareSum() {
+                return visiblePartnerRows().reduce((sum, row) => {
+                    const input = row.querySelector('.partner-share');
+                    const value = Number(input && input.value ? input.value : 0);
+                    return sum + (Number.isFinite(value) ? value : 0);
+                }, 0);
+            }
+
+            function setError(message) {
+                if (!error) return;
+                error.textContent = message || '';
+            }
+
+            function validate(step) {
+                // الملكية الفردية: لا يُطلب شركاء — تجاوز التحقق حتى لو بقيت صفوف مخفية في DOM.
+                if (step === 2 && !ownershipMulti()) {
+                    return '';
+                }
+                if (step === 2 && ownershipMulti()) {
+                    const rows = visiblePartnerRows();
+                    const missingAccount = rows.some(row => {
+                        const id = row.querySelector('.partner-userid');
+                        const login = row.querySelector('.partner-login');
+                        return !(id && id.value) && !(login && login.value.trim());
+                    });
+                    if (rows.length < 2 || missingAccount) {
+                        return 'أضف شريكاً ثانياً على الأقل: أنشئ حسابه من هذه الخطوة أو اختر مديراً موجوداً.';
+                    }
+                    rows.forEach(row => {
+                        const pick = row.querySelector('.partner-pick');
+                        if (pick && pick.value) pick.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    const totalShare = shareSum();
+                    if (Math.abs(totalShare - 100) > 0.02) {
+                        return 'مجموع الحصص يجب أن يساوي 100%. الحالي: ' + totalShare.toFixed(2) + '%. يمكنك استخدام «توزيع متساوٍ».';
+                    }
+                }
+                if (step === 3) {
+                    const basis = document.getElementById('zakatBasis');
+                    const percent = basis && basis.value === '@((int)RadaTik.Models.Business.CompanyZakatBasis.PercentOfNetProfit)';
+                    const checks = [
+                        ['zakatEnabledSyp', 'ZakatAmountOrRateSyp', 'الليرة'],
+                        ['zakatEnabledUsd', 'ZakatAmountOrRateUsd', 'الدولار']
+                    ];
+                    for (const [toggleId, fieldName, label] of checks) {
+                        const toggle = document.getElementById(toggleId);
+                        if (!toggle || !toggle.checked) continue;
+                        const field = form.querySelector('[name="' + fieldName + '"]');
+                        const amount = Number(field && field.value ? field.value : 0);
+                        if (!Number.isFinite(amount) || amount <= 0) {
+                            return 'أدخل قيمة زكاة ' + label + ' أو ألغِ تفعيلها.';
+                        }
+                        if (percent && amount > 100) {
+                            return 'نسبة زكاة ' + label + ' يجب ألا تتجاوز 100%.';
+                        }
+                    }
+                }
+                return '';
+            }
+
+            function fillReview() {
+                const body = document.getElementById('setupReviewBody');
+                if (!body) return;
+                const multi = ownershipMulti();
+                const fee = form.querySelector('[name="DistributionFeePercent"]');
+                const rows = visiblePartnerRows().map(row => {
+                    const name = row.querySelector('.partner-display');
+                    const share = row.querySelector('.partner-share');
+                    const label = (name && name.value.trim()) || 'شريك';
+                    const percent = share ? share.value : '0';
+                    return '<li>' + label + ' — ' + percent + '%</li>';
+                });
+                const syp = document.getElementById('zakatEnabledSyp');
+                const usd = document.getElementById('zakatEnabledUsd');
+                let zakat = 'بدون زكاة';
+                if (syp && syp.checked && usd && usd.checked) zakat = 'زكاة بالليرة والدولار';
+                else if (syp && syp.checked) zakat = 'زكاة بالليرة';
+                else if (usd && usd.checked) zakat = 'زكاة بالدولار';
+                body.innerHTML =
+                    '<div class="mb-2"><strong>الملكية:</strong> ' + (multi ? 'متعدد الشركاء' : 'فردي — حصة 100%') + '</div>' +
+                    '<div class="mb-2"><strong>الشركاء:</strong><ul class="mb-0">' + (rows.join('') || '<li>المالك الحالي</li>') + '</ul></div>' +
+                    '<div class="mb-2"><strong>عمولة التوزيع:</strong> ' + (fee && fee.value ? fee.value : '0') + '%</div>' +
+                    '<div><strong>الزكاة:</strong> ' + zakat + '</div>';
+            }
+
+            function show(step) {
+                current = step;
+                panels.forEach(panel => {
+                    panel.classList.toggle('is-active', Number(panel.dataset.setupStep) === step);
+                });
+                markers.forEach(marker => {
+                    const n = Number(marker.dataset.stepMarker);
+                    marker.classList.remove('radtk-stepper__item--current', 'radtk-stepper__item--done', 'radtk-stepper__item--upcoming');
+                    marker.classList.add(n < step ? 'radtk-stepper__item--done' : n === step ? 'radtk-stepper__item--current' : 'radtk-stepper__item--upcoming');
+                });
+                if (prev) prev.hidden = step <= 1;
+                form.classList.toggle('is-last', step === total);
+                if (step === total) fillReview();
+                setError('');
+            }
+
+            prev?.addEventListener('click', () => show(Math.max(1, current - 1)));
+            next?.addEventListener('click', () => {
+                const problem = validate(current);
+                if (problem) {
+                    setError(problem);
+                    return;
+                }
+                show(Math.min(total, current + 1));
+            });
+            markers.forEach(marker => {
+                marker.addEventListener('click', () => {
+                    const target = Number(marker.dataset.stepMarker);
+                    if (target < current) show(target);
+                });
+            });
+            form.addEventListener('submit', (event) => {
+                if (form.classList.contains('is-reveal-all')) return;
+                for (let step = 1; step <= 3; step++) {
+                    const problem = validate(step);
+                    if (problem) {
+                        event.preventDefault();
+                        show(step);
+                        setError(problem);
+                        return;
+                    }
+                }
+            });
+
+            if (form.classList.contains('is-reveal-all')) {
+                form.classList.add('is-last');
+                fillReview();
+            } else {
+                show(current);
+            }
+        })();
+    </script>
+}

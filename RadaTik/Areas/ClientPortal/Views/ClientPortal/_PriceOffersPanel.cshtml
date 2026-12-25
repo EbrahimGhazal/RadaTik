@@ -1,0 +1,79 @@
+@model RadaTik.Services.PriceOffers.ClientPriceOfferPortalPage
+@using RadaTik.Services.PriceOffers
+@{
+    bool compact = ViewData["OffersCompact"] as bool? == true;
+    IEnumerable<ClientPriceOfferCard> list = Model.Offers.Take(compact ? 4 : 50);
+}
+
+@if (Model.Offers.Count > 0)
+{
+    <link rel="stylesheet" href="~/css/client-price-offers.css" asp-append-version="true" />
+    <section class="client-offers" aria-label="عروض الأسعار">
+        @if (Model.UnconfirmedCount > 0)
+        {
+            <div class="client-offers-alert" role="status">
+                <h3><i class="fas fa-tags"></i> لديك @Model.UnconfirmedCount عرضاً بانتظار التأكيد</h3>
+                <p>اضغط على بطاقة العرض للاطلاع على التفاصيل ثم انضم عند بدء الحملة.</p>
+            </div>
+        }
+
+        <div class="client-offer-grid @(compact ? "is-compact" : null)">
+            @foreach (ClientPriceOfferCard offer in list)
+            {
+                <a class="client-offer-tile @(offer.IsConfirmed ? null : "is-unseen") @(offer.IsNearExpiry ? "is-urgent" : null)"
+                   asp-route="clientPortal-actions"
+                   asp-route-action="OfferDetails"
+                   asp-route-id="@offer.OfferId">
+                    <div class="client-offer-tile__media">
+                        @if (!string.IsNullOrWhiteSpace(offer.ImageUrl))
+                        {
+                            <img src="@offer.ImageUrl" alt="@offer.Title" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="client-offer-tile__placeholder" aria-hidden="true">
+                                <i class="fas fa-tags"></i>
+                            </div>
+                        }
+                        @if (offer.HasJoined)
+                        {
+                            <span class="client-offer-badge is-seen">منضم</span>
+                        }
+                        else if (offer.FinanceStatus == RadaTik.Models.PriceOfferJoinFinanceStatus.Failed)
+                        {
+                            <span class="client-offer-badge is-urgent">فشل تفعيل</span>
+                        }
+                        else if (offer.HasScheduledJoin)
+                        {
+                            <span class="client-offer-badge">مجدول</span>
+                        }
+                        else if (!offer.HasStarted)
+                        {
+                            <span class="client-offer-badge">إعلان · يبدأ @offer.StartsOn?.ToString("MM/dd")</span>
+                        }
+                        else if (offer.IsNearExpiry)
+                        {
+                            <span class="client-offer-badge is-urgent">ينتهي قريباً</span>
+                        }
+                        else if (!offer.IsConfirmed)
+                        {
+                            <span class="client-offer-badge is-new">جديد</span>
+                        }
+                    </div>
+                    <div class="client-offer-tile__body">
+                        <div class="client-offer-card__eyebrow">@offer.ScenarioTitleAr</div>
+                        <h3>@offer.Title</h3>
+                        <p class="client-offer-tile__hint">اضغط لعرض التفاصيل والانضمام</p>
+                    </div>
+                </a>
+            }
+        </div>
+
+        @if (compact && Model.Offers.Count > 4)
+        {
+            <a asp-route="clientPortal-actions" asp-route-action="Offers" class="btn btn-link btn-sm px-0">
+                عرض كل العروض (@Model.Offers.Count)
+            </a>
+        }
+    </section>
+}

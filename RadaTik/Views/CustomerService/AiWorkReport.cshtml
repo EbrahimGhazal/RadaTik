@@ -1,0 +1,56 @@
+@model RadaTik.Models.CustomerServiceAiWorkReport
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using RadaTik.Models
+@{
+    ViewData["Title"] = Model.Title;
+
+    string EnumLabel(Enum value)
+    {
+        var mem = value.GetType().GetMember(value.ToString()).FirstOrDefault();
+        var display = mem?.GetCustomAttribute<DisplayAttribute>();
+        return display?.GetName() ?? value.ToString();
+    }
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+<style>
+    .cs-wr { max-width: 900px; margin: 0 auto; }
+    .cs-wr__panel {
+        border: 1px solid #dbe3ef; border-radius: 14px; padding: 1.1rem 1.25rem;
+        background: #fff; margin-bottom: 1rem;
+    }
+    @@media print {
+        .no-print { display: none !important; }
+        body { background: #fff !important; }
+    }
+</style>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success no-print">@TempData["Success"]</div>
+}
+
+<section class="cs-assist cs-wr">
+    <div class="no-print d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="AiWorkforce">تنظيم العمل</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">طباعة</button>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="AiTeamReport">تقرير الفريق</a>
+    </div>
+
+    <article class="cs-wr__panel">
+        <h1 class="h4">@Model.Title</h1>
+        <p class="text-muted mb-2">
+            @EnumLabel(Model.Period)
+            · من @Model.PeriodFromLocal.ToString("yyyy/MM/dd")
+            إلى @Model.PeriodToLocal.ToString("yyyy/MM/dd")
+            · أُنشئ @Model.CreatedAtUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")
+            @if (Model.AiAgent != null)
+            {
+                <text>· الموظف: @Model.AiAgent.DisplayName</text>
+            }
+        </p>
+        <pre style="white-space:pre-wrap;font-family:inherit;margin:0;">@Model.SummaryArabic</pre>
+    </article>
+</section>

@@ -14,8 +14,11 @@
     <title>دفتر الإيراد والمصروف</title>
     <style>
         body { font-family: Tahoma, sans-serif; margin: 24px; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #ccc; padding: 6px; text-align: right; }
+        table { display: table; width: 100%; border-collapse: collapse; table-layout: auto; }
+        thead { display: table-header-group; }
+        tbody { display: table-row-group; }
+        tr { display: table-row; }
+        th, td { display: table-cell; width: auto; box-sizing: border-box; border: 1px solid #ccc; padding: 6px; text-align: right; white-space: normal; word-break: break-word; }
         th { background: #f0f4f8; }
         .no-print { margin-bottom: 12px; }
         @@media print { .no-print { display: none; } }
@@ -23,7 +26,7 @@
 </head>
 <body>
     <div class="no-print">
-        <button type="button" onclick="window.print()">طباعة</button>
+        <button type="button" data-print-page="print">طباعة</button>
     </div>
     <h1>دفتر الإيراد والمصروف</h1>
     <p>@companyName — @monthNames[Model.Month] @Model.Year</p>
@@ -55,5 +58,6 @@
         }
         </tbody>
     </table>
+    <partial name="_PrintStampSignature" />
 </body>
 </html>

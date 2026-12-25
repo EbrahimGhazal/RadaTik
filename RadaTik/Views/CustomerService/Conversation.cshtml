@@ -1,0 +1,427 @@
+@model RadaTik.Services.CustomerService.CustomerServiceConversationDetail
+@using RadaTik.Models
+@{
+    ViewData["Title"] = $"محادثة #{Model.Id}";
+    var closed = Model.Status == CustomerServiceConversationStatus.Closed;
+    var waitingHuman = Model.Status == CustomerServiceConversationStatus.WaitingHuman;
+    var area = ViewContext.RouteData.Values["area"]?.ToString() ?? "CompanyEmployee";
+    var isAdmin = string.Equals(area, "CompanyAdmin", StringComparison.OrdinalIgnoreCase);
+    var requestsRoute = isAdmin ? "networkManager-requestsManagement" : "employee-requestsManagement";
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-warning">@TempData["Error"]</div>
+}
+
+<section class="cs-assist cs-assist--thread">
+    <header class="cs-assist__head">
+        <div>
+            <a asp-action="Index" class="cs-assist__back"><i class="fas fa-arrow-right"></i> الصندوق</a>
+            <h1 class="cs-assist__title">محادثة #@Model.Id</h1>
+            <p class="cs-assist__subtitle">
+                @(Model.Subject ?? "استفسار خدمة عملاء")
+                @if (Model.IsProactive)
+                {
+                    <span class="cs-assist__ticket cs-assist__ticket--proactive">استباقي</span>
+                }
+                @if (Model.Channel != CustomerServiceChannel.Internal)
+                {
+                    <span class="cs-assist__ticket cs-assist__ticket--channel">
+                        @(Model.Channel == CustomerServiceChannel.Telegram ? "تيليغرام" : "واتساب")
+                    </span>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.ActiveAiAgentName))
+                {
+                    <span class="cs-assist__ticket cs-assist__ticket--agent">
+                        @(Model.ActiveAiAgentRoleLabel ?? "AI"): @Model.ActiveAiAgentName
+                    </span>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.IntentLabel))
+                {
+                    <span class="cs-assist__ticket cs-assist__ticket--intent">@Model.IntentLabel</span>
+                }
+            </p>
+        </div>
+        <div class="cs-assist__head-actions">
+            <span class="cs-assist__status cs-assist__status--@Model.Status.ToString().ToLowerInvariant()">
+                @(Model.Status switch
+                {
+                    CustomerServiceConversationStatus.Open => "مفتوحة",
+                    CustomerServiceConversationStatus.WaitingHuman => "بانتظار موظف",
+                    _ => "مغلقة"
+                })
+            </span>
+            @if (waitingHuman && !closed)
+            {
+                <form asp-action="Resume" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-sm btn-success">
+                        <i class="fas fa-robot"></i> إعادة المساعد
+                    </button>
+                </form>
+            }
+            @if (!closed)
+            {
+                <form asp-action="Close" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">إغلاق</button>
+                </form>
+            }
+        </div>
+    </header>
+
+    <div class="cs-assist__layout">
+        <div class="cs-assist__chat card">
+            <div class="card-body cs-assist__messages" id="csMessages">
+                @foreach (var msg in Model.Messages)
+                {
+                    var roleClass = msg.Author switch
+                    {
+                        CustomerServiceMessageAuthor.Employee => "is-employee",
+                        CustomerServiceMessageAuthor.Assistant => "is-assistant",
+                        CustomerServiceMessageAuthor.Customer => "is-customer",
+                        _ => "is-system"
+                    };
+                    var authorLabel = msg.Author switch
+                    {
+                        CustomerServiceMessageAuthor.Employee => "الموظف",
+                        CustomerServiceMessageAuthor.Assistant => msg.AiAgentName ?? "المساعد",
+                        CustomerServiceMessageAuthor.Customer => "العميل",
+                        _ => "النظام"
+                    };
+                    <div class="cs-msg @roleClass @(msg.IsDraft ? "is-draft" : null)">
+                        <div class="cs-msg__meta">
+                            <strong>@authorLabel</strong>
+                            @if (msg.IsDraft)
+                            {
+                                <span class="cs-assist__draft-tag">مسودة</span>
+                            }
+                            <time>@msg.CreatedAtUtc.ToDamascusTime().ToString("t")</time>
+                        </div>
+                        <div class="cs-msg__body">@msg.Body</div>
+                    </div>
+                }
+            </div>
+
+            @if (!closed)
+            {
+                <div class="card-footer cs-assist__composer">
+                    <form asp-action="Send" method="post" class="cs-assist__send" id="csSendForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <label class="visually-hidden" for="body">رسالة</label>
+                        <textarea id="body" name="body" class="form-control" rows="2"
+                                  placeholder="@(waitingHuman ? "اكتب رد الموظف للعميل…" : "اكتب استفسار العميل أو وصف المشكلة…")"
+                                  required></textarea>
+                        <div class="cs-assist__send-actions">
+                            @if (Model.VoiceChatEnabled)
+                            {
+                                <button type="button" class="btn btn-outline-danger" id="csVoiceBtn"
+                                        title="اضغط للتسجيل، اضغط مجدداً للإرسال">
+                                    <i class="fas fa-microphone" aria-hidden="true"></i>
+                                    <span id="csVoiceLabel">صوت</span>
+                                </button>
+                            }
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-paper-plane"></i> إرسال
+                            </button>
+                        </div>
+                    </form>
+                    @if (Model.VoiceChatEnabled)
+                    {
+                        <p class="cs-assist__voice-hint" id="csVoiceHint" hidden>جاري التسجيل… اضغط زر الصوت مجدداً للإرسال.</p>
+                        <audio id="csVoicePlayer" class="cs-assist__voice-player" controls hidden></audio>
+                    }
+                    <div class="cs-assist__quick">
+                        <form asp-action="SuggestReply" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-info">
+                                <i class="fas fa-lightbulb"></i> اقترح رداً
+                            </button>
+                        </form>
+                        <form asp-action="CreateTicket" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button type="submit" class="btn btn-sm btn-warning"
+                                    disabled="@(Model.ClientId == null || Model.LinkedMaintenanceRequestId != null)">
+                                <i class="fas fa-wrench"></i> فتح طلب صيانة
+                            </button>
+                        </form>
+                        <form asp-action="Handoff" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-dark"
+                                    disabled="@waitingHuman">
+                                <i class="fas fa-user"></i> تحويل لموظف
+                            </button>
+                        </form>
+                        @if (Model.LinkedMaintenanceRequestId.HasValue)
+                        {
+                            <a class="btn btn-sm btn-outline-primary"
+                               asp-route="@requestsRoute"
+                               asp-route-action="MaintenanceRequestDetails"
+                               asp-route-id="@Model.LinkedMaintenanceRequestId">
+                                صيانة #@Model.LinkedMaintenanceRequestId
+                                @if (!string.IsNullOrWhiteSpace(Model.LinkedMaintenanceStatus))
+                                {
+                                    <span>· @Model.LinkedMaintenanceStatus</span>
+                                }
+                            </a>
+                        }
+                        @if (Model.LinkedSpeedChangeRequestId.HasValue)
+                        {
+                            <a class="btn btn-sm btn-outline-info"
+                               asp-route="@requestsRoute"
+                               asp-route-action="SpeedChangeRequestDetails"
+                               asp-route-id="@Model.LinkedSpeedChangeRequestId">
+                                سرعة #@Model.LinkedSpeedChangeRequestId
+                                @if (!string.IsNullOrWhiteSpace(Model.LinkedSpeedChangeStatus))
+                                {
+                                    <span>· @Model.LinkedSpeedChangeStatus</span>
+                                }
+                            </a>
+                        }
+                        @if (Model.CanSendTelegram)
+                        {
+                            <form asp-action="SendOutbound" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <input type="hidden" name="channel" value="@((int)CustomerServiceChannel.Telegram)" />
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    <i class="fab fa-telegram"></i> إرسال تيليغرام
+                                </button>
+                            </form>
+                        }
+                        @if (Model.CanSendWhatsApp)
+                        {
+                            <form asp-action="SendOutbound" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <input type="hidden" name="channel" value="@((int)CustomerServiceChannel.WhatsApp)" />
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    <i class="fab fa-whatsapp"></i> إرسال واتساب
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <aside class="cs-assist__side card">
+            <div class="card-body">
+                @if (!string.IsNullOrWhiteSpace(Model.HandoffSummary))
+                {
+                    <div class="cs-assist__handoff-summary mb-3">
+                        <h2 class="h6"><i class="fas fa-clipboard-list"></i> ملخص التحويل</h2>
+                        <pre class="cs-assist__handoff-body">@Model.HandoffSummary</pre>
+                    </div>
+                }
+                <h2 class="h6">المشترك</h2>
+                @if (Model.ClientId.HasValue)
+                {
+                    <dl class="cs-assist__facts">
+                        <div><dt>الاسم</dt><dd>@Model.ClientName</dd></div>
+                        <div><dt>الحساب</dt><dd><code>@Model.ClientUserName</code></dd></div>
+                        <div><dt>الجوال</dt><dd>@(Model.ClientPhone ?? Model.ContactPhone ?? "—")</dd></div>
+                        <div><dt>الباقة</dt><dd>@(Model.ClientProfileName ?? "—")</dd></div>
+                        <div><dt>الحالة</dt><dd>@(Model.ClientIsActive == true ? "نشط" : "معطّل")</dd></div>
+                        <div><dt>الانتهاء</dt><dd>@(Model.AccountExpirationDate?.ToString("yyyy/MM/dd") ?? "—")</dd></div>
+                        <div>
+                            <dt>الاتصال</dt>
+                            <dd>
+                                @if (!Model.LiveReady)
+                                {
+                                    <span>جاري التحقق…</span>
+                                }
+                                else if (Model.IsConnected == true)
+                                {
+                                    <span class="text-success">متصل</span>
+                                }
+                                else
+                                {
+                                    <span class="text-warning">غير متصل</span>
+                                    @if (!string.IsNullOrWhiteSpace(Model.OfflineLabel))
+                                    {
+                                        <small class="d-block text-muted">@Model.OfflineLabel</small>
+                                    }
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+
+                    @if (!closed && Model.LinkedSpeedChangeRequestId == null && Model.AvailableProfiles.Count > 0)
+                    {
+                        <div class="cs-assist__speed">
+                            <h3 class="h6">طلب تغيير سرعة</h3>
+                            <form asp-action="CreateSpeedChange" method="post" class="cs-assist__speed-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <label class="form-label" for="requestedProfileId">الباقة المطلوبة</label>
+                                <select class="form-select form-select-sm" id="requestedProfileId" name="requestedProfileId" required>
+                                    <option value="">— اختر —</option>
+                                    @foreach (var p in Model.AvailableProfiles)
+                                    {
+                                        <option value="@p.Id">@p.Name · @p.Price.ToString("0.##")</option>
+                                    }
+                                </select>
+                                <label class="form-label mt-2" for="reason">سبب (اختياري)</label>
+                                <input class="form-control form-control-sm" id="reason" name="reason" maxlength="500" />
+                                <button type="submit" class="btn btn-sm btn-info w-100 mt-2">
+                                    <i class="fas fa-tachometer-alt"></i> طلب تغيير سرعة
+                                </button>
+                            </form>
+                        </div>
+                    }
+                    else if (Model.LinkedSpeedChangeRequestId.HasValue)
+                    {
+                        <p class="small text-muted mb-2">
+                            طلب سرعة مرتبط #@Model.LinkedSpeedChangeRequestId
+                            @if (!string.IsNullOrWhiteSpace(Model.LinkedSpeedChangeStatus))
+                            {
+                                <span>— @Model.LinkedSpeedChangeStatus</span>
+                            }
+                        </p>
+                    }
+
+                    <a class="btn btn-sm btn-outline-secondary w-100"
+                       asp-area="@area" asp-controller="Clients" asp-action="Details" asp-route-id="@Model.ClientId">
+                        ملف المشترك
+                    </a>
+                }
+                else
+                {
+                    <p class="text-muted small">لم يُربط مشترك بعد. ابدأ المحادثة برقم الجوال أو اسم المستخدم، أو اربط يدوياً إن ظهرت نتائج متعددة.</p>
+                    @if (Model.AmbiguousMatches.Count > 0)
+                    {
+                        <div class="cs-assist__matches">
+                            @foreach (var m in Model.AmbiguousMatches)
+                            {
+                                <form asp-action="LinkClient" method="post" class="cs-assist__match">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@Model.Id" />
+                                    <input type="hidden" name="clientId" value="@m.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary w-100 text-start">
+                                        <strong>@m.Name</strong>
+                                        <span class="d-block small">@m.UserName · @m.PhoneNumber</span>
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        </aside>
+    </div>
+</section>
+
+<script>
+    (function () {
+        var box = document.getElementById('csMessages');
+        if (box) box.scrollTop = box.scrollHeight;
+
+        var btn = document.getElementById('csVoiceBtn');
+        if (!btn || !navigator.mediaDevices || !window.MediaRecorder) return;
+
+        var label = document.getElementById('csVoiceLabel');
+        var hint = document.getElementById('csVoiceHint');
+        var player = document.getElementById('csVoicePlayer');
+        var form = document.getElementById('csSendForm');
+        var tokenInput = form ? form.querySelector('input[name="__RequestVerificationToken"]') : null;
+        var conversationId = @(Model.Id);
+        var voiceUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Url.Action("VoiceSend", "CustomerService")));
+        var recorder = null;
+        var chunks = [];
+        var recording = false;
+
+        function setRecordingUi(on) {
+            recording = on;
+            btn.classList.toggle('is-recording', on);
+            if (label) label.textContent = on ? 'إيقاف وإرسال' : 'صوت';
+            if (hint) hint.hidden = !on;
+        }
+
+        async function startRecording() {
+            var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            chunks = [];
+            var mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                ? 'audio/webm;codecs=opus'
+                : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+            recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            recorder.ondataavailable = function (e) {
+                if (e.data && e.data.size > 0) chunks.push(e.data);
+            };
+            recorder.onstop = async function () {
+                stream.getTracks().forEach(function (t) { t.stop(); });
+                var blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+                chunks = [];
+                await uploadVoice(blob);
+            };
+            recorder.start();
+            setRecordingUi(true);
+        }
+
+        async function stopRecording() {
+            if (!recorder || recorder.state === 'inactive') return;
+            setRecordingUi(false);
+            recorder.stop();
+        }
+
+        async function uploadVoice(blob) {
+            btn.disabled = true;
+            if (label) label.textContent = 'جارٍ…';
+            try {
+                var body = new FormData();
+                body.append('id', String(conversationId));
+                body.append('audio', blob, 'voice.webm');
+                if (tokenInput) body.append('__RequestVerificationToken', tokenInput.value);
+                var resp = await fetch(voiceUrl, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: body
+                });
+                var data = await resp.json();
+                if (!data || !data.ok) {
+                    alert((data && data.message) || 'تعذر إرسال الصوت');
+                    if (data && data.transcript) {
+                        var ta = document.getElementById('body');
+                        if (ta) ta.value = data.transcript;
+                    }
+                    return;
+                }
+                if (data.audioBase64 && player) {
+                    player.src = 'data:' + (data.audioMime || 'audio/mpeg') + ';base64,' + data.audioBase64;
+                    player.hidden = false;
+                    try { await player.play(); } catch (_) { /* autoplay may be blocked */ }
+                }
+                if (data.redirectUrl) {
+                    window.location.href = data.redirectUrl;
+                    return;
+                }
+                window.location.reload();
+            } catch (err) {
+                alert('فشل إرسال التسجيل الصوتي');
+            } finally {
+                btn.disabled = false;
+                if (label) label.textContent = 'صوت';
+            }
+        }
+
+        btn.addEventListener('click', function () {
+            if (recording) stopRecording();
+            else startRecording().catch(function () {
+                alert('يلزم السماح بالميكروفون للمحادثة الصوتية');
+            });
+        });
+    })();
+</script>

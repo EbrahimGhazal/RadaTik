@@ -19,6 +19,11 @@ public sealed class ClientDetailsViewDiTests
         Assert.Contains("_SubscriberFaultDiagnosis", text);
         Assert.DoesNotContain("model.Password", text);
         Assert.DoesNotContain("MikroTikInfo.Password", text);
+        Assert.Contains("client-pw-vault", text);
+        Assert.Contains("client-details-passwords.css", text);
+        Assert.Contains("كلمة سر النظام", text);
+        Assert.Contains("كلمة سر السيرفر", text);
+        Assert.Contains("passwordMatchChip", text);
         Assert.Contains("CreateMaintenanceFromDiagnosis", File.ReadAllText(FindView("Views", "Shared", "_SubscriberFaultDiagnosis.cshtml")));
         Assert.Contains("_SubscriberFaultLedQuestions", File.ReadAllText(FindView("Views", "Shared", "_SubscriberFaultDiagnosis.cshtml")));
         Assert.Contains("_ClientNationalIdCard", text);
@@ -26,17 +31,23 @@ public sealed class ClientDetailsViewDiTests
     }
 
     [Fact]
-    public void CompanyEmployeeDetailsView_PlacesModelDirectiveFirst()
+    public void CompanyEmployeeDetailsView_UsesSharedAdminTemplateWithoutEmbeddingPasswords()
     {
-        string viewPath = FindView("Areas", "CompanyEmployee", "Views", "Clients", "Details.cshtml");
-        string text = File.ReadAllText(viewPath).TrimStart();
+        string adminDetails = FindView("Areas", "CompanyAdmin", "Views", "Clients", "Details.cshtml");
+        string employeeDetails = adminDetails.Replace(
+            Path.Combine("CompanyAdmin", "Views", "Clients", "Details.cshtml"),
+            Path.Combine("CompanyEmployee", "Views", "Clients", "Details.cshtml"));
+        Assert.False(File.Exists(employeeDetails));
 
-        Assert.StartsWith("@model RadaTik.Models.Client", text);
+        string text = File.ReadAllText(adminDetails);
         Assert.Contains("_SubscriberFaultDiagnosis", text);
         Assert.DoesNotContain("@inject RadaTik.Services.PermissionService", text);
         Assert.DoesNotContain("model.Password", text);
-        Assert.DoesNotContain("كلمة المرور", text);
         Assert.Contains("_ClientNationalIdCard", text);
+        Assert.Contains("User.IsInRole(\"NetworkAdministrator\") || User.IsInRole(\"SystemAdministrator\")", text);
+        Assert.Contains("client-pw-vault", text);
+        Assert.Contains("asp-action=\"Edit\"", text);
+        Assert.DoesNotContain("asp-route=\"networkManager-clients\" asp-route-action=\"Edit\"", text);
     }
 
     private static string FindView(params string[] relativeParts)

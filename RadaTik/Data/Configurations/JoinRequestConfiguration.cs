@@ -12,5 +12,11 @@ public sealed class JoinRequestConfiguration : IEntityTypeConfiguration<JoinRequ
         entity.Property(e => e.RequestedPassword)
             .HasMaxLength(512)
             .HasConversion(SensitiveDataConverters.NullableString);
+
+        entity.HasIndex(e => e.NetworkId);
+        entity.HasOne(e => e.Network)
+            .WithMany()
+            .HasForeignKey(e => e.NetworkId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Primitives;
 using global::RadaTik.Models;
+using global::RadaTik.Security;
 
 namespace RadaTik.Areas.SystemAdmin.ViewModels;
 
@@ -8,6 +9,12 @@ public static class ServiceCatalogFormParser
 {
     public static ServiceCatalogSaveViewModel Parse(IFormCollection form)
     {
+        Dictionary<string, RecurringPricingFormSection> aiAgents = new(StringComparer.OrdinalIgnoreCase);
+        foreach (AiAgentFeatureCatalog.Definition def in AiAgentFeatureCatalog.All)
+        {
+            aiAgents[def.FeatureKey] = ParseRecurring(form, def.FeatureKey);
+        }
+
         return new ServiceCatalogSaveViewModel
         {
             Network = ParseRecurring(form, "Network"),
@@ -17,9 +24,17 @@ public static class ServiceCatalogFormParser
             Client = ParseRecurring(form, "Client"),
             User = ParseRecurring(form, "User"),
             SpeedProfile = ParseRecurring(form, "SpeedProfile"),
+            Warehouse = ParseRecurring(form, "Warehouse"),
+            MoneyDiary = ParseRecurring(form, "MoneyDiary"),
+            Payroll = ParseRecurring(form, "Payroll"),
+            Erp = ParseRecurring(form, "Erp"),
+            MikroTikProgramming = ParseRecurring(form, "MikroTikProgramming"),
+            AiAgents = aiAgents,
             ReportInitialPriceSyp = ParseDecimal(form, "ReportInitialPriceSyp"),
             MaintenanceCommissionMode = ParseEnum(form, "MaintenanceCommissionMode", MaintenanceCommissionMode.Fixed),
             MaintenanceCommissionValue = ParseDecimal(form, "MaintenanceCommissionValue"),
+            PayrollWalletTransferCommissionMode = ParseEnum(form, "PayrollWalletTransferCommissionMode", MaintenanceCommissionMode.Fixed),
+            PayrollWalletTransferCommissionValue = ParseDecimal(form, "PayrollWalletTransferCommissionValue"),
             ProfileTaxPercentage = ParseDecimal(form, "ProfileTaxPercentage")
         };
     }

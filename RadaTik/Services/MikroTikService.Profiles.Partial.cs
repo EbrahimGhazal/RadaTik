@@ -23,12 +23,7 @@ public partial class MikroTikService
 
         try
         {
-            using (ITikConnection connection = ConnectionFactory.OpenConnection(
-                TikConnectionType.Api,
-                server.Host,
-                server.Port,
-                server.User,
-                server.Pass))
+            using (ITikConnection connection = CreateConnectionWithRetry(server))
             {
                 // جلب جميع البروفايلات من قسم PPP
                 ITikCommand profileCmd = connection.CreateCommand("/ppp/profile/print");
@@ -70,12 +65,7 @@ public partial class MikroTikService
 
         try
         {
-            using (ITikConnection connection = ConnectionFactory.OpenConnection(
-                TikConnectionType.Api,
-                server.Host,
-                server.Port,
-                server.User,
-                server.Pass))
+            using (ITikConnection connection = CreateConnectionWithRetry(server))
             {
                 ITikCommand profileCmd = connection.CreateCommand("/ppp/profile/print");
 
@@ -136,12 +126,7 @@ public partial class MikroTikService
 
         try
         {
-            connection = ConnectionFactory.OpenConnection(
-                TikConnectionType.Api,
-                server.Host,
-                server.Port,
-                server.User,
-                server.Pass);
+            connection = CreateConnectionWithRetry(server);
 
             _logger.LogInformation("✅ تم إنشاء الاتصال بالخادم");
 
@@ -227,12 +212,7 @@ public partial class MikroTikService
 
         try
         {
-            connection = ConnectionFactory.OpenConnection(
-                TikConnectionType.Api,
-                server.Host,
-                server.Port,
-                server.User,
-                server.Pass);
+            connection = CreateConnectionWithRetry(server);
 
             _logger.LogInformation("✅ تم إنشاء الاتصال بالخادم");
 
@@ -324,12 +304,7 @@ public partial class MikroTikService
 
         try
         {
-            connection = ConnectionFactory.OpenConnection(
-                TikConnectionType.Api,
-                server.Host,
-                server.Port,
-                server.User,
-                server.Pass);
+            connection = CreateConnectionWithRetry(server);
 
             _logger.LogInformation("✅ تم إنشاء الاتصال بالخادم");
 
@@ -388,12 +363,7 @@ public partial class MikroTikService
 
         try
         {
-            using (ITikConnection connection = ConnectionFactory.OpenConnection(
-                TikConnectionType.Api,
-                server.Host,
-                server.Port,
-                server.User,
-                server.Pass))
+            using (ITikConnection connection = CreateConnectionWithRetry(server))
             {
                 ITikCommand checkCmd = connection.CreateCommand("/ppp/profile/print");
                 checkCmd.AddParameter("?name", profileName);

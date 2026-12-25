@@ -1,9 +1,15 @@
 @using RadaTik.Helpers
+@using RadaTik.Services.Reports
 @using RadaTik.ViewModels.CompanyAdmin
 @using System.Text.Json
 @{
     ViewData["Title"] = "التقارير";
     decimal? exportPrice = ViewBag.ExportPriceSyp as decimal?;
+
+    var catalog = Enum.GetValues<CompanyReportKind>()
+        .Where(CompanyReportKindRules.IsValid)
+        .GroupBy(ReportTemplateFormatter.GetReportCategoryDisplay)
+        .ToList();
 }
 
 <div class="radtk-page-reports-index financial-page financial-hub-page financial-reports-page">
@@ -15,7 +21,7 @@
     @{
         ViewBag.FinancialHeroIcon = "fas fa-file-alt";
         ViewBag.FinancialHeroTheme = "wallet";
-        ViewBag.FinancialHeroSubtitle = "تقارير مخصّصة — خصم من محفظة الشركة عند التصدير/الطباعة";
+        ViewBag.FinancialHeroSubtitle = "كتالوج شامل — اختر أي تقرير ثم اعرضه أو صدّره إلى Excel";
         ViewBag.FinancialHeroActions = @"<a class=""btn btn-outline-primary btn-sm micro-btn"" href=""" + Url.RouteUrl("networkManager-reports", new { action = "DocumentAppearance" }) + @"""><i class=""fas fa-stamp""></i> هوية المستندات</a> <a class=""btn btn-outline-primary btn-sm micro-btn"" href=""" + Url.RouteUrl("networkManager-reports", new { action = "Templates" }) + @"""><i class=""fas fa-file-code""></i> قوالب التقارير</a>";
     }
     <partial name="_FinancialSysHero" />
@@ -49,11 +55,15 @@
                 <div class="report-settings-field">
                     <label class="form-label" for="reportKindSelect">نوع التقرير</label>
                     <select name="Kind" id="reportKindSelect" class="form-select" required aria-label="نوع التقرير">
-                        <option value="@((int)CompanyReportKind.Subscribers)">تقارير المشتركين</option>
-                        <option value="@((int)CompanyReportKind.Sectors)">تقارير المرسلات (القطاعات)</option>
-                        <option value="@((int)CompanyReportKind.Receivers)">تقارير المستقبلات</option>
-                        <option value="@((int)CompanyReportKind.Servers)">تقارير السيرفرات (MikroTik)</option>
-                        <option value="@((int)CompanyReportKind.Subcontractors)">تقارير المتعاقدين بالباطن (نقاط التحصيل)</option>
+                        @foreach (var group in catalog)
+                        {
+                            <optgroup label="@group.Key">
+                                @foreach (CompanyReportKind kind in group)
+                                {
+                                    <option value="@((int)kind)">@ReportTemplateFormatter.GetReportTitleDisplay(kind)</option>
+                                }
+                            </optgroup>
+                        }
                     </select>
                 </div>
                 <div class="report-settings-field">
@@ -61,7 +71,7 @@
                     <select name="Period" id="periodSelect" class="form-select" required aria-label="الفترة الزمنية">
                         <option value="@((int)CompanyReportPeriodPreset.Today)">اليوم</option>
                         <option value="@((int)CompanyReportPeriodPreset.Week)">أسبوع (آخر 7 أيام)</option>
-                        <option value="@((int)CompanyReportPeriodPreset.Month)">الشهر الحالي</option>
+                        <option value="@((int)CompanyReportPeriodPreset.Month)" selected>الشهر الحالي</option>
                         <option value="@((int)CompanyReportPeriodPreset.ThreeMonths)">3 أشهر</option>
                         <option value="@((int)CompanyReportPeriodPreset.SixMonths)">6 أشهر</option>
                         <option value="@((int)CompanyReportPeriodPreset.Year)">سنة (من بداية العام)</option>
@@ -89,6 +99,38 @@
         </form>
     </div>
 </div>
+
+<section class="report-catalog" aria-label="كتالوج التقارير">
+    <div class="report-catalog-toolbar">
+        <h3 class="report-catalog-title"><i class="fas fa-th-large"></i> كتالوج التقارير</h3>
+        <label class="report-catalog-search-wrap">
+            <span class="visually-hidden">بحث في التقارير</span>
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" id="reportCatalogSearch" class="form-control" placeholder="ابحث عن تقرير…" autocomplete="off" />
+        </label>
+    </div>
+
+    @foreach (var group in catalog)
+    {
+        <div class="report-catalog-group" data-category="@group.Key">
+            <h4 class="report-catalog-group-title">@group.Key</h4>
+            <div class="report-catalog-grid">
+                @foreach (CompanyReportKind kind in group)
+                {
+                    var title = ReportTemplateFormatter.GetReportTitleDisplay(kind);
+                    <button type="button"
+                            class="report-catalog-tile"
+                            data-kind="@((int)kind)"
+                            data-title="@title"
+                            data-category="@group.Key">
+                        <span class="report-catalog-tile-title">@title</span>
+                        <span class="report-catalog-tile-hint">اختيار وإصدار</span>
+                    </button>
+                }
+            </div>
+        </div>
+    }
+</section>
 
 </div>
 
@@ -130,6 +172,15 @@
             } catch (e) {
                 return raw.replace(/^"|"$/g, '');
             }
+        }
+
+        function syncCatalogSelection() {
+            var sel = document.getElementById('reportKindSelect');
+            if (!sel) return;
+            var current = sel.value;
+            document.querySelectorAll('.report-catalog-tile').forEach(function (tile) {
+                tile.classList.toggle('is-selected', tile.getAttribute('data-kind') === current);
+            });
         }
 
         (function () {
@@ -195,6 +246,42 @@
                 sel.addEventListener('change', syncCustom);
                 syncCustom();
             }
+        })();
+
+        (function () {
+            var kindSelect = document.getElementById('reportKindSelect');
+            var search = document.getElementById('reportCatalogSearch');
+            if (kindSelect) {
+                kindSelect.addEventListener('change', syncCatalogSelection);
+            }
+            document.querySelectorAll('.report-catalog-tile').forEach(function (tile) {
+                tile.addEventListener('click', function () {
+                    if (!kindSelect) return;
+                    kindSelect.value = tile.getAttribute('data-kind') || '';
+                    syncCatalogSelection();
+                    kindSelect.focus();
+                    var settings = document.querySelector('.report-settings-grid');
+                    if (settings) {
+                        settings.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            });
+            if (search) {
+                search.addEventListener('input', function () {
+                    var q = (search.value || '').trim().toLowerCase();
+                    document.querySelectorAll('.report-catalog-tile').forEach(function (tile) {
+                        var title = (tile.getAttribute('data-title') || '').toLowerCase();
+                        var cat = (tile.getAttribute('data-category') || '').toLowerCase();
+                        var show = !q || title.indexOf(q) >= 0 || cat.indexOf(q) >= 0;
+                        tile.classList.toggle('d-none', !show);
+                    });
+                    document.querySelectorAll('.report-catalog-group').forEach(function (group) {
+                        var any = group.querySelector('.report-catalog-tile:not(.d-none)');
+                        group.classList.toggle('d-none', !any);
+                    });
+                });
+            }
+            syncCatalogSelection();
         })();
     </script>
 }

@@ -10,6 +10,8 @@ public sealed class CompanyDocumentAppearanceConfiguration : IEntityTypeConfigur
     {
         entity.ToTable("CompanyDocumentAppearances");
         entity.Property(e => e.CustomLogoPath).HasMaxLength(500);
+        entity.Property(e => e.StampImagePath).HasMaxLength(500);
+        entity.Property(e => e.SignatureImagePath).HasMaxLength(500);
         entity.Property(e => e.PrimaryColor).HasMaxLength(7).IsRequired();
         entity.Property(e => e.TableHeaderColor).HasMaxLength(7).IsRequired();
         entity.Property(e => e.WatermarkText).HasMaxLength(80);

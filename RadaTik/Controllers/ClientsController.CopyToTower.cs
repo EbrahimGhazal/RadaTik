@@ -16,8 +16,8 @@ namespace RadaTik.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = $"{RoleNames.NetworkAdministrator},{RoleNames.SystemAdministrator}")]
-        [RequirePermission("Clients.Edit")]
+        [Authorize(Roles = $"{RoleNames.NetworkAdministrator},{RoleNames.SystemAdministrator},{RoleNames.CompanyEmployee},{RoleNames.EmployeeLegacy}")]
+        [RequirePermission("Clients.CopyToTower")]
         public async Task<IActionResult> BulkCopyAccountsToServerJson(
             int targetServerId,
             bool applyToAll = false,

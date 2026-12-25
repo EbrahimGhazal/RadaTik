@@ -18,7 +18,9 @@ public sealed class ClientMikroTikLifecycleServiceCopyToTowerTests
         await db.SaveChangesAsync();
 
         Mock<IMikroTikPppoeUserService> mikroTik = new(MockBehavior.Strict);
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
 
         BulkCopyAccountsToServerResult result = await sut.BulkCopyAccountsToServerAsync(
             10, 5, Array.Empty<int>(), applyToAllInNetwork: false);
@@ -37,7 +39,9 @@ public sealed class ClientMikroTikLifecycleServiceCopyToTowerTests
         await db.SaveChangesAsync();
 
         Mock<IMikroTikPppoeUserService> mikroTik = new(MockBehavior.Strict);
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
 
         BulkCopyAccountsToServerResult result = await sut.BulkCopyAccountsToServerAsync(
             10, 5, [1], applyToAllInNetwork: false);
@@ -88,7 +92,9 @@ public sealed class ClientMikroTikLifecycleServiceCopyToTowerTests
                 DeletedCount = 2
             });
 
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
         BulkCopyAccountsToServerResult result = await sut.BulkCopyAccountsToServerAsync(
             10, 5, [1, 2], applyToAllInNetwork: false);
 
@@ -126,7 +132,9 @@ public sealed class ClientMikroTikLifecycleServiceCopyToTowerTests
                 PlacedClientIds = [10, 11]
             });
 
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
         BulkCopyAccountsToServerResult result = await sut.BulkCopyAccountsToServerAsync(
             3, 8, null, applyToAllInNetwork: true);
 
@@ -163,7 +171,9 @@ public sealed class ClientMikroTikLifecycleServiceCopyToTowerTests
                 Message = "ok"
             });
 
-        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object);
+        ClientMikroTikRenewalService renewal = new(db, mikroTik.Object);
+        ClientMikroTikExpirationService expiration = new(db, mikroTik.Object);
+        ClientMikroTikLifecycleService sut = new(db, mikroTik.Object, renewal, expiration);
         BulkCopyAccountsToServerResult result = await sut.BulkCopyAccountsToServerAsync(
             10, 5, [1, 2], applyToAllInNetwork: false, removeFromSource: false);
 

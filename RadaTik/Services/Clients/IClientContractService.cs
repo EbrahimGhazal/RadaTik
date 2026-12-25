@@ -10,7 +10,12 @@ public interface IClientContractService
 
     Task<string> GetTemplateBodyAsync(int networkId, CancellationToken ct = default);
 
-    ClientContractPrintViewData BuildPrintView(Client client, ClientContractMeta meta, string templateBody, DateTime contractDate);
+    ClientContractPrintViewData BuildPrintView(
+        Client client,
+        ClientContractMeta meta,
+        string templateBody,
+        DateTime contractDate,
+        IReadOnlyDictionary<string, string>? extras = null);
 
     ClientContractTemplateSettingsViewData BuildTemplateSettingsView(
         Network network,

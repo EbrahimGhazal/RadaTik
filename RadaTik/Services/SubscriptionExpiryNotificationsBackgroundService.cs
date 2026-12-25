@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
+using RadaTik.Helpers;
 using RadaTik.Models;
 
 namespace RadaTik.Services
@@ -69,16 +70,22 @@ namespace RadaTik.Services
                             .Select(n => n.Key)
                             .ToHashSetAsync(stoppingToken);
 
-                        foreach (NetworkServiceSubscription? s in dueForBillingSoon)
+                        foreach (NetworkServiceSubscription s in dueForBillingSoon)
                         {
                             if (!mgrByNetworkId.TryGetValue(s.NetworkId, out string? managerUserId))
                             {
                                 continue;
                             }
 
-                            string title = "تنبيه: قرب استحقاق رسم الخدمة";
-                            string msg =
-                                $"الخدمة ({s.FeatureKey}) ستُخصم دورياً خلال 3 أيام. تاريخ الاستحقاق: {s.ExpiresAt:yyyy/MM/dd HH:mm}. تأكد من رصيد المحفظة.";
+                            SubscriptionBillingNoticePreview preview =
+                                await SubscriptionBillingNoticeHelper.BuildPreviewAsync(db, s, stoppingToken);
+
+                            string title = $"تنبيه: قرب استحقاق «{preview.ServiceName}»";
+                            string msg = preview.ShortMessage;
+                            if (msg.Length > 1000)
+                            {
+                                msg = msg[..997] + "...";
+                            }
 
                             string key = $"SubBillDue3d:{s.Id}:{billingDueDate:yyyyMMdd}";
 
@@ -124,4 +131,3 @@ namespace RadaTik.Services
         }
     }
 }
-

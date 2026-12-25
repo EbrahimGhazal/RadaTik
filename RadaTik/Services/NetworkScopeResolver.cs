@@ -39,10 +39,20 @@ public sealed class NetworkScopeResolver(
             return;
         }
 
-        // نقطة التحصيل تعمل عبر الشركات/الشبكات — يجب أن ترى كل الشبكات غير المعطّلة
+        // نقطة عامة بلا NetworkId تبقى عبر الشركات؛ النقطة المرتبطة بشركة تُحصر بها.
         if (httpContext.User.IsInRole(RoleNames.CollectionPoint))
         {
-            networkScope.SetScope(isFilterActive: true, bypassAllNetworks: true, Array.Empty<int>());
+            var access = await RadaTik.Services.CollectionPoint.CollectionPointNetworkAccess.ResolveAsync(
+                db,
+                user,
+                cancellationToken);
+            if (access.IsPlatformWide)
+            {
+                networkScope.SetScope(isFilterActive: true, bypassAllNetworks: true, Array.Empty<int>());
+                return;
+            }
+
+            networkScope.SetScope(isFilterActive: true, bypassAllNetworks: false, access.NetworkIds);
             return;
         }
 

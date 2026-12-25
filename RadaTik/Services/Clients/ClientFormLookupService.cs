@@ -10,14 +10,26 @@ public sealed class ClientFormLookupService(ApplicationDbContext context)
     public async Task<IReadOnlyList<ClientFormProfileOption>> GetProfilesByServerAsync(
         int serverId,
         int networkId,
+        int? includeProfileId = null,
         CancellationToken ct = default)
     {
+        bool serverInNetwork = await Db.MikroTikServers
+            .AsNoTracking()
+            .AnyAsync(s => s.Id == serverId && s.NetworkId == networkId, ct);
+        if (!serverInNetwork)
+        {
+            return Array.Empty<ClientFormProfileOption>();
+        }
+
         return await Db.Profiles
             .AsNoTracking()
             .Where(p =>
                 p.MikroTikServerId == serverId
-                && p.IsActive
-                && Db.MikroTikServers.Any(s => s.Id == serverId && s.NetworkId == networkId))
+                && p.NetworkId == networkId
+                && (
+                    (p.IsActive && p.IsVisibleToSubscriber)
+                    || (includeProfileId.HasValue && p.Id == includeProfileId.Value)
+                ))
             .OrderBy(p => p.DisplayOrder)
             .ThenBy(p => p.Name)
             .Select(p => new ClientFormProfileOption { Id = p.Id, Name = p.Name })
@@ -61,6 +73,7 @@ public sealed class ClientFormLookupService(ApplicationDbContext context)
             {
                 Id = r.Id,
                 Name = r.Name,
+                SectorId = r.SectorId,
                 SectorName = r.Sector.Name
             })
             .ToListAsync(ct);

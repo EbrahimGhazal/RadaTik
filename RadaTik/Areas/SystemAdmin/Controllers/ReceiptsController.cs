@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using global::RadaTik.Data;
+using global::RadaTik.Helpers;
 using global::RadaTik.Models;
 using global::RadaTik.Security;
 using global::RadaTik.ViewModels.Receipts;
@@ -20,9 +21,17 @@ public class ReceiptsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(DateTime? from = null, DateTime? to = null)
+    public async Task<IActionResult> Index(
+        DateTime? from = null,
+        DateTime? to = null,
+        string? q = null,
+        string? source = null,
+        string? method = null,
+        int page = 1,
+        int pageSize = SystemAdminReceiptsIndex.DefaultPageSize)
     {
         ViewData["Title"] = "سجل القبض المركزي";
+        ViewData["BodyClass"] = "sysadmin-receipts-index";
 
         DateTime? fromDt = from?.Date;
         DateTime? toExclusive = to?.Date.AddDays(1);
@@ -55,8 +64,8 @@ public class ReceiptsController : Controller
         if (fromDt.HasValue) cpQ = cpQ.Where(r => r.ProcessedAt!.Value >= fromDt.Value);
         if (toExclusive.HasValue) cpQ = cpQ.Where(r => r.ProcessedAt!.Value < toExclusive.Value);
 
-        var company = await companyQ.OrderByDescending(r => r.DecidedAt).Take(1000).ToListAsync();
-        var cps = await cpQ.OrderByDescending(r => r.ProcessedAt).Take(1000).ToListAsync();
+        var company = await companyQ.OrderByDescending(r => r.DecidedAt).ToListAsync();
+        var cps = await cpQ.OrderByDescending(r => r.ProcessedAt).ToListAsync();
 
         var rows = new List<ReceiptRowViewModel>(company.Count + cps.Count);
 
@@ -96,33 +105,30 @@ public class ReceiptsController : Controller
             });
         }
 
-        rows = rows.OrderByDescending(x => x.ApprovedAt).ToList();
-
-        var byMethod = rows
-            .GroupBy(x => string.IsNullOrWhiteSpace(x.PaymentMethod) ? "—" : x.PaymentMethod)
-            .OrderByDescending(g => g.Sum(x => x.AmountSYP))
-            .Select(g => new ReceiptMethodSummaryViewModel
-            {
-                Method = g.Key,
-                Count = g.Count(),
-                TotalSYP = g.Sum(x => x.AmountSYP),
-                TotalUSD = g.Sum(x => x.AmountUSD)
-            })
-            .ToList();
+        SystemAdminReceiptsPageResult result = SystemAdminReceiptsIndex.Build(rows, q, source, method, page, pageSize);
 
         var vm = new ReceiptsIndexViewModel
         {
             Title = "سجل القبض المركزي",
             From = fromDt,
             To = to?.Date,
-            TotalCount = rows.Count,
-            TotalSYP = rows.Sum(x => x.AmountSYP),
-            TotalUSD = rows.Sum(x => x.AmountUSD),
-            ByMethod = byMethod,
-            Items = rows
+            Query = result.Query,
+            Source = result.Source,
+            MethodFilter = result.MethodFilter,
+            Page = result.Page,
+            PageSize = result.PageSize,
+            TotalPages = result.TotalPages,
+            MatchedCount = result.MatchedCount,
+            CompanyCount = result.CompanyCount,
+            CollectionCount = result.CollectionCount,
+            Methods = result.Methods.ToList(),
+            TotalCount = result.MatchedCount,
+            TotalSYP = result.TotalSYP,
+            TotalUSD = result.TotalUSD,
+            ByMethod = result.ByMethod.ToList(),
+            Items = result.PageItems.ToList()
         };
 
         return View(vm);
     }
 }
-

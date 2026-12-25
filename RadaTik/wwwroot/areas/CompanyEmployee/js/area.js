@@ -5,17 +5,17 @@
 (function () {
     'use strict';
 
-    function updateUnreadNotificationsBadge() {
-        var badge = document.getElementById('employeeNotificationsUnreadBadge');
+    function updateBadge(badgeId, url) {
+        var badge = document.getElementById(badgeId);
         if (!badge) return;
 
-        fetch('/employee/Notifications/UnreadCount', {
+        fetch(url, {
             method: 'GET',
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin'
         })
             .then(function (response) {
-                if (!response.ok) throw new Error('Failed to fetch unread notifications count');
+                if (!response.ok) throw new Error('badge fetch failed');
                 return response.json();
             })
             .then(function (data) {
@@ -26,14 +26,30 @@
                 } else {
                     badge.style.display = 'none';
                 }
+                try {
+                    window.dispatchEvent(new CustomEvent('radatik:nav-badges'));
+                    if (window.RadatikShell && typeof window.RadatikShell.syncSidebarRailAlerts === 'function') {
+                        window.RadatikShell.syncSidebarRailAlerts();
+                    }
+                } catch (_) { /* ignore */ }
             })
             .catch(function () {
                 // keep sidebar stable on any transient request failure
             });
     }
 
+    function updateUnreadNotificationsBadge() {
+        updateBadge('employeeNotificationsUnreadBadge', '/employee/Notifications/UnreadCount');
+    }
+
+    function updateCsWaitingBadge() {
+        updateBadge('csWaitingHumanBadge', '/employee/CustomerService/WaitingCount');
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         updateUnreadNotificationsBadge();
+        updateCsWaitingBadge();
         setInterval(updateUnreadNotificationsBadge, 30000);
+        setInterval(updateCsWaitingBadge, 30000);
     });
 })();

@@ -1,0 +1,272 @@
+/* Role navigation search — matches shell chrome (teal chips, Cairo, RTL) */
+
+.role-nav-search {
+    position: fixed;
+    inset: 0;
+    z-index: 2400;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 12vh 1rem 1.5rem;
+}
+
+.role-nav-search[hidden] {
+    display: none !important;
+}
+
+.role-nav-search__backdrop {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, #0f172a 48%, transparent);
+    backdrop-filter: blur(2px);
+}
+
+.role-nav-search__dialog {
+    position: relative;
+    width: min(34rem, 100%);
+    max-height: min(72vh, 34rem);
+    display: flex;
+    flex-direction: column;
+    border-radius: 1rem;
+    border: 1px solid var(--shell-chip-border, color-mix(in srgb, #0F766E 18%, #e2e8f0));
+    background: var(--shell-surface, #fff);
+    box-shadow: 0 18px 48px color-mix(in srgb, #0f172a 22%, transparent);
+    overflow: hidden;
+}
+
+[data-theme="dark"] .role-nav-search__dialog {
+    background: #0f172a;
+    border-color: color-mix(in srgb, #2DD4BF 22%, #1e293b);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+.role-nav-search__header {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--shell-chip-border, #e2e8f0);
+}
+
+.role-nav-search__lead-icon {
+    color: var(--shell-accent, #0F766E);
+    opacity: 0.9;
+}
+
+.role-nav-search__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-family: "Cairo", "Tajawal", sans-serif;
+    font-size: 0.95rem;
+    color: inherit;
+}
+
+.role-nav-search__input::placeholder {
+    color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.role-nav-search__kbd {
+    display: none;
+    font-size: 0.68rem;
+    padding: 0.15rem 0.4rem;
+    border-radius: 0.35rem;
+    border: 1px solid var(--shell-chip-border, #e2e8f0);
+    background: var(--shell-chip-bg, #f8fafc);
+    color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+@media (min-width: 768px) {
+    .role-nav-search__kbd {
+        display: inline-block;
+    }
+}
+
+.role-nav-search__close {
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.role-nav-search__close:hover {
+    background: var(--shell-chip-bg, #f1f5f9);
+    border-color: var(--shell-chip-border, #e2e8f0);
+}
+
+.role-nav-search__results {
+    list-style: none;
+    margin: 0;
+    padding: 0.45rem;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 8rem;
+}
+
+.role-nav-search__empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    font-size: 0.9rem;
+    color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.role-nav-search__item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: start;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    border-radius: 0.75rem;
+    padding: 0.65rem 0.7rem;
+    cursor: pointer;
+    font-family: "Cairo", "Tajawal", sans-serif;
+}
+
+.role-nav-search__item:hover,
+.role-nav-search__item.is-active {
+    background: color-mix(in srgb, var(--shell-accent, #0F766E) 10%, transparent);
+}
+
+.role-nav-search__item-icon {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 0.65rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: color-mix(in srgb, var(--shell-accent, #0F766E) 12%, transparent);
+    color: var(--shell-accent, #0F766E);
+}
+
+.role-nav-search__item-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.role-nav-search__item-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    font-size: 0.9rem;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.role-nav-search__badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--shell-chip-border, #e2e8f0);
+    background: var(--shell-chip-bg, #f8fafc);
+    color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
+.role-nav-search__badge--page {
+    border-color: color-mix(in srgb, var(--shell-accent, #0F766E) 35%, transparent);
+    background: color-mix(in srgb, var(--shell-accent, #0F766E) 12%, transparent);
+    color: var(--shell-accent, #0F766E);
+}
+
+.role-nav-search__badge--deep {
+    border-color: color-mix(in srgb, #0ea5e9 35%, transparent);
+    background: color-mix(in srgb, #0ea5e9 10%, transparent);
+    color: #0369a1;
+}
+
+/* وميض مؤقت عند الانتقال لنتيجة داخل الصفحة */
+.rt-search-hit {
+    outline: 2px solid var(--shell-accent, #0F766E) !important;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--shell-accent, #0F766E) 18%, transparent) !important;
+    border-radius: 0.45rem;
+    transition: box-shadow 0.25s ease, outline-color 0.25s ease;
+}
+
+.role-nav-search__item-meta {
+    font-size: 0.75rem;
+    color: color-mix(in srgb, currentColor 58%, transparent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.role-nav-search__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    align-items: center;
+    padding: 0.55rem 0.9rem;
+    border-top: 1px solid var(--shell-chip-border, #e2e8f0);
+    background: color-mix(in srgb, var(--shell-chip-bg, #f8fafc) 80%, transparent);
+    font-size: 0.72rem;
+    color: color-mix(in srgb, currentColor 62%, transparent);
+}
+
+.role-nav-search__footer kbd {
+    font-size: 0.68rem;
+    padding: 0.08rem 0.3rem;
+    border-radius: 0.3rem;
+    border: 1px solid var(--shell-chip-border, #e2e8f0);
+    background: var(--shell-surface, #fff);
+    margin-inline-end: 0.15rem;
+}
+
+.role-nav-search__footer-hint {
+    margin-inline-start: auto;
+}
+
+/* Desktop/tablet: keep existing header search field as the opener */
+.app-container .header-shell .header-search.is-role-nav {
+    display: flex !important;
+    align-items: center;
+    gap: 0.45rem;
+    cursor: text;
+}
+
+.app-container .header-shell .header-search.is-role-nav input {
+    cursor: text;
+}
+
+/* Always available in header actions as a compact opener (esp. when field collapses) */
+.app-container .header-shell .header-btn.role-nav-search-open {
+    display: inline-flex;
+}
+
+@media (max-width: 900px) {
+    .role-nav-search {
+        padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.65rem 0.75rem;
+        align-items: stretch;
+    }
+
+    .role-nav-search__dialog {
+        width: 100%;
+        max-height: none;
+        height: min(92vh, 100%);
+        border-radius: 0.9rem;
+    }
+}
+
+/* On very narrow screens shell hides the search zone; icon button remains */
+@media (max-width: 900px) {
+    .app-container .header-shell .header-zone--search {
+        display: none !important;
+    }
+}

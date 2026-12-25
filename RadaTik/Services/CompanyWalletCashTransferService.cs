@@ -20,7 +20,7 @@ public sealed class CompanyWalletCashTransferResult
 }
 
 /// <summary>خصم صندوق الشركة عند موافقة مدير النظام على طلب تغذية المحفظة.</summary>
-public sealed class CompanyWalletCashTransferService(ApplicationDbContext context)
+public sealed class CompanyWalletCashTransferService(ApplicationDbContext context) : ICompanyWalletCashTransferService
 {
     private readonly ApplicationDbContext _context = context;
 

@@ -1,0 +1,332 @@
+@model RadaTik.Services.CustomerService.CustomerServiceAiDeskThreadDetail
+@using System.Text.RegularExpressions
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = Model.Subject ?? $"مكتب المدير #{Model.Id}";
+    ViewData["BodyClass"] = "cs-settings-page";
+    var agents = (ViewBag.Agents as IReadOnlyList<NetworkCustomerServiceAiAgent>) ?? Array.Empty<NetworkCustomerServiceAiAgent>();
+    var selectedIds = Model.Participants.Select(p => p.AiAgentId).ToHashSet();
+    var departments = CustomerServiceAiOrg.GroupAgents(agents);
+
+    string ModeLabel(CustomerServiceDeskProcessMode m) => m switch
+    {
+        CustomerServiceDeskProcessMode.Sequential => "تسلسلي",
+        CustomerServiceDeskProcessMode.Coordinated => "منسّق",
+        _ => "متوازٍ"
+    };
+
+    string AuthorClass(CustomerServiceMessageAuthor a) => a switch
+    {
+        CustomerServiceMessageAuthor.Employee => "is-manager",
+        CustomerServiceMessageAuthor.Assistant => "is-ai",
+        CustomerServiceMessageAuthor.System => "is-system",
+        _ => "is-other"
+    };
+
+    string DisplayBody(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return string.Empty;
+        // أزل بادئة [الاسم — الدور] من العرض لأن الشارة أعلى الرسالة توضحها
+        return Regex.Replace(body.Trim(), @"^\[[^\]]+\]\s*\r?\n?", string.Empty).Trim();
+    }
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+<style>
+    .cs-desk-thread {
+        --desk-ink: #0f2744;
+        --desk-muted: #5b6b7c;
+        --desk-line: #d7e2ee;
+        --desk-sky: #0D9488;
+        --desk-teal: #0d9488;
+        --desk-panel: rgba(255, 255, 255, .88);
+        max-width: 920px;
+        margin: 0 auto 2rem;
+        font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    }
+    .cs-desk-thread__head {
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; align-items: flex-start;
+        margin-bottom: 1rem; padding: 1.1rem 1.25rem; border-radius: 18px;
+        background:
+            radial-gradient(1200px 180px at 100% -40%, rgba(13, 148, 136, .18), transparent 60%),
+            linear-gradient(145deg, #f3fafc 0%, #eef6fb 45%, #f7fafc 100%);
+        border: 1px solid var(--desk-line);
+    }
+    .cs-desk-thread__head h1 {
+        margin: .15rem 0 .35rem; font-size: 1.35rem; color: var(--desk-ink); font-weight: 700; letter-spacing: -.02em;
+    }
+    .cs-desk-thread__back { color: var(--desk-sky); text-decoration: none; font-size: .9rem; }
+    .cs-desk-thread__back:hover { text-decoration: underline; }
+    .cs-desk-thread__chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+    .cs-desk-thread__chip {
+        display: inline-flex; align-items: center; gap: .3rem;
+        padding: .22rem .55rem; border-radius: 999px; font-size: .78rem;
+        background: #fff; border: 1px solid var(--desk-line); color: var(--desk-muted);
+    }
+    .cs-desk-thread__chip.is-mode { background: #CCFBF1; border-color: #5EEAD4; color: #075985; font-weight: 600; }
+    .cs-desk-thread__chip.is-agent { background: #f0fdfa; border-color: #99f6e4; color: #0f766e; }
+
+    .cs-desk__artifacts { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .85rem; }
+
+    .cs-desk-thread__stage {
+        display: flex; flex-direction: column;
+        border: 1px solid var(--desk-line); border-radius: 18px; overflow: hidden;
+        background: var(--desk-panel);
+        box-shadow: 0 10px 30px rgba(15, 39, 68, .05);
+        min-height: min(68vh, 720px);
+    }
+    .cs-desk-thread__msgs {
+        flex: 1 1 auto;
+        display: flex; flex-direction: column; gap: .7rem;
+        padding: 1rem 1rem 1.15rem;
+        overflow: auto; max-height: none;
+        background:
+            linear-gradient(180deg, rgba(248, 250, 252, .9), rgba(255,255,255,.55)),
+            repeating-linear-gradient(-12deg, transparent, transparent 18px, rgba(13,148,136,.03) 18px, rgba(13,148,136,.03) 19px);
+        scroll-behavior: smooth;
+    }
+    .cs-desk-thread__msg {
+        max-width: min(88%, 640px);
+        border: 1px solid var(--desk-line);
+        border-radius: 14px 14px 14px 4px;
+        padding: .7rem .85rem .8rem;
+        background: #fff;
+        white-space: pre-wrap;
+        line-height: 1.65;
+        color: var(--desk-ink);
+        animation: deskIn .28s ease-out;
+    }
+    .cs-desk-thread__msg.is-manager {
+        align-self: flex-start;
+        border-color: #5EEAD4;
+        background: linear-gradient(180deg, #F0FDFA, #f8fbff);
+        border-radius: 14px 14px 4px 14px;
+    }
+    .cs-desk-thread__msg.is-ai {
+        align-self: flex-end;
+        border-color: #5eead4;
+        background: linear-gradient(180deg, #f0fdfa, #f7fffc);
+    }
+    .cs-desk-thread__msg.is-system {
+        align-self: center;
+        max-width: 92%;
+        border-style: dashed;
+        color: var(--desk-muted);
+        background: #f8fafc;
+        font-size: .9rem;
+        text-align: center;
+        border-radius: 999px;
+        padding: .45rem .9rem;
+    }
+    .cs-desk-thread__msg.is-error {
+        border-color: #fca5a5;
+        background: #fff7f7;
+    }
+    .cs-desk-thread__meta {
+        display: flex; flex-wrap: wrap; gap: .35rem .55rem; align-items: center;
+        font-size: .78rem; color: var(--desk-muted); margin-bottom: .35rem;
+    }
+    .cs-desk-thread__who { font-weight: 700; color: var(--desk-ink); }
+    .cs-desk-thread__action {
+        display: inline-flex; padding: .1rem .45rem; border-radius: 999px;
+        background: #f1f5f9; border: 1px solid #e2e8f0; font-size: .72rem;
+    }
+    .cs-desk-thread__composer {
+        border-top: 1px solid var(--desk-line);
+        padding: 1rem 1.1rem 1.15rem;
+        background: #fff;
+    }
+    .cs-desk-thread__composer-label {
+        font-size: .82rem; font-weight: 600; color: var(--desk-muted); margin-bottom: .4rem;
+    }
+    .cs-desk__agents {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem; margin: 0 0 .75rem;
+    }
+    .cs-desk__agent {
+        display: flex; gap: .4rem; align-items: flex-start;
+        border: 1px solid var(--desk-line); border-radius: 12px; padding: .45rem .55rem;
+        background: #f8fafc; cursor: pointer; font-size: .86rem; transition: border-color .15s, background .15s, transform .15s;
+    }
+    .cs-desk__agent:hover { transform: translateY(-1px); }
+    .cs-desk__agent:has(input:checked) { border-color: #2DD4BF; background: #f0f9ff; }
+    .cs-desk__agent small { display: block; color: var(--desk-muted); font-size: .72rem; margin-top: .1rem; }
+    .cs-desk__modes { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .75rem; }
+    .cs-desk__modes label {
+        border: 1px solid var(--desk-line); border-radius: 999px; padding: .35rem .8rem;
+        background: #f8fafc; cursor: pointer; font-size: .84rem; color: var(--desk-ink);
+    }
+    .cs-desk__modes label:has(input:checked) { border-color: var(--desk-sky); background: #CCFBF1; font-weight: 600; }
+    .cs-desk-thread__compose-row { display: flex; gap: .65rem; align-items: flex-end; }
+    .cs-desk-thread__compose-row textarea {
+        flex: 1 1 auto; min-height: 74px; resize: vertical;
+        border-radius: 14px; border-color: var(--desk-line);
+    }
+    .cs-desk-thread__compose-row button[type=submit] {
+        flex: 0 0 auto; min-width: 7.5rem; border-radius: 12px; font-weight: 700;
+        background: linear-gradient(180deg, #0D9488, #0F766E); border: none;
+    }
+    .cs-desk-thread__compose-row button[disabled] { opacity: .7; }
+    .cs-desk-thread__hint { font-size: .78rem; color: var(--desk-muted); margin-top: .55rem; }
+    @@keyframes deskIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: none; }
+    }
+    @@media (max-width: 640px) {
+        .cs-desk-thread__compose-row { flex-direction: column; align-items: stretch; }
+        .cs-desk-thread__msg { max-width: 96%; }
+    }
+</style>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<section class="cs-assist cs-desk-thread">
+    <header class="cs-desk-thread__head">
+        <div>
+            <a asp-action="AiDesk" class="cs-desk-thread__back">← مكتب المدير</a>
+            <h1>@(string.IsNullOrWhiteSpace(Model.Subject) ? $"محادثة #{Model.Id}" : Model.Subject)</h1>
+            <div class="cs-desk-thread__chips">
+                <span class="cs-desk-thread__chip is-mode">الوضع: @ModeLabel(Model.Mode)</span>
+                @foreach (var p in Model.Participants)
+                {
+                    <span class="cs-desk-thread__chip is-agent">@p.DisplayName</span>
+                }
+            </div>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="SocialPosts">منشورات السوشال</a>
+    </header>
+
+    @if (Model.Artifacts.Count > 0)
+    {
+        <div class="cs-desk__artifacts">
+            @foreach (CustomerServiceAiDeskArtifact a in Model.Artifacts)
+            {
+                if (a.Kind == "social_post")
+                {
+                    <a class="btn btn-sm btn-outline-primary" asp-action="SocialPosts">@a.Label</a>
+                }
+                else if (a.Kind == "technical_report")
+                {
+                    <a class="btn btn-sm btn-outline-primary" asp-action="AiTechnicalReport" asp-route-id="@a.Id">@a.Label</a>
+                }
+                else if (a.Kind == "study_report")
+                {
+                    <a class="btn btn-sm btn-outline-primary" asp-action="AiStudyReport" asp-route-id="@a.Id">@a.Label</a>
+                }
+                else if (a.Kind == "mikrotik_script")
+                {
+                    <a class="btn btn-sm btn-outline-danger" asp-action="AiMikroTikScript" asp-route-id="@a.Id">@a.Label</a>
+                }
+                else
+                {
+                    <span class="badge text-bg-light border">@a.Label</span>
+                }
+            }
+        </div>
+    }
+
+    <div class="cs-desk-thread__stage">
+        <div class="cs-desk-thread__msgs" id="deskMsgs">
+            @foreach (CustomerServiceAiDeskMessageItem m in Model.Messages)
+            {
+                string body = DisplayBody(m.Body);
+                bool isTechError = body.Contains("مشكلة تقنية", StringComparison.Ordinal)
+                                   || body.Contains("لم يُضبط مفتاح", StringComparison.Ordinal);
+                <article class="cs-desk-thread__msg @AuthorClass(m.Author) @(isTechError ? "is-error" : null)">
+                    <div class="cs-desk-thread__meta">
+                        @if (m.Author == CustomerServiceMessageAuthor.Employee)
+                        {
+                            <span class="cs-desk-thread__who">المدير</span>
+                        }
+                        else if (m.Author == CustomerServiceMessageAuthor.Assistant)
+                        {
+                            <span class="cs-desk-thread__who">@(m.AiAgentName ?? "موظف AI")</span>
+                        }
+                        else
+                        {
+                            <span class="cs-desk-thread__who">نظام</span>
+                        }
+                        <span>@m.CreatedAtUtc.ToDamascusTime().ToString("HH:mm")</span>
+                        @if (!string.IsNullOrWhiteSpace(m.SuggestedAction)
+                             && m.SuggestedAction is not ("desk_round" or "none"))
+                        {
+                            <span class="cs-desk-thread__action">@m.SuggestedAction</span>
+                        }
+                    </div>
+                    @body
+                </article>
+            }
+        </div>
+
+        <form class="cs-desk-thread__composer" method="post" asp-action="AiDeskSend" asp-route-id="@Model.Id" id="deskSendForm">
+            @Html.AntiForgeryToken()
+            <div class="cs-desk-thread__composer-label">المشاركون لهذه الجولة (حسب القسم)</div>
+            @foreach (var deptGroup in departments)
+            {
+                <div class="cs-desk-thread__composer-label" style="margin-top:.35rem;color:#0f2744">
+                    @CustomerServiceAiOrg.DepartmentLabelArabic(deptGroup.Key)
+                </div>
+                <div class="cs-desk__agents">
+                    @foreach (NetworkCustomerServiceAiAgent agent in CustomerServiceAiOrg.OrderWithinDepartment(deptGroup))
+                    {
+                        bool isLead = CustomerServiceAiOrg.IsDepartmentLead(agent.Role);
+                        <label class="cs-desk__agent">
+                            <input type="checkbox" name="agentIds" value="@agent.Id"
+                                   @(selectedIds.Contains(agent.Id) ? "checked" : null) />
+                            <span>
+                                @agent.DisplayName@(isLead ? " · رئيس" : "")
+                                <small>@CustomerServiceIntentRouter.RoleLabelArabic(agent.Role)</small>
+                            </span>
+                        </label>
+                    }
+                </div>
+            }
+            <div class="cs-desk__modes">
+                <label>
+                    <input type="radio" name="mode" value="@((int)CustomerServiceDeskProcessMode.Parallel)"
+                           @(Model.Mode == CustomerServiceDeskProcessMode.Parallel ? "checked" : null) />
+                    متوازٍ
+                </label>
+                <label>
+                    <input type="radio" name="mode" value="@((int)CustomerServiceDeskProcessMode.Sequential)"
+                           @(Model.Mode == CustomerServiceDeskProcessMode.Sequential ? "checked" : null) />
+                    تسلسلي
+                </label>
+                <label>
+                    <input type="radio" name="mode" value="@((int)CustomerServiceDeskProcessMode.Coordinated)"
+                           @(Model.Mode == CustomerServiceDeskProcessMode.Coordinated ? "checked" : null) />
+                    منسّق
+                </label>
+            </div>
+            <div class="cs-desk-thread__compose-row">
+                <textarea class="form-control" name="body" rows="3" required
+                          placeholder="اكتب طلباً للموظفين المختارين…" id="deskBody"></textarea>
+                <button type="submit" class="btn btn-primary" id="deskSendBtn">إرسال ومعالجة</button>
+            </div>
+            <div class="cs-desk-thread__hint">قد يستغرق الرد بضع ثوانٍ حسب عدد المشاركين ووضع المعالجة.</div>
+        </form>
+    </div>
+</section>
+
+<script>
+(() => {
+    const msgs = document.getElementById('deskMsgs');
+    if (msgs) msgs.scrollTop = msgs.scrollHeight;
+    const form = document.getElementById('deskSendForm');
+    const btn = document.getElementById('deskSendBtn');
+    if (form && btn) {
+        form.addEventListener('submit', () => {
+            btn.disabled = true;
+            btn.textContent = 'جاري المعالجة…';
+        });
+    }
+})();
+</script>

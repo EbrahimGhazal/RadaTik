@@ -1,0 +1,245 @@
+@*
+    منتقي عنوان: كتابة يدوية + خريطة + خدمات الموقع.
+    ViewData:
+      FormId, RequireEditMode (bool), MapId, AddressInputId
+*@
+@{
+    var formId = ViewData["FormId"] as string ?? "";
+    var requireEditMode = ViewData["RequireEditMode"] as bool? ?? false;
+    var mapId = ViewData["MapId"] as string ?? "profileAddressMap";
+    var addressInputId = ViewData["AddressInputId"] as string ?? "Address";
+    var latInputId = ViewData["LatitudeInputId"] as string ?? "AddressLatitude";
+    var lngInputId = ViewData["LongitudeInputId"] as string ?? "AddressLongitude";
+    var addressCss = requireEditMode ? "form-control profile-editable" : "form-control";
+    var actionCss = requireEditMode ? "btn btn-outline-primary btn-sm profile-map-action" : "btn btn-outline-primary btn-sm";
+    var locCss = requireEditMode ? "btn btn-primary btn-sm profile-map-action" : "btn btn-primary btn-sm";
+    var manualCss = requireEditMode ? "form-control profile-map-manual" : "form-control";
+    var applyCss = requireEditMode ? "btn btn-outline-secondary btn-sm mt-2 profile-map-action" : "btn btn-outline-secondary btn-sm mt-2";
+    var latVal = ViewData["LatitudeValue"] as double?;
+    var lngVal = ViewData["LongitudeValue"] as double?;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<div class="profile-address-picker">
+    <input type="hidden" name="AddressLatitude" id="@latInputId" value="@(latVal?.ToString("G", inv))" />
+    <input type="hidden" name="AddressLongitude" id="@lngInputId" value="@(lngVal?.ToString("G", inv))" />
+
+    <label class="form-label" for="@addressInputId">العنوان</label>
+    <textarea name="Address" id="@addressInputId" class="@addressCss" rows="2"
+              placeholder="اكتب العنوان أو حدده من الخريطة / موقع الجهاز"
+              @(requireEditMode ? "readonly" : null)>@(ViewData["AddressValue"] as string)</textarea>
+    <div class="d-flex flex-wrap gap-2 mt-1">
+        <button type="button" id="@(mapId)_btnWriteFromMap" class="@actionCss" @(requireEditMode ? "disabled" : null)>
+            <i class="fas fa-map-marker-alt"></i> كتابة الموقع من الخريطة
+        </button>
+        <button type="button" id="@(mapId)_btnMyLocation" class="@locCss" @(requireEditMode ? "disabled" : null)>
+            <i class="fas fa-location-crosshairs"></i> تحديد موقعي
+        </button>
+    </div>
+    <div class="form-text">اكتب يدوياً، أو انقر على الخريطة، أو استخدم خدمات الموقع في الجهاز للدقة.</div>
+
+    <div class="row g-2 mt-2">
+        <div class="col-6">
+            <label class="form-label" for="@(mapId)_manualLat">خط العرض</label>
+            <input type="number" step="any" id="@(mapId)_manualLat" class="@manualCss" placeholder="34.8"
+                   value="@(latVal?.ToString("G", inv))" @(requireEditMode ? "disabled" : null) />
+        </div>
+        <div class="col-6">
+            <label class="form-label" for="@(mapId)_manualLng">خط الطول</label>
+            <input type="number" step="any" id="@(mapId)_manualLng" class="@manualCss" placeholder="38.0"
+                   value="@(lngVal?.ToString("G", inv))" @(requireEditMode ? "disabled" : null) />
+        </div>
+    </div>
+    <button type="button" id="@(mapId)_btnApplyManual" class="@applyCss" @(requireEditMode ? "disabled" : null)>تطبيق على الخريطة</button>
+
+    <div class="profile-address-map-wrap mt-2">
+        <div id="@mapId" class="profile-address-map" role="img" aria-label="خريطة العنوان"></div>
+        <div class="small text-muted p-2">انقر على الخريطة لوضع العلامة. سيُملأ العنوان تلقائياً من الموقع المحدد.</div>
+    </div>
+</div>
+
+<style>
+    .profile-address-map-wrap {
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+    }
+    .profile-address-map {
+        height: 280px;
+        width: 100%;
+        background: #e5e3df;
+    }
+</style>
+
+<script>
+(function () {
+    function boot() {
+    if (typeof L === 'undefined') {
+        if (document.readyState === 'complete') {
+            console.error('Leaflet غير محمّل.');
+            return;
+        }
+        window.addEventListener('load', boot);
+        return;
+    }
+    var mapId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(mapId));
+    var formId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(formId));
+    var requireEditMode = @(requireEditMode ? "true" : "false");
+    var addressId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(addressInputId));
+    var latId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(latInputId));
+    var lngId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lngInputId));
+    var startLat = @( (latVal ?? 34.8).ToString("G", inv) );
+    var startLng = @( (lngVal ?? 38.0).ToString("G", inv) );
+    var hasPoint = @(latVal.HasValue && lngVal.HasValue ? "true" : "false");
+    var mapEl = document.getElementById(mapId);
+    if (!mapEl) return;
+
+    var map = L.map(mapId).setView([startLat, startLng], hasPoint ? 15 : 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+    setTimeout(function () { map.invalidateSize(); }, 120);
+
+    var marker = null;
+    function isEditMode() {
+        if (!requireEditMode) return true;
+        var form = formId ? document.getElementById(formId) : null;
+        return !!(form && form.getAttribute('data-edit-mode') === 'true');
+    }
+    function ensureEditMode() {
+        if (isEditMode()) return true;
+        var form = formId ? document.getElementById(formId) : null;
+        if (!form) return false;
+        var editBtn = form.querySelector('[id$="EditProfileBtn"]') || document.querySelector('#' + formId.replace('Form', 'EditProfileBtn'));
+        if (editBtn) editBtn.click();
+        return isEditMode();
+    }
+    function updateMarker(lat, lng, fetchAddress) {
+        if (marker) map.removeLayer(marker);
+        marker = L.marker([lat, lng]).addTo(map);
+        var latInput = document.getElementById(latId);
+        var lngInput = document.getElementById(lngId);
+        var manLat = document.getElementById(mapId + '_manualLat');
+        var manLng = document.getElementById(mapId + '_manualLng');
+        if (latInput) latInput.value = lat;
+        if (lngInput) lngInput.value = lng;
+        if (manLat) manLat.value = lat;
+        if (manLng) manLng.value = lng;
+        if (fetchAddress) fillAddress(lat, lng);
+    }
+    function buildAddress(addr) {
+        if (!addr) return '';
+        var parts = [];
+        if (addr.country) parts.push(addr.country);
+        if (addr.state) parts.push(addr.state);
+        if (addr.city) parts.push(addr.city);
+        else if (addr.town) parts.push(addr.town);
+        else if (addr.village) parts.push(addr.village);
+        if (addr.state_district) parts.push(addr.state_district);
+        else if (addr.county) parts.push(addr.county);
+        if (addr.suburb) parts.push(addr.suburb);
+        if (addr.neighbourhood && addr.neighbourhood !== addr.suburb) parts.push(addr.neighbourhood);
+        if (addr.road) parts.push(addr.road);
+        if (addr.building) parts.push(addr.building);
+        else if (addr.house_number) parts.push('رقم ' + addr.house_number);
+        return parts.filter(Boolean).join(' - ');
+    }
+    function fillAddress(lat, lng) {
+        var txt = document.getElementById(addressId);
+        if (!txt) return;
+        var prev = txt.placeholder;
+        txt.placeholder = 'جاري جلب العنوان...';
+        fetch('https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lng + '&format=json&zoom=18&addressdetails=1', {
+            headers: { 'Accept-Language': 'ar' }
+        }).then(function (r) { return r.json(); })
+          .then(function (data) {
+              txt.placeholder = prev || 'اكتب العنوان أو حدده من الخريطة';
+              var addr = buildAddress(data.address) || data.display_name || '';
+              if (addr) txt.value = addr;
+          })
+          .catch(function () { txt.placeholder = prev || 'اكتب العنوان أو حدده من الخريطة'; });
+    }
+
+    map.on('click', function (e) {
+        if (!ensureEditMode()) return;
+        updateMarker(e.latlng.lat, e.latlng.lng, true);
+    });
+    if (hasPoint) updateMarker(startLat, startLng, false);
+
+    var btnLoc = document.getElementById(mapId + '_btnMyLocation');
+    if (btnLoc) {
+        btnLoc.addEventListener('click', function () {
+            if (!ensureEditMode()) return;
+            if (!navigator.geolocation) {
+                alert('المتصفح لا يدعم خدمات الموقع.');
+                return;
+            }
+            var btn = this;
+            btn.disabled = true;
+            var html = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري التحديد...';
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    var lat = pos.coords.latitude, lng = pos.coords.longitude;
+                    updateMarker(lat, lng, true);
+                    map.setView([lat, lng], 16);
+                    btn.disabled = false;
+                    btn.innerHTML = html;
+                },
+                function (err) {
+                    var message = 'تعذر الحصول على الموقع.';
+                    if (err && err.code === 1) message = 'تم رفض إذن الموقع. اسمح للمتصفح بالوصول إلى موقعك ثم أعد المحاولة.';
+                    else if (err && err.code === 2) message = 'معلومات الموقع غير متوفرة. فعّل خدمة الموقع في الجهاز.';
+                    else if (err && err.code === 3) message = 'انتهت مهلة تحديد الموقع.';
+                    alert(message + '\nيمكنك النقر على الخريطة أو إدخال الإحداثيات يدوياً.');
+                    btn.disabled = false;
+                    btn.innerHTML = html;
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        });
+    }
+
+    var btnWrite = document.getElementById(mapId + '_btnWriteFromMap');
+    if (btnWrite) {
+        btnWrite.addEventListener('click', function () {
+            if (!ensureEditMode()) return;
+            var latInput = document.getElementById(latId);
+            var lngInput = document.getElementById(lngId);
+            var lat = parseFloat(latInput && latInput.value);
+            var lng = parseFloat(lngInput && lngInput.value);
+            if (!isFinite(lat) || !isFinite(lng)) {
+                alert('حدد موقعاً على الخريطة أولاً، أو استخدم «تحديد موقعي».');
+                return;
+            }
+            fillAddress(lat, lng);
+        });
+    }
+
+    var btnApply = document.getElementById(mapId + '_btnApplyManual');
+    if (btnApply) {
+        btnApply.addEventListener('click', function () {
+            if (!ensureEditMode()) return;
+            var lat = parseFloat(document.getElementById(mapId + '_manualLat').value);
+            var lng = parseFloat(document.getElementById(mapId + '_manualLng').value);
+            if (!isFinite(lat) || !isFinite(lng)) {
+                alert('أدخل إحداثيات صحيحة.');
+                return;
+            }
+            updateMarker(lat, lng, true);
+            map.setView([lat, lng], 16);
+        });
+    }
+
+    document.addEventListener('profile-edit-mode-changed', function () {
+        setTimeout(function () { map.invalidateSize(); }, 50);
+    });
+    window.addEventListener('load', function () {
+        setTimeout(function () { map.invalidateSize(); }, 150);
+    });
+    }
+    if (document.readyState === 'complete') boot();
+    else window.addEventListener('load', boot);
+})();
+</script>

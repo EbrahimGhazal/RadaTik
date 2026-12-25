@@ -10,6 +10,7 @@ using RadaTik.Data;
 using RadaTik.Models;
 using RadaTik.Security;
 using RadaTik.Services;
+using RadaTik.Services.Profiles;
 using RadaTik.Services.SystemAdminPricing;
 using Xunit;
 
@@ -61,9 +62,36 @@ public sealed class ServiceCatalogControllerSaveTests
             ["SpeedProfile.RenewalPricePerUnitSyp"] = "20",
             ["SpeedProfile.FreeInitialUnits"] = "0",
             ["SpeedProfile.FreeRenewalUnits"] = "0",
+            ["Warehouse.InitialPriceSyp"] = "0",
+            ["Warehouse.RenewalBillingPeriod"] = "1",
+            ["Warehouse.RenewalPricePerUnitSyp"] = "0",
+            ["Warehouse.FreeInitialUnits"] = "0",
+            ["Warehouse.FreeRenewalUnits"] = "0",
+            ["MoneyDiary.InitialPriceSyp"] = "0",
+            ["MoneyDiary.RenewalBillingPeriod"] = "1",
+            ["MoneyDiary.RenewalPricePerUnitSyp"] = "0",
+            ["MoneyDiary.FreeInitialUnits"] = "0",
+            ["MoneyDiary.FreeRenewalUnits"] = "0",
+            ["Payroll.InitialPriceSyp"] = "0",
+            ["Payroll.RenewalBillingPeriod"] = "1",
+            ["Payroll.RenewalPricePerUnitSyp"] = "0",
+            ["Payroll.FreeInitialUnits"] = "0",
+            ["Payroll.FreeRenewalUnits"] = "0",
+            ["Erp.InitialPriceSyp"] = "0",
+            ["Erp.RenewalBillingPeriod"] = "1",
+            ["Erp.RenewalPricePerUnitSyp"] = "0",
+            ["Erp.FreeInitialUnits"] = "0",
+            ["Erp.FreeRenewalUnits"] = "0",
+            ["MikroTikProgramming.InitialPriceSyp"] = "0",
+            ["MikroTikProgramming.RenewalBillingPeriod"] = "1",
+            ["MikroTikProgramming.RenewalPricePerUnitSyp"] = "0",
+            ["MikroTikProgramming.FreeInitialUnits"] = "0",
+            ["MikroTikProgramming.FreeRenewalUnits"] = "0",
             ["ReportInitialPriceSyp"] = "50",
-            ["MaintenanceCommissionMode"] = "0",
+            ["MaintenanceCommissionMode"] = "2",
             ["MaintenanceCommissionValue"] = "10",
+            ["PayrollWalletTransferCommissionMode"] = "2",
+            ["PayrollWalletTransferCommissionValue"] = "0",
             ["ProfileTaxPercentage"] = "15"
         });
 
@@ -88,7 +116,7 @@ public sealed class ServiceCatalogControllerSaveTests
 
     private static ServiceCatalogController BuildController(ApplicationDbContext db)
     {
-        IEnumerable<IRecurringServicePricingHandler> recurringHandlers =
+        List<IRecurringServicePricingHandler> recurringHandlers =
         [
             new NetworkRecurringPricingHandler(db, NullLogger<NetworkRecurringPricingHandler>.Instance),
             new ServerRecurringPricingHandler(db, NullLogger<ServerRecurringPricingHandler>.Instance),
@@ -96,14 +124,28 @@ public sealed class ServiceCatalogControllerSaveTests
             new ReceiverRecurringPricingHandler(db, NullLogger<ReceiverRecurringPricingHandler>.Instance),
             new ClientRecurringPricingHandler(db, NullLogger<ClientRecurringPricingHandler>.Instance),
             new UserRecurringPricingHandler(db, NullLogger<UserRecurringPricingHandler>.Instance),
-            new SpeedProfileRecurringPricingHandler(db, NullLogger<SpeedProfileRecurringPricingHandler>.Instance)
+            new SpeedProfileRecurringPricingHandler(db, NullLogger<SpeedProfileRecurringPricingHandler>.Instance),
+            new WarehouseRecurringPricingHandler(db, NullLogger<WarehouseRecurringPricingHandler>.Instance),
+            new MoneyDiaryRecurringPricingHandler(db, NullLogger<MoneyDiaryRecurringPricingHandler>.Instance),
+            new PayrollRecurringPricingHandler(db, NullLogger<PayrollRecurringPricingHandler>.Instance),
+            new ErpRecurringPricingHandler(db, NullLogger<ErpRecurringPricingHandler>.Instance),
+            new MikroTikProgrammingRecurringPricingHandler(db, NullLogger<MikroTikProgrammingRecurringPricingHandler>.Instance)
         ];
+
+        foreach (AiAgentFeatureCatalog.Definition aiDef in AiAgentFeatureCatalog.All)
+        {
+            recurringHandlers.Add(new AiAgentRecurringPricingHandler(
+                db,
+                NullLogger<AiAgentRecurringPricingHandler>.Instance,
+                aiDef));
+        }
 
         IRecurringServicePricingHandlerResolver recurringResolver = new RecurringServicePricingHandlerResolver(recurringHandlers);
         IStandaloneServicePricingHandlerResolver standaloneResolver = new StandaloneServicePricingHandlerResolver(
             new ReportPricingHandler(db, NullLogger<ReportPricingHandler>.Instance),
-            new ProfileTaxPricingHandler(db, NullLogger<ProfileTaxPricingHandler>.Instance),
-            new MaintenanceCommissionPricingHandler(db, NullLogger<MaintenanceCommissionPricingHandler>.Instance));
+            new ProfileTaxPricingHandler(db, new ProfileCompanyWalletService(db, new NoOpProfileImportPricing()), NullLogger<ProfileTaxPricingHandler>.Instance),
+            new MaintenanceCommissionPricingHandler(db, NullLogger<MaintenanceCommissionPricingHandler>.Instance),
+            new PayrollWalletTransferCommissionPricingHandler(db, NullLogger<PayrollWalletTransferCommissionPricingHandler>.Instance));
 
         return new ServiceCatalogController(
             db,
@@ -120,5 +162,25 @@ public sealed class ServiceCatalogControllerSaveTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         return new ApplicationDbContext(options);
+    }
+
+    private sealed class NoOpProfileImportPricing : IProfileImportPricingService
+    {
+        public Task<decimal> GetProfileImportUnitPriceAsync(CancellationToken ct = default) => Task.FromResult(0m);
+
+        public Task<decimal> GetCompanyWalletBalanceAsync(int companyNetworkId, CancellationToken ct = default) =>
+            Task.FromResult(0m);
+
+        public Task<ProfileImportChargeEstimate> CalculateProfileChargeAsync(
+            int companyNetworkId,
+            int unitsCount,
+            CancellationToken ct = default) =>
+            Task.FromResult(new ProfileImportChargeEstimate
+            {
+                UnitPrice = 0m,
+                TotalCharge = 0m,
+                WalletBalance = 0m,
+                HasSufficientBalance = true
+            });
     }
 }

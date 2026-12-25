@@ -1,0 +1,31 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isHome = controller == "CollectionPoint" && action == "Index";
+    var isHistory = controller == "CollectionPoint" && action == "History";
+    var isWallet = controller == "Wallet";
+    var isCash = controller == "CashBox" || controller == "Receipts";
+}
+
+<nav class="app-mobile-dock client-portal-dock" aria-label="وصول سريع">
+    <a class="client-portal-dock__item @(isHome ? "is-active" : "")"
+       asp-route="collectionPoint-actions" asp-route-action="Index">
+        <i class="fas fa-cash-register" aria-hidden="true"></i>
+        <span>تحصيل</span>
+    </a>
+    <a class="client-portal-dock__item @(isHistory ? "is-active" : "")"
+       asp-route="collectionPoint-actions" asp-route-action="History">
+        <i class="fas fa-history" aria-hidden="true"></i>
+        <span>سجل</span>
+    </a>
+    <a class="client-portal-dock__item @(isWallet ? "is-active" : "")"
+       asp-route="collectionPoint-wallet-topup">
+        <i class="fas fa-wallet" aria-hidden="true"></i>
+        <span>محفظة</span>
+    </a>
+    <a class="client-portal-dock__item @(isCash ? "is-active" : "")"
+       asp-area="CollectionPoint" asp-controller="CashBox" asp-action="Index">
+        <i class="fas fa-money-bill-wave" aria-hidden="true"></i>
+        <span>صندوق</span>
+    </a>
+</nav>

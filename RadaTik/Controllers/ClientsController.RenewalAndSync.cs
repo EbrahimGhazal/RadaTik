@@ -260,8 +260,8 @@ namespace RadaTik.Controllers
 
             if (User.IsInRole(RoleNames.CompanyEmployee) || User.IsInRole(RoleNames.EmployeeLegacy))
             {
-                bool canEdit = await _app.Permission.HasPermissionAsync(User, "Clients.Edit");
-                if (!canEdit)
+                bool canSync = await _app.Permission.HasPermissionAsync(User, "Clients.SyncMikroTik");
+                if (!canSync)
                 {
                     return Forbid();
                 }

@@ -1,0 +1,136 @@
+@model RadaTik.Services.Payments.SmartPayCompanyOptions
+@using RadaTik.Models
+@using RadaTik.Models.Business
+@{
+    ViewData["Title"] = "إعدادات الدفع والتجديد";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>إعدادات الدفع والتجديد</h3>
+        <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-sham-cash">طلبات الدفع</a>
+    </div>
+
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    <form asp-action="Settings" method="post" style="max-width:640px;">
+        @Html.AntiForgeryToken()
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">شام كاش الذكي <span class="badge bg-warning text-dark">Pilot</span></h5>
+                <p class="text-muted">
+                    عند التفعيل يظهر للمشترك مساران: <strong>تجديد اشتراك</strong> و<strong>شحن محفظة</strong>.
+                    المستفيد دائماً هو المشترك صاحب الكود، حتى لو تم التحويل من حساب شام كاش لشخص آخر.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label" for="smartPayEnabled">حالة شام كاش الذكي</label>
+                    <select class="form-select" id="smartPayEnabled" name="smartPayEnabled">
+                        @if (Model.Enabled)
+                        {
+                            <option value="true" selected>مفعّل — يظهر للمشتركين</option>
+                            <option value="false">متوقف</option>
+                        }
+                        else
+                        {
+                            <option value="true">مفعّل — يظهر للمشتركين</option>
+                            <option value="false" selected>متوقف</option>
+                        }
+                    </select>
+                    <div class="form-text">اختر «مفعّل» ثم احفظ ليظهر الخيار في بوابة المشترك.</div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="smartPayAllocationPolicy">سياسة مسار الاشتراك بعد الاعتماد</label>
+                    <select class="form-select" id="smartPayAllocationPolicy" name="smartPayAllocationPolicy">
+                        @if (Model.AllocationPolicy == SmartPayAllocationPolicy.AutoAllocate)
+                        {
+                            <option value="@((int)SmartPayAllocationPolicy.AutoAllocate)" selected>تلقائي ذكي (أقصى دورات + باقي محفظة)</option>
+                            <option value="@((int)SmartPayAllocationPolicy.WalletOnly)">محفظة فقط</option>
+                        }
+                        else
+                        {
+                            <option value="@((int)SmartPayAllocationPolicy.AutoAllocate)">تلقائي ذكي (أقصى دورات + باقي محفظة)</option>
+                            <option value="@((int)SmartPayAllocationPolicy.WalletOnly)" selected>محفظة فقط</option>
+                        }
+                    </select>
+                    <div class="form-text">تخص مسار «ادفع اشتراكي» فقط. مسار «شحن محفظة» يودع المبلغ كاملاً في المحفظة دائماً.</div>
+                </div>
+
+                <div class="mb-0">
+                    <label class="form-label" for="smartIntentTtlMinutes">صلاحية طلب الدفع (دقائق)</label>
+                    <input class="form-control" type="number" min="5" max="1440" id="smartIntentTtlMinutes" name="smartIntentTtlMinutes" value="@Model.IntentTtlMinutes" />
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">سياسة تجديد الاشتراكات المتأخرة</h5>
+                <p class="text-muted mb-3">
+                    التجديد يتم دائماً من <strong>تاريخ الصلاحية</strong> ولمدة شهر كامل لكل دورة مدفوعة.
+                    إذا تأخر المشترك أكثر من شهر، اختر كيف يُحسب المطلوب:
+                </p>
+                <div class="mb-0">
+                    <label class="form-label" for="overdueRenewalPolicy">عند التأخر أكثر من شهر</label>
+                    <select class="form-select" id="overdueRenewalPolicy" name="overdueRenewalPolicy">
+                        @if (Model.OverdueRenewalPolicy == OverdueRenewalPolicy.OneMonthOnly)
+                        {
+                            <option value="@((int)OverdueRenewalPolicy.OneMonthOnly)" selected>تجديد لمدة شهر فقط</option>
+                            <option value="@((int)OverdueRenewalPolicy.PayArrears)">التجديد بعد دفع الشهور السابقة</option>
+                        }
+                        else
+                        {
+                            <option value="@((int)OverdueRenewalPolicy.OneMonthOnly)">تجديد لمدة شهر فقط</option>
+                            <option value="@((int)OverdueRenewalPolicy.PayArrears)" selected>التجديد بعد دفع الشهور السابقة</option>
+                        }
+                    </select>
+                    <div class="form-text">
+                        يُطبَّق على نقطة التحصيل وتجديد المحفظة/البوابة وشام كاش الذكي.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">توحيد يوم ووقت انتهاء الاشتراك</h5>
+                <p class="text-muted mb-3">
+                    عند التفعيل: المشترك الجديد يأخذ افتراضياً يوم/وقت الانتهاء في الشهر التالي،
+                    وعند التجديد تُحاذى التواريخ لنفس اليوم والساعة مع التقديم للأمام فقط.
+                </p>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                           id="unifiedSubscriptionEndDayEnabled" name="unifiedSubscriptionEndDayEnabled" value="true"
+                           @(Model.UnifiedSubscriptionEndDayEnabled ? "checked" : null) />
+                    <label class="form-check-label" for="unifiedSubscriptionEndDayEnabled">تفعيل يوم/وقت انتهاء موحّد</label>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="unifiedSubscriptionEndDay">يوم الانتهاء من كل شهر (1–31)</label>
+                    <input class="form-control" type="number" min="1" max="31"
+                           id="unifiedSubscriptionEndDay" name="unifiedSubscriptionEndDay"
+                           value="@(Model.UnifiedSubscriptionEndDay?.ToString() ?? "")"
+                           placeholder="مثال: 6" />
+                </div>
+                <div class="row g-2 mb-0">
+                    <div class="col-6">
+                        <label class="form-label" for="unifiedSubscriptionEndHour">الساعة (0–23)</label>
+                        <input class="form-control" type="number" min="0" max="23"
+                               id="unifiedSubscriptionEndHour" name="unifiedSubscriptionEndHour"
+                               value="@(Model.UnifiedSubscriptionEndHour?.ToString() ?? "23")" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="unifiedSubscriptionEndMinute">الدقيقة (0–59)</label>
+                        <input class="form-control" type="number" min="0" max="59"
+                               id="unifiedSubscriptionEndMinute" name="unifiedSubscriptionEndMinute"
+                               value="@(Model.UnifiedSubscriptionEndMinute?.ToString() ?? "59")" />
+                    </div>
+                </div>
+                <div class="form-text mt-2">مثال: يوم 6 والساعة 23:59 → ينتهي الاشتراك في 6 من كل شهر الساعة 23:59.</div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">حفظ</button>
+    </form>
+</div>

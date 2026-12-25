@@ -17,7 +17,8 @@
 
 <div class="dropdown header-user-wrapper">
     <button type="button" class="header-user" id="userDropdownToggle"
-            data-bs-toggle="dropdown" data-bs-target="#userDropdown" data-bs-display="dynamic"
+            data-bs-toggle="dropdown" data-bs-display="static"
+            data-bs-popper-config='{"strategy":"fixed"}'
             data-bs-auto-close="true"
             aria-haspopup="menu" aria-expanded="false" aria-controls="userDropdown">
         <div class="header-user-avatar" aria-hidden="true">@userInitials</div>
@@ -40,7 +41,7 @@
         <i class="fas fa-chevron-down header-user-chevron" aria-hidden="true"></i>
     </button>
 
-    <div class="dropdown-menu dropdown-menu-end header-user-dropdown" id="userDropdown" role="menu" aria-labelledby="userDropdownToggle">
+    <div class="dropdown-menu dropdown-menu-start header-user-dropdown" id="userDropdown" role="menu" aria-labelledby="userDropdownToggle">
         @if (User.IsInRole("SystemAdministrator"))
         {
             <a class="dropdown-item" role="menuitem" asp-route="systemAdmin-account-profile">
@@ -61,14 +62,14 @@
         }
         else if (User.IsInRole("CollectionPoint"))
         {
-            <a class="dropdown-item" role="menuitem" asp-route="collectionPoint-actions" asp-route-action="Index">
-                <i class="fas fa-cash-register" aria-hidden="true"></i> لوحة التحصيل
+            <a class="dropdown-item" role="menuitem" asp-route="collectionPoint-profile">
+                <i class="fas fa-user" aria-hidden="true"></i> الملف الشخصي
             </a>
         }
         else if (isCompanyEmployee)
         {
-            <a class="dropdown-item" role="menuitem" asp-route="employee-dashboard">
-                <i class="fas fa-tachometer-alt" aria-hidden="true"></i> لوحة التحكم
+            <a class="dropdown-item" role="menuitem" asp-route="employee-profile">
+                <i class="fas fa-user" aria-hidden="true"></i> الملف الشخصي
             </a>
         }
 

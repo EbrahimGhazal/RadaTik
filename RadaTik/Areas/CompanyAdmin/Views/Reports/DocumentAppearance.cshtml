@@ -114,6 +114,41 @@
                         <input class="form-check-input" type="checkbox" name="ShowGeneratedAt" value="true" id="showGeneratedAt" @(Model.ShowGeneratedAt ? "checked" : null) />
                         <label class="form-check-label" for="showGeneratedAt">إظهار تاريخ ووقت إعداد المستند</label>
                     </div>
+                    <hr />
+                    <h4 class="h6 mb-2"><i class="fas fa-stamp"></i> الختم والتوقيع</h4>
+                    <p class="form-text mt-0">اختياري. بعد الرفع يظهر في صفحات الطباعة خيار «إضافة ختم وتوقيع؟». يُفضّل صورة PNG بخلفية شفافة. الحد 3 ميغابايت.</p>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="stampFile">صورة الختم</label>
+                            @if (!string.IsNullOrWhiteSpace(Model.StampImagePath))
+                            {
+                                <div class="mb-2"><img src="@Model.StampImagePath" alt="الختم الحالي" style="max-height:80px;max-width:140px;object-fit:contain" /></div>
+                            }
+                            <input type="file" class="form-control" id="stampFile" name="StampFile" accept=".png,.jpg,.jpeg,.webp,.gif" />
+                            @if (!string.IsNullOrWhiteSpace(Model.StampImagePath))
+                            {
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" name="RemoveStamp" value="true" id="removeStamp" />
+                                    <label class="form-check-label" for="removeStamp">حذف الختم الحالي</label>
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="signatureFile">صورة التوقيع</label>
+                            @if (!string.IsNullOrWhiteSpace(Model.SignatureImagePath))
+                            {
+                                <div class="mb-2"><img src="@Model.SignatureImagePath" alt="التوقيع الحالي" style="max-height:80px;max-width:140px;object-fit:contain" /></div>
+                            }
+                            <input type="file" class="form-control" id="signatureFile" name="SignatureFile" accept=".png,.jpg,.jpeg,.webp,.gif" />
+                            @if (!string.IsNullOrWhiteSpace(Model.SignatureImagePath))
+                            {
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" name="RemoveSignature" value="true" id="removeSignature" />
+                                    <label class="form-check-label" for="removeSignature">حذف التوقيع الحالي</label>
+                                </div>
+                            }
+                        </div>
+                    </div>
                     <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> حفظ هوية الشركة</button>
                 </form>
             </div>
@@ -124,6 +159,7 @@
             <div class="card-header"><h3 class="card-title mb-0">معاينة</h3></div>
             <div class="card-body">
                 <link rel="stylesheet" href="~/css/company-document-chrome.css" asp-append-version="true" />
+                <link rel="stylesheet" href="~/css/report-print-tables.css" asp-append-version="true" />
                 <div id="docPreview" class="company-doc-sheet border rounded p-2"
                      data-density="@((int)Model.TableDensity)"
                      data-striped="@(Model.StripedRows ? "true" : "false")"
@@ -179,6 +215,7 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/company-document-chrome.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/report-print-tables.css" asp-append-version="true" />
 }
 
 @section Scripts {

@@ -1,4 +1,5 @@
 @using RadaTik.ViewModels.Onboarding
+@using RadaTik.Models
 @{
     ViewData["Title"] = "لوحة تحكم مدير النظام";
     var activeTab = ViewData["ActiveTab"]?.ToString() ?? "dashboard";
@@ -10,24 +11,27 @@
     };
 }
 
-<div class="sys-hero mb-4">
-    <div class="sys-hero-main">
-        <div class="sys-hero-icon rt-hero-logo-wrap">
+<div class="sys-hero sys-hero--dashboard mb-4">
+    <div class="sys-hero-main sys-hero-main--brand">
+        <div class="sys-hero-brand rt-hero-logo-wrap">
             @{
                 ViewData["RtBrandVariant"] = "hero";
+                // خلفية البطل فاتحة → شعار كحلي (وليس نسخة الخلفية الداكنة)
+                ViewData["RtBrandOn"] = "light";
             }
             <partial name="_RadaTikBrandLogo" />
         </div>
-        <div>
+        <div class="sys-hero-copy">
+            <p class="sys-hero-kicker">مدير النظام</p>
             <h1 class="sys-hero-title">@ViewData["Title"]</h1>
             <p class="sys-hero-subtitle">
                 @if (activeTab == "dashboard")
                 {
-                    @:إحصائيات شاملة للنظام — استخدم القائمة الجانبية للتنقل بين الأقسام.
+                    @:مؤشرات التشغيل، حالة الشركات، واختصارات التحكم في مكان واحد.
                 }
                 else
                 {
-                    @:@activeTabLabel — التنقل عبر القائمة الجانبية فقط.
+                    @:@activeTabLabel — التنقل عبر القائمة الجانبية.
                 }
             </p>
         </div>
@@ -40,309 +44,216 @@
         <a class="sys-hero-chip text-decoration-none" asp-route="systemAdmin-actions" asp-route-tab="dashboard">
             <i class="fas fa-gauge-high"></i> لوحة التحكم
         </a>
+        <a class="sys-hero-chip text-decoration-none" asp-area="SystemAdmin" asp-controller="Network" asp-action="Index">
+            <i class="fas fa-building"></i> إدارة الشركات
+        </a>
     </div>
 </div>
 
-@if (activeTab == "dashboard")
+@if (TempData["Success"] != null)
 {
-    <div class="radtk-stat-grid mb-4">
-        <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "طلبات الصيانة", Value = "عرض", Subtext = "إحصائيات SLA لكل شركة", IconClass = "fas fa-wrench", Tone = "warning", Url = Url.Action("Index", "SystemAdmin", new { tab = "maintenance" }) }' />
-        <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "نقاط التحصيل", Value = "عرض", Subtext = "بيانات نقاط البيع", IconClass = "fas fa-map-marker-alt", Tone = "info", Url = Url.Action("Index", "SystemAdmin", new { tab = "collectionpoints" }) }' />
-        <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "طلبات الانضمام", Value = "عرض", Subtext = "مدراء شركات ونقاط بيع", IconClass = "fas fa-user-plus", Tone = "primary", Url = Url.RouteUrl("systemAdmin-joinRequests") }' />
-        <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "تغذية الرصيد", Value = "عرض", Subtext = "طلبات الشركات", IconClass = "fas fa-wallet", Tone = "success", Url = Url.RouteUrl("systemAdmin-fundingRequests") }' />
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fas fa-check-circle me-1"></i> @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="إغلاق"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fas fa-exclamation-circle me-1"></i> @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="إغلاق"></button>
     </div>
 }
 
 @if (activeTab == "dashboard")
 {
+    var totalCompanies = (int)(ViewBag.TotalCompanies ?? 0);
+    var activeCompanies = (int)(ViewBag.ActiveCompanies ?? 0);
+    var frozenCompanies = (int)(ViewBag.FrozenCompanies ?? 0);
+    var underConstructionCompanies = (int)(ViewBag.UnderConstructionCompanies ?? 0);
+    var totalSubNetworks = (int)(ViewBag.TotalSubNetworks ?? 0);
+    var totalClients = (int)(ViewBag.TotalClients ?? 0);
+    var totalSectors = (int)(ViewBag.TotalSectors ?? 0);
+    var totalReceivers = (int)(ViewBag.TotalReceivers ?? 0);
+    var totalServers = (int)(ViewBag.TotalServers ?? 0);
+    var companyOverview = ViewBag.CompanyOverview as IEnumerable<RadaTik.Controllers.CompanyDashboardRow>
+        ?? Enumerable.Empty<RadaTik.Controllers.CompanyDashboardRow>();
+    var dashboardReturnUrl = Url.RouteUrl("systemAdmin-actions", new { tab = "dashboard" }) ?? "/systemAdmin?tab=dashboard";
+
     @if (ViewBag.OnboardingChecklist is OnboardingChecklistViewModel sysOnboarding)
     {
         <partial name="_OnboardingChecklist" model="sysOnboarding" />
     }
 
-    <!-- محتوى لوحة التحكم - إحصائيات كاملة -->
-    var totalCompanies = ViewBag.TotalCompanies ?? 0;
-    var totalMainNetworks = ViewBag.TotalMainNetworks ?? 0;
-    var totalSubNetworks = ViewBag.TotalSubNetworks ?? 0;
-    var totalClients = ViewBag.TotalClients ?? 0;
-    var totalSectors = ViewBag.TotalSectors ?? 0;
-    var totalReceivers = ViewBag.TotalReceivers ?? 0;
-    var totalServers = ViewBag.TotalServers ?? 0;
+    <section class="sys-dash-section mb-4" aria-labelledby="sysDashMetricsTitle">
+        <div class="sys-dash-section__head">
+            <h2 class="sys-dash-section__title" id="sysDashMetricsTitle">مؤشرات النظام</h2>
+            <p class="sys-dash-section__hint">ملخص فوري لحالة المنصة</p>
+        </div>
+        <div class="sys-dash-metrics" role="list">
+            <article class="sys-dash-metric" role="listitem">
+                <span class="sys-dash-metric__label">الشركات</span>
+                <strong class="sys-dash-metric__value">@totalCompanies</strong>
+            </article>
+            <article class="sys-dash-metric is-ok" role="listitem">
+                <span class="sys-dash-metric__label">نشطة</span>
+                <strong class="sys-dash-metric__value">@activeCompanies</strong>
+            </article>
+            <article class="sys-dash-metric is-danger" role="listitem">
+                <span class="sys-dash-metric__label">مجمّدة</span>
+                <strong class="sys-dash-metric__value">@frozenCompanies</strong>
+            </article>
+            <article class="sys-dash-metric is-warn" role="listitem">
+                <span class="sys-dash-metric__label">قيد الإنشاء</span>
+                <strong class="sys-dash-metric__value">@underConstructionCompanies</strong>
+            </article>
+            <article class="sys-dash-metric" role="listitem">
+                <span class="sys-dash-metric__label">المشتركون</span>
+                <strong class="sys-dash-metric__value">@totalClients</strong>
+            </article>
+            <article class="sys-dash-metric" role="listitem">
+                <span class="sys-dash-metric__label">فرعية</span>
+                <strong class="sys-dash-metric__value">@totalSubNetworks</strong>
+            </article>
+            <article class="sys-dash-metric" role="listitem">
+                <span class="sys-dash-metric__label"><i class="fas fa-server" aria-hidden="true"></i> سيرفرات</span>
+                <strong class="sys-dash-metric__value">@totalServers</strong>
+            </article>
+            <article class="sys-dash-metric" role="listitem">
+                <span class="sys-dash-metric__label"><i class="fas fa-broadcast-tower" aria-hidden="true"></i> قطاعات</span>
+                <strong class="sys-dash-metric__value">@totalSectors</strong>
+            </article>
+            <article class="sys-dash-metric" role="listitem">
+                <span class="sys-dash-metric__label"><i class="fas fa-satellite-dish" aria-hidden="true"></i> مستقبلات</span>
+                <strong class="sys-dash-metric__value">@totalReceivers</strong>
+            </article>
+        </div>
+    </section>
 
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card stats-card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">عدد الشركات</p>
-                            <h3 class="mb-0">@totalCompanies</h3>
-                        </div>
-                        <div class="stats-icon bg-primary bg-opacity-10 rounded-3 p-3">
-                            <i class="fas fa-building text-primary fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <section class="sys-dash-section mb-4" aria-labelledby="sysDashShortcutsTitle">
+        <div class="sys-dash-section__head">
+            <h2 class="sys-dash-section__title" id="sysDashShortcutsTitle">اختصارات تشغيلية</h2>
+            <p class="sys-dash-section__hint">الوصول السريع للأدوات الأكثر استخداماً</p>
         </div>
-        <div class="col-md-3">
-            <div class="card stats-card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">الشبكات الرئيسية</p>
-                            <h3 class="mb-0">@totalMainNetworks</h3>
-                        </div>
-                        <div class="stats-icon bg-info bg-opacity-10 rounded-3 p-3">
-                            <i class="fas fa-network-wired text-info fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="radtk-stat-grid">
+            <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "إدارة الشركات", Value = "تجميد / رصيد", Subtext = "الحالة والتحكم الكامل", IconClass = "fas fa-building", Tone = "primary", Url = Url.Action("Index", "Network", new { area = "SystemAdmin" }) }' />
+            <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "طلبات الانضمام", Value = "مراجعة", Subtext = "مدراء شركات ونقاط بيع", IconClass = "fas fa-user-plus", Tone = "info", Url = Url.RouteUrl("systemAdmin-joinRequests") }' />
+            <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "تغذية الرصيد", Value = "مالية", Subtext = "طلبات الشركات ونقاط التحصيل", IconClass = "fas fa-wallet", Tone = "success", Url = Url.RouteUrl("systemAdmin-fundingRequests") }' />
+            <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "الصيانة", Value = "SLA", Subtext = "نسب الالتزام لكل شركة", IconClass = "fas fa-wrench", Tone = "warning", Url = Url.Action("Index", "SystemAdmin", new { tab = "maintenance" }) }' />
+            <partial name="_StatCard" model='new RadaTik.ViewModels.UI.StatCardViewModel { Label = "نقاط التحصيل", Value = "عرض", Subtext = "بيانات نقاط البيع", IconClass = "fas fa-map-marker-alt", Tone = "secondary", Url = Url.Action("Index", "SystemAdmin", new { tab = "collectionpoints" }) }' />
         </div>
-        <div class="col-md-3">
-            <div class="card stats-card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">الشبكات الفرعية</p>
-                            <h3 class="mb-0">@totalSubNetworks</h3>
-                        </div>
-                        <div class="stats-icon bg-secondary bg-opacity-10 rounded-3 p-3">
-                            <i class="fas fa-sitemap text-secondary fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
+    </section>
+
+    <section class="sys-dash-section mb-4" aria-labelledby="sysDashCompaniesTitle">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent border-0 py-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+            <div>
+                <h2 class="sys-dash-section__title mb-1" id="sysDashCompaniesTitle">نظرة الشركات</h2>
+                <div class="text-muted small">عند التجميد: يُمنع دخول المشتركين والموظفين، وتُخفى الشركة عن نقاط التحصيل.</div>
             </div>
+            <a class="btn btn-sm btn-outline-primary" asp-area="SystemAdmin" asp-controller="Network" asp-action="Index">
+                <i class="fas fa-external-link-alt me-1"></i> الإدارة الكاملة
+            </a>
         </div>
-        <div class="col-md-3">
-            <div class="card stats-card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">إجمالي السيرفرات</p>
-                            <h3 class="mb-0">@totalServers</h3>
-                        </div>
-                        <div class="stats-icon bg-dark bg-opacity-10 rounded-3 p-3">
-                            <i class="fas fa-server text-dark fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
+                    <thead class="table-light">
+                        <tr>
+                            <th>الشركة</th>
+                            <th class="text-center">الحالة</th>
+                            <th class="text-center">الرصيد</th>
+                            <th class="text-center">مشتركين</th>
+                            <th class="text-center">فرعية</th>
+                            <th class="text-center">سيرفرات</th>
+                            <th class="text-center">قطاعات</th>
+                            <th class="text-center">مستقبلات</th>
+                            <th class="text-center">إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (companyOverview.Any())
+                        {
+                            foreach (var company in companyOverview)
+                            {
+                                <tr class="@(company.Status == NetworkStatus.Inactive ? "table-danger" : null)">
+                                    <td>
+                                        <div class="fw-semibold">@company.Name</div>
+                                    </td>
+                                    <td class="text-center">
+                                        @if (company.Status == NetworkStatus.Active)
+                                        {
+                                            <span class="badge bg-success">نشطة</span>
+                                        }
+                                        else if (company.Status == NetworkStatus.Inactive)
+                                        {
+                                            <span class="badge bg-danger">مجمّدة</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">قيد الإنشاء</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">@company.Balance.ToString("N2")</td>
+                                    <td class="text-center">@company.Clients</td>
+                                    <td class="text-center">@company.SubNetworks</td>
+                                    <td class="text-center">@company.Servers</td>
+                                    <td class="text-center">@company.Sectors</td>
+                                    <td class="text-center">@company.Receivers</td>
+                                    <td class="text-center">
+                                        <div class="d-flex flex-wrap gap-1 justify-content-center">
+                                            <a class="btn btn-sm btn-outline-primary"
+                                               asp-area="SystemAdmin" asp-controller="Network" asp-action="Details" asp-route-id="@company.Id"
+                                               title="التفاصيل">
+                                                <i class="fas fa-info-circle"></i>
+                                            </a>
+                                            @if (company.Status == NetworkStatus.Active)
+                                            {
+                                                <form asp-area="SystemAdmin" asp-controller="Network" asp-action="EditManagerStatus" method="post" class="d-inline"
+                                                      onsubmit="return confirm('تجميد «@company.Name»: لن يدخل المشتركين والموظفون ولن تظهر لنقاط التحصيل. متابعة؟');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="networkId" value="@company.Id" />
+                                                    <input type="hidden" name="isActive" value="false" />
+                                                    <input type="hidden" name="returnUrl" value="@dashboardReturnUrl" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="تجميد الشركة">
+                                                        <i class="fas fa-snowflake"></i>
+                                                    </button>
+                                                </form>
+                                            }
+                                            else if (company.Status == NetworkStatus.Inactive)
+                                            {
+                                                <form asp-area="SystemAdmin" asp-controller="Network" asp-action="EditManagerStatus" method="post" class="d-inline"
+                                                      onsubmit="return confirm('إلغاء تجميد «@company.Name»؟');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="networkId" value="@company.Id" />
+                                                    <input type="hidden" name="isActive" value="true" />
+                                                    <input type="hidden" name="returnUrl" value="@dashboardReturnUrl" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-success" title="إلغاء التجميد">
+                                                        <i class="fas fa-play"></i>
+                                                    </button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center text-muted py-4">لا توجد شركات مسجّلة بعد.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
-
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="card stats-card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">إجمالي العملاء</p>
-                            <h3 class="mb-0">@totalClients</h3>
-                        </div>
-                        <div class="stats-icon bg-success bg-opacity-10 rounded-3 p-3">
-                            <i class="fas fa-users text-success fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card stats-card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">إجمالي القطاعات (المرسلات)</p>
-                            <h3 class="mb-0">@totalSectors</h3>
-                        </div>
-                        <div class="stats-icon bg-warning bg-opacity-10 rounded-3 p-3">
-                            <i class="fas fa-broadcast-tower text-warning fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card stats-card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="text-muted mb-1 small">إجمالي المستقبلات</p>
-                            <h3 class="mb-0">@totalReceivers</h3>
-                        </div>
-                        <div class="stats-icon bg-danger bg-opacity-10 rounded-3 p-3">
-                            <i class="fas fa-satellite-dish text-danger fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- جداول التفصيل -->
-    <div class="row">
-        <div class="col-12 col-lg-6 mb-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0 py-3">
-                    <h5 class="mb-0"><i class="fas fa-users text-primary me-2"></i> عدد العملاء لكل شركة</h5>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>الشركة</th>
-                                    <th class="text-center">عدد العملاء</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @{
-                                    var clientByCompany = ViewBag.ClientCountByCompany as IEnumerable<RadaTik.Controllers.StatRowItem>;
-                                    if (clientByCompany != null && clientByCompany.Any())
-                                    {
-                                        foreach (var item in clientByCompany)
-                                        {
-                                            <tr>
-                                                <td>@item.Name</td>
-                                                <td class="text-center">@item.Count</td>
-                                            </tr>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <tr><td colspan="2" class="text-center text-muted">لا توجد بيانات</td></tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-6 mb-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0 py-3">
-                    <h5 class="mb-0"><i class="fas fa-broadcast-tower text-warning me-2"></i> عدد القطاعات لكل شركة</h5>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>الشركة</th>
-                                    <th class="text-center">عدد القطاعات</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @{
-                                    var sectorByCompany = ViewBag.SectorCountByCompany as IEnumerable<RadaTik.Controllers.StatRowItem>;
-                                    if (sectorByCompany != null && sectorByCompany.Any())
-                                    {
-                                        foreach (var item in sectorByCompany)
-                                        {
-                                            <tr>
-                                                <td>@item.Name</td>
-                                                <td class="text-center">@item.Count</td>
-                                            </tr>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <tr><td colspan="2" class="text-center text-muted">لا توجد بيانات</td></tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-12 col-lg-6 mb-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0 py-3">
-                    <h5 class="mb-0"><i class="fas fa-server text-dark me-2"></i> عدد السيرفرات لكل شركة</h5>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>الشركة</th>
-                                    <th class="text-center">عدد السيرفرات</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @{
-                                    var serversByCompany = ViewBag.ServerCountByCompany as IEnumerable<RadaTik.Controllers.StatRowItem>;
-                                    if (serversByCompany != null && serversByCompany.Any())
-                                    {
-                                        foreach (var item in serversByCompany)
-                                        {
-                                            <tr>
-                                                <td>@item.Name</td>
-                                                <td class="text-center">@item.Count</td>
-                                            </tr>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <tr><td colspan="2" class="text-center text-muted">لا توجد بيانات</td></tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-6 mb-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0 py-3">
-                    <h5 class="mb-0"><i class="fas fa-satellite-dish text-danger me-2"></i> عدد المستقبلات لكل شركة</h5>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 radtk-data-table radtk-data-table--cards">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>الشركة</th>
-                                    <th class="text-center">عدد المستقبلات</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @{
-                                    var receiverByCompany = ViewBag.ReceiverCountByCompany as IEnumerable<RadaTik.Controllers.StatRowItem>;
-                                    if (receiverByCompany != null && receiverByCompany.Any())
-                                    {
-                                        foreach (var item in receiverByCompany)
-                                        {
-                                            <tr>
-                                                <td>@item.Name</td>
-                                                <td class="text-center">@item.Count</td>
-                                            </tr>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <tr><td colspan="2" class="text-center text-muted">لا توجد بيانات</td></tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    </section>
 }
 
 @if (activeTab == "maintenance")
 {
-    <!-- محتوى طلبات الصيانة - عدد الطلبات لكل شركة ونسبة الصيانات للمشتركين -->
     var slaHours = (double?)(ViewBag.MaintenanceSlaHours) ?? 24;
 
     <div class="card border-0 shadow-sm mb-3">
@@ -418,7 +329,6 @@
 
 @if (activeTab == "collectionpoints")
 {
-    <!-- محتوى نقاط التحصيل - الاسم، العنوان، الجوال -->
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-transparent border-0 py-3">
             <h5 class="mb-0"><i class="fas fa-cash-register me-2"></i> بيانات نقاط التحصيل</h5>
@@ -458,4 +368,3 @@
         </div>
     </div>
 }
-

@@ -79,9 +79,16 @@ namespace RadaTik.ViewModels.CollectionPoints
         public DateTime? From { get; set; }
         public DateTime? To { get; set; }
         public DateTime PrintedAt { get; set; } = DateTime.Now;
-        public decimal TotalWithoutTax { get; set; }
-        public decimal TaxAmount { get; set; }
-        public decimal TotalWithTax { get; set; }
+        /// <summary>إجمالي المبلغ الصافي (بعد خصم عمولة التحصيل).</summary>
+        public decimal TotalAmount { get; set; }
+        /// <summary>إجمالي عمولة التحصيل المحفوظة/المرتبطة.</summary>
+        public decimal TotalCommission { get; set; }
+        /// <summary>إجمالي المبالغ المدفوعة (الكلي).</summary>
+        public decimal GrandTotal { get; set; }
+        // توافق خلفي مع قوالب/اختبارات قديمة كانت تستخدم تفكيك الضريبة.
+        public decimal TotalWithoutTax { get => TotalAmount; set => TotalAmount = value; }
+        public decimal TaxAmount { get => TotalCommission; set => TotalCommission = value; }
+        public decimal TotalWithTax { get => GrandTotal; set => GrandTotal = value; }
         public int ResultCount { get; set; }
         public List<PaymentTransaction> Transactions { get; set; } = new();
         public List<CollectionPointDetailsPrintRow> PrintRows { get; set; } = new();
@@ -96,7 +103,10 @@ namespace RadaTik.ViewModels.CollectionPoints
         public string PhoneNumber { get; set; } = "";
         public string ProfileSpeed { get; set; } = "";
         public string OperationTypeLabel { get; set; } = "";
-        public decimal AmountPaid { get; set; }
+        public decimal Amount { get; set; }
+        public decimal Commission { get; set; }
+        public decimal Total { get; set; }
+        public decimal AmountPaid { get => Total; set => Total = value; }
         public DateTime PaymentDate { get; set; }
     }
 
@@ -107,9 +117,12 @@ namespace RadaTik.ViewModels.CollectionPoints
         public DateTime? To { get; set; }
         public string? CollectionPointUserId { get; set; }
         public DateTime PrintedAt { get; set; } = DateTime.Now;
-        public decimal TotalWithoutTax { get; set; }
-        public decimal TaxAmount { get; set; }
-        public decimal TotalWithTax { get; set; }
+        public decimal TotalAmount { get; set; }
+        public decimal TotalCommission { get; set; }
+        public decimal GrandTotal { get; set; }
+        public decimal TotalWithoutTax { get => TotalAmount; set => TotalAmount = value; }
+        public decimal TaxAmount { get => TotalCommission; set => TotalCommission = value; }
+        public decimal TotalWithTax { get => GrandTotal; set => GrandTotal = value; }
         public int ResultCount { get; set; }
         public List<CollectionPointPaymentReportRow> Rows { get; set; } = new();
         public List<CollectionPointFilterOption> CollectionPointOptions { get; set; } = new();
@@ -128,7 +141,10 @@ namespace RadaTik.ViewModels.CollectionPoints
         public int? CollectionPointAccountId { get; set; }
         public string OperationTypeLabel { get; set; } = "";
         public string OperationType { get; set; } = "";
-        public decimal AmountPaid { get; set; }
+        public decimal Amount { get; set; }
+        public decimal Commission { get; set; }
+        public decimal Total { get; set; }
+        public decimal AmountPaid { get => Total; set => Total = value; }
     }
 
     public class CollectionPointFilterOption

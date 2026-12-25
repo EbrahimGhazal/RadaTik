@@ -22,6 +22,40 @@
     @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
     @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
 
+    @if (Model.PendingRequests.Count > 0)
+    {
+        <div class="alert @(Model.OverduePendingTopUpRequests > 0 ? "alert-warning" : "alert-info") border mb-4" role="status">
+            <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-2">
+                <div>
+                    <strong><i class="fas fa-hourglass-half"></i> بانتظار اعتماد النظام</strong>
+                    <div class="small mb-0">
+                        الرصيد لا يُضاف حتى قبول مدير النظام أو موظف النظام.
+                        @if (Model.OverduePendingTopUpRequests > 0)
+                        {
+                            <span class="text-danger fw-semibold">— @Model.OverduePendingTopUpRequests طلب تجاوز @Model.SlaMinutes دقيقة.</span>
+                        }
+                    </div>
+                </div>
+                <a class="btn btn-sm btn-outline-primary" asp-route="networkManager-wallet-topup">متابعة / طلب جديد</a>
+            </div>
+            <ul class="mb-0 small ps-3">
+                @foreach (var p in Model.PendingRequests.Take(5))
+                {
+                    <li class="mb-1">
+                        طلب #@p.Id —
+                        <strong>@CurrencyHelper.FormatAmount(p.Amount, PricingCurrency.SYP_New)</strong>
+                        @(string.IsNullOrWhiteSpace(p.Method) ? "" : $"via {p.Method}")
+                        · انتظار @p.WaitingAgeLabel
+                        @if (p.IsOverdue)
+                        {
+                            <span class="badge bg-danger">متأخر</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
     <div class="row g-3 mb-2">
         <div class="col-md-4">
             <div class="card financial-stat-card financial-stat-accent h-100">
@@ -46,7 +80,13 @@
                 <div class="card-body">
                     <div class="financial-stat-label"><i class="fas fa-clock text-warning"></i> طلبات تعبئة معلّقة</div>
                     <div class="financial-stat-value">@Model.PendingTopUpRequests</div>
-                    <div class="financial-stat-meta">بانتظار مدير النظام</div>
+                    <div class="financial-stat-meta">
+                        بانتظار اعتماد النظام
+                        @if (Model.OverduePendingTopUpRequests > 0)
+                        {
+                            <span class="text-danger">· @Model.OverduePendingTopUpRequests متأخر</span>
+                        }
+                    </div>
                 </div>
             </div>
         </div>
@@ -87,6 +127,18 @@
                     <h6 class="card-title"><i class="fas fa-cloud-upload-alt text-success"></i> طلب تعبئة رصيد</h6>
                     <p class="small text-muted">إرسال طلب لمدير النظام مع إيصال الدفع.</p>
                     <a class="btn btn-success w-100 micro-btn" asp-route="networkManager-wallet-topup">إنشاء طلب تعبئة</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-primary">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="fas fa-qrcode text-primary"></i> شام كاش</h6>
+                    <p class="small text-muted">طلبات المشتركين + تفعيل الدفع الذكي.</p>
+                    <div class="d-grid gap-2">
+                        <a class="btn btn-primary micro-btn" asp-route="networkManager-sham-cash">طلبات الدفع</a>
+                        <a class="btn btn-outline-primary micro-btn" asp-route="networkManager-sham-cash" asp-route-action="Settings">تفعيل / إعدادات</a>
+                    </div>
                 </div>
             </div>
         </div>

@@ -240,6 +240,29 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
     {
         async Task<bool> Feat(string key) => await _features.HasFeatureAsync(user, http, key);
 
+        async Task<bool> HasProgrammingEntitlementAsync(ClaimsPrincipal principal)
+        {
+            if (principal.IsInRole(RoleNames.SystemAdministrator))
+            {
+                return true;
+            }
+
+            ApplicationUser? current = await _userManager.GetUserAsync(principal);
+            int? selected = NetworkHelper.GetCurrentNetworkId(http, _db, current) ?? current?.NetworkId;
+            int? companyId = await CompanyServiceEntitlementResolver.ResolveEffectiveCompanyNetworkIdAsync(_db, selected);
+            if (!companyId.HasValue)
+            {
+                return false;
+            }
+
+            DateTime now = DateTime.Now;
+            return await _db.NetworkServiceSubscriptions.AsNoTracking().AnyAsync(s =>
+                s.NetworkId == companyId.Value
+                && s.FeatureKey == FeatureKeys.MikroTikProgramming
+                && s.Status == NetworkServiceSubscriptionStatus.Active
+                && s.ExpiresAt > now);
+        }
+
         int pending = 0;
         int pendingSettings = 0;
         int pendingJoin = 0;
@@ -347,6 +370,7 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
             CanMoneyDiary = await Feat(FeatureKeys.MoneyDiary),
             CanPayroll = await Feat(FeatureKeys.Payroll),
             CanErp = await Feat(FeatureKeys.Erp),
+            CanMikroTikProgramming = await HasProgrammingEntitlementAsync(user),
             IsNetworkAdmin = user.IsInRole(RoleNames.NetworkAdministrator),
             PendingEmployeeApprovalsCount = pending,
             PendingCompanySettingsApprovalsCount = pendingSettings,
@@ -479,6 +503,7 @@ public sealed class CompanySidebarNavBuilder : ICompanySidebarNavBuilder
                 FeatureKeys.MoneyDiary => ctx.CanMoneyDiary,
                 FeatureKeys.Payroll => ctx.CanPayroll,
                 FeatureKeys.Erp => ctx.CanErp,
+                FeatureKeys.MikroTikProgramming => ctx.CanMikroTikProgramming,
                 _ => await _features.HasFeatureAsync(http.User, http, def.FeatureKey)
             };
             if (!ok)

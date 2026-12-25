@@ -54,12 +54,13 @@ public sealed class ClientPortalSupportMobileViewTests
         Assert.Contains("_SubscriberFaultLedQuestions", view);
         Assert.Contains("nominatim.openstreetmap.org/reverse", view);
 
-        string controller = File.ReadAllText(FindFile("RadaTik", "Controllers", "ClientPortalController.cs"));
-        Assert.Contains("ReceiverVisitAddressFormatter.FromClient", controller);
-        Assert.Contains("ThenInclude(r => r!.Sector)", controller);
-        Assert.Contains("duplicateClick", controller);
-        Assert.Contains("TimeSpan.FromSeconds(6)", controller);
-        Assert.Contains("طلب مشابه قبل لحظات", controller);
+        string maintenancePartial = File.ReadAllText(FindFile("RadaTik", "Controllers", "ClientPortalController.Maintenance.cs"));
+        string portalController = File.ReadAllText(FindFile("RadaTik", "Controllers", "ClientPortalController.cs"));
+        Assert.Contains("ReceiverVisitAddressFormatter.FromClient", maintenancePartial);
+        Assert.Contains("ThenInclude(r => r!.Sector)", portalController);
+        Assert.Contains("duplicateClick", maintenancePartial);
+        Assert.Contains("TimeSpan.FromSeconds(6)", maintenancePartial);
+        Assert.Contains("طلب مشابه قبل لحظات", maintenancePartial);
     }
 
     [Fact]

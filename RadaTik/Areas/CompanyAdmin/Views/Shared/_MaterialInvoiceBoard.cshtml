@@ -1,0 +1,101 @@
+@using RadaTik.Areas.CompanyAdmin.ViewModels
+@using RadaTik.Domain.Erp
+@using RadaTik.Helpers
+@using RadaTik.Models
+@model MaterialInvoiceBoardModel
+@{
+    var openRows = Model.Rows.Where(r => !r.IsCancelled).ToList();
+    ErpAmountSplit.Totals totals = ErpAmountSplit.Of(openRows.Select(r => (r.Total, r.Currency)));
+    ErpAmountSplit.Totals openTotals = ErpAmountSplit.Of(openRows.Where(r => !r.IsPaid).Select(r => (r.Total, r.Currency)));
+    int paidCount = openRows.Count(r => r.IsPaid);
+    int openCount = openRows.Count(r => !r.IsPaid);
+    int cancelledCount = Model.Rows.Count(r => r.IsCancelled);
+}
+<section class="erp-board" aria-label="سجل الفواتير">
+    <div class="erp-kpis">
+        <div class="erp-kpi">
+            <span>فواتير قائمة</span>
+            <strong>@openRows.Count</strong>
+        </div>
+        <div class="erp-kpi">
+            <span>مسدّدة</span>
+            <strong>@paidCount</strong>
+        </div>
+        <div class="erp-kpi @(openCount > 0 ? "erp-kpi--warn" : "")">
+            <span>غير مسدّدة</span>
+            <strong>@openCount · @CurrencyHelper.FormatSplit(openTotals.Syp, openTotals.Usd)</strong>
+        </div>
+        <div class="erp-kpi">
+            <span>إجمالي القائمة</span>
+            <strong>@CurrencyHelper.FormatSplit(totals.Syp, totals.Usd)</strong>
+        </div>
+    </div>
+    @if (cancelledCount > 0)
+    {
+        <p class="small text-muted px-3 mb-2">ملغاة ضمن آخر السجل: @cancelledCount. لا تدخل في الإجمالي.</p>
+    }
+    <div class="erp-board__head">
+        <h2>آخر الفواتير</h2>
+        <input type="search" class="form-control form-control-sm erp-board__search" data-erp-invoice-search placeholder="بحث بالاسم أو الرقم" autocomplete="off" />
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle erp-doc-table mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>التاريخ</th>
+                    <th>@Model.PartyLabel</th>
+                    <th>الإجمالي</th>
+                    <th>الحالة</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr data-erp-invoice-row data-search="@($"{row.Id} {row.Party}")">
+                    <td class="tabular-nums">@row.Id</td>
+                    <td class="text-nowrap">@row.Date.ToString("yyyy-MM-dd")</td>
+                    <td>@row.Party</td>
+                    <td class="text-nowrap">@CurrencyHelper.FormatAmount(row.Total, row.Currency)</td>
+                    <td>
+                        @if (row.IsCancelled)
+                        {
+                            <span class="erp-chip erp-chip--off">ملغاة</span>
+                        }
+                        else if (row.IsPaid)
+                        {
+                            <span class="erp-chip erp-chip--paid">مسدّدة</span>
+                        }
+                        else
+                        {
+                            <span class="erp-chip erp-chip--open">غير مسدّدة</span>
+                        }
+                    </td>
+                    <td class="text-end"><a asp-action="Details" asp-route-id="@row.Id">فتح</a></td>
+                </tr>
+            }
+            @if (!Model.Rows.Any())
+            {
+                <tr><td colspan="6" class="text-center text-muted py-4">@Model.EmptyText</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+<script>
+(function () {
+    var root = document.currentScript && document.currentScript.previousElementSibling;
+    if (!root) return;
+    var input = root.querySelector('[data-erp-invoice-search]');
+    if (!input || input.dataset.bound === '1') return;
+    input.dataset.bound = '1';
+    input.addEventListener('input', function () {
+        var q = (input.value || '').trim().toLowerCase();
+        root.querySelectorAll('[data-erp-invoice-row]').forEach(function (row) {
+            var text = (row.getAttribute('data-search') || '').toLowerCase();
+            row.classList.toggle('d-none', q.length > 0 && text.indexOf(q) < 0);
+        });
+    });
+})();
+</script>

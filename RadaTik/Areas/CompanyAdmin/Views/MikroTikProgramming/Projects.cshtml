@@ -1,0 +1,57 @@
+@model IReadOnlyList<RadaTik.Models.MikroTikProgramProject>
+@using RadaTik.Domain.MikroTikProgramming
+@{
+    ViewData["Title"] = "مشاريع برمجة MikroTik";
+    string routeName = ViewBag.ProgramRoute as string ?? "networkManager-mikrotik-programming";
+    bool canManage = ViewBag.CanManage as bool? == true;
+}
+<link rel="stylesheet" href="~/css/mikrotik-programming.css" asp-append-version="true" />
+<div class="mt-prog-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-folder-open"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">المشاريع المحفوظة</h1>
+                <p class="sys-hero-subtitle mb-0">أعد تنزيل أي سكربت دون إعادة المعالج.</p>
+            </div>
+        </div>
+        <a class="btn btn-outline-primary" asp-route="@routeName" asp-route-action="Index">المكتبة</a>
+    </div>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>العنوان</th>
+                        <th>السيناريو</th>
+                        <th>الموديل</th>
+                        <th>التحديث</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var project in Model)
+                {
+                    <tr>
+                        <td>@project.Title</td>
+                        <td>@MikroTikScenarioCatalog.Get(project.ScenarioKey).Title</td>
+                        <td>@project.BoardModel</td>
+                        <td>@project.UpdatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
+                        <td class="text-nowrap">
+                            <a asp-route="@routeName" asp-route-action="Review" asp-route-id="@project.Id">مراجعة</a>
+                            <a asp-route="@routeName" asp-route-action="Download" asp-route-id="@project.Id">تنزيل</a>
+                            @if (canManage)
+                            {
+                                <form method="post" asp-route="@routeName" asp-route-action="Delete" asp-route-id="@project.Id" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-link btn-sm text-danger">حذف</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

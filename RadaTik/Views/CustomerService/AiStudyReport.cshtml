@@ -1,0 +1,191 @@
+@model RadaTik.Models.CustomerServiceAiStudyReport
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using System.Text.Json
+@using RadaTik.Models
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["BodyClass"] = "cs-study-report-page";
+
+    string EnumLabel(Enum value)
+    {
+        var mem = value.GetType().GetMember(value.ToString()).FirstOrDefault();
+        var display = mem?.GetCustomAttribute<DisplayAttribute>();
+        return display?.GetName() ?? value.ToString();
+    }
+
+    List<JsonElement> ParseArray(string? json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "[]" : json);
+            // Clone so elements remain valid after JsonDocument is disposed.
+            return doc.RootElement.ValueKind == JsonValueKind.Array
+                ? doc.RootElement.EnumerateArray().Select(e => e.Clone()).ToList()
+                : new List<JsonElement>();
+        }
+        catch
+        {
+            return new List<JsonElement>();
+        }
+    }
+
+    var departments = ParseArray(Model.DepartmentsJson);
+    var humans = ParseArray(Model.HumanActivityJson);
+    var hints = ParseArray(Model.TrainingHintsJson);
+
+    string Str(JsonElement el, string prop) =>
+        el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "—") : "—";
+
+    int Num(JsonElement el, string prop)
+    {
+        if (!el.TryGetProperty(prop, out var v) || v.ValueKind != JsonValueKind.Number)
+        {
+            return 0;
+        }
+
+        return v.TryGetInt32(out int i) ? i : (int)Math.Round(v.GetDouble());
+    }
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="cs-flash cs-flash--ok" role="status">@TempData["Success"]</div>
+}
+
+<section class="cs-social" data-cs-study-report>
+    <header class="cs-social__hero">
+        <div class="cs-social__hero-copy">
+            <a asp-action="AiStudyReports" class="cs-assist__back"><i class="fas fa-arrow-right" aria-hidden="true"></i> تقارير الدراسات</a>
+            <h1 class="cs-assist__title"><i class="fas fa-graduation-cap" aria-hidden="true"></i> @Model.Title</h1>
+            <p class="cs-assist__subtitle">
+                @EnumLabel(Model.Period) · من @Model.PeriodFromUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")
+                إلى @Model.PeriodToUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")
+                · @Model.SampleCount.ToString("N0") عيّنة
+            </p>
+        </div>
+        <div class="cs-social__hero-actions">
+            <a class="cs-btn cs-btn--ghost" asp-action="AiStudyReports">القائمة</a>
+            <a class="cs-btn cs-btn--soft" asp-action="AiTraining">التدريب</a>
+        </div>
+    </header>
+
+    <article class="cs-panel">
+        <header class="cs-panel__head"><div><h2>الملخص</h2></div></header>
+        <div class="cs-panel__body">
+            <pre style="white-space:pre-wrap;font-family:inherit;margin:0;">@Model.SummaryArabic</pre>
+        </div>
+    </article>
+
+    <article class="cs-panel">
+        <header class="cs-panel__head">
+            <div>
+                <h2>أداء أقسام AI</h2>
+                <p>ردود، تحويلات، تذاكر، منشورات، تقارير تقنية حسب القسم.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            @if (departments.Count == 0)
+            {
+                <p class="cs-assist__subtitle">لا بيانات أقسام في هذه الفترة.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>القسم</th>
+                                <th>مفعّل</th>
+                                <th>ردود</th>
+                                <th>تحويل بشري</th>
+                                <th>صيانة</th>
+                                <th>منشورات</th>
+                                <th>تقارير تقنية</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var d in departments)
+                        {
+                            <tr>
+                                <td>@Str(d, "departmentLabel")</td>
+                                <td>@Num(d, "enabledAgents")/@Num(d, "agents")</td>
+                                <td>@Num(d, "replies")</td>
+                                <td>@Num(d, "handoffs")</td>
+                                <td>@Num(d, "tickets")</td>
+                                <td>@Num(d, "socialPosts")</td>
+                                <td>@Num(d, "technicalReports")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </article>
+
+    <article class="cs-panel">
+        <header class="cs-panel__head">
+            <div>
+                <h2>توصيات التدريب</h2>
+                <p>للمراجعة البشرية ثم التمرين عبر مكتب المدير / صفحة التدريب.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            @if (hints.Count == 0)
+            {
+                <p class="cs-assist__subtitle">لا توصيات إضافية.</p>
+            }
+            else
+            {
+                <ul class="mb-0">
+                @foreach (var h in hints)
+                {
+                    <li><strong>@Str(h, "department")</strong> (@Str(h, "priority")) — @Str(h, "hint")</li>
+                }
+                </ul>
+            }
+        </div>
+    </article>
+
+    <article class="cs-panel">
+        <header class="cs-panel__head">
+            <div>
+                <h2>نشاط تشغيلي بشري داخل النظام</h2>
+                <p>من سجل التدقيق (شاشات/إجراءات) — ليس تتبعاً خارج التطبيق.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            @if (humans.Count == 0)
+            {
+                <p class="cs-assist__subtitle">لا سجلات تدقيق مرتبطة بالشركة في هذه الفترة.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>المستخدم</th>
+                                <th>الشاشة / المتحكم</th>
+                                <th>عدد الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var h in humans)
+                        {
+                            <tr>
+                                <td>@Str(h, "userName")</td>
+                                <td>@Str(h, "controller")</td>
+                                <td>@Num(h, "actions")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </article>
+</section>

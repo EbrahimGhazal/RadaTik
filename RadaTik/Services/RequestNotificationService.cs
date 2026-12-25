@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
+using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Security;
 
@@ -35,8 +36,39 @@ public interface IRequestNotificationService
         CollectionPointTopUpRequest request,
         string? requesterDisplayName);
 
+    Task NotifyCompanyWalletTopUpRequestSubmittedAsync(
+        NetworkTopUpRequest request,
+        string? companyName,
+        string? requesterDisplayName);
+
+    Task NotifyCompanyWalletTopUpRequestOverdueAsync(
+        NetworkTopUpRequest request,
+        string? companyName,
+        string waitingAgeLabel);
+
+    Task NotifyCompanyWalletTopUpRequestDecidedAsync(
+        NetworkTopUpRequest request,
+        bool approved,
+        string? decidedByDisplayName);
+
     Task NotifyClientWalletTopUpRequestSubmittedAsync(
         ClientWalletTopUpRequest request,
+        string? clientDisplayName);
+
+    Task NotifySmartPayProofSubmittedAsync(
+        ClientPaymentIntent intent,
+        string? clientDisplayName);
+
+    Task NotifySmartPaySettledAsync(
+        ClientPaymentIntent intent,
+        string? clientDisplayName,
+        int cyclesApplied,
+        decimal allocatedToSubscription,
+        decimal allocatedToWallet,
+        DateTime? newExpirationDate);
+
+    Task NotifySmartPayRejectedAsync(
+        ClientPaymentIntent intent,
         string? clientDisplayName);
 
     Task NotifyMaintenanceInvoiceIssuedAsync(
@@ -45,6 +77,11 @@ public interface IRequestNotificationService
         string? clientName);
 
     Task NotifyMaintenanceInvoicePaidAsync(MaintenanceInvoice invoice);
+
+    Task NotifyPasswordResetRequestedAsync(
+        PasswordResetRequest request,
+        string? requesterDisplayName,
+        bool escalateToSystemAdmin);
 }
 
 /// <summary>
@@ -197,9 +234,19 @@ public class RequestNotificationService : IRequestNotificationService
             return;
         }
 
+        string? clientName = await _context.Clients
+            .AsNoTracking()
+            .Where(c => c.Id == clientId)
+            .Select(c => c.Name)
+            .FirstOrDefaultAsync();
+
         string title = "تغذية رصيد مشترك";
-        string message = $"تمت تغذية رصيد المشترك #{clientId} بمبلغ {amount:N0} ل.س عبر {sourceDisplayName}" +
-                      $"{(string.IsNullOrWhiteSpace(actorDisplayName) ? string.Empty : $" بواسطة {actorDisplayName}")}.";
+        string message = NotificationInbox.BuildClientTopUpMessage(
+            clientId,
+            clientName,
+            amount,
+            sourceDisplayName,
+            actorDisplayName);
 
         await CreateNotificationsAsync(
             recipients,
@@ -233,6 +280,102 @@ public class RequestNotificationService : IRequestNotificationService
             message,
             $"CollectionPointTopUpRequestSubmitted:{request.Id}",
             networkId);
+    }
+
+    public async Task NotifyCompanyWalletTopUpRequestSubmittedAsync(
+        NetworkTopUpRequest request,
+        string? companyName,
+        string? requesterDisplayName)
+    {
+        List<string> recipients = await GetSystemAdminFamilyRecipientsAsync();
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        string company = companyName ?? $"#{request.NetworkId}";
+        string requester = requesterDisplayName ?? request.RequestedByUserId;
+        string method = request.PaymentMethod?.Name ?? request.Method ?? "—";
+        string title = "طلب تغذية محفظة شركة";
+        string message =
+            $"طلب #{request.Id} من «{company}» بمبلغ {request.Amount:N0} ل.س.ج عبر {method} — الطالب: {requester}. يرجى المراجعة والاعتماد.";
+
+        await CreateNotificationsAsync(
+            recipients,
+            NotificationType.CompanyWalletTopUpRequestSubmitted,
+            title,
+            message,
+            $"CompanyWalletTopUpRequestSubmitted:{request.Id}",
+            request.NetworkId);
+    }
+
+    public async Task NotifyCompanyWalletTopUpRequestOverdueAsync(
+        NetworkTopUpRequest request,
+        string? companyName,
+        string waitingAgeLabel)
+    {
+        List<string> recipients = await GetSystemAdminFamilyRecipientsAsync();
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        string company = companyName ?? $"#{request.NetworkId}";
+        string title = "تأخير اعتماد تغذية شركة";
+        string message =
+            $"طلب #{request.Id} لـ «{company}» ما زال معلّقاً منذ {waitingAgeLabel} (مبلغ {request.Amount:N0} ل.س.ج). راجع طلبات التمويل فوراً.";
+
+        // مفتاح ساعي يمنع تكرار الإلحاح أكثر من مرة كل ساعة لكل طلب.
+        string slot = DateTime.Now.ToString("yyyyMMddHH");
+        await CreateNotificationsAsync(
+            recipients,
+            NotificationType.CompanyWalletTopUpRequestOverdue,
+            title,
+            message,
+            $"CompanyWalletTopUpRequestOverdue:{request.Id}:{slot}",
+            request.NetworkId,
+            useStableKey: true);
+    }
+
+    public async Task NotifyCompanyWalletTopUpRequestDecidedAsync(
+        NetworkTopUpRequest request,
+        bool approved,
+        string? decidedByDisplayName)
+    {
+        HashSet<string> recipients = new(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(request.RequestedByUserId))
+        {
+            recipients.Add(request.RequestedByUserId);
+        }
+
+        string? managerUserId = await _context.Networks
+            .AsNoTracking()
+            .Where(n => n.Id == request.NetworkId)
+            .Select(n => n.ManagerUserId)
+            .FirstOrDefaultAsync();
+        if (!string.IsNullOrWhiteSpace(managerUserId))
+        {
+            recipients.Add(managerUserId);
+        }
+
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        string actor = string.IsNullOrWhiteSpace(decidedByDisplayName) ? "إدارة النظام" : decidedByDisplayName!;
+        string title = approved ? "تم اعتماد تغذية المحفظة" : "رُفض طلب تغذية المحفظة";
+        string message = approved
+            ? $"اعتمد {actor} طلب التغذية #{request.Id} بمبلغ {request.Amount:N0} ل.س.ج وأُضيف الرصيد لمحفظة الشركة."
+            : $"رفض {actor} طلب التغذية #{request.Id} بمبلغ {request.Amount:N0} ل.س.ج. راجع الملاحظات أو أعد الإرسال.";
+
+        await CreateNotificationsAsync(
+            recipients,
+            NotificationType.CompanyWalletTopUpRequestDecided,
+            title,
+            message,
+            $"CompanyWalletTopUpRequestDecided:{request.Id}:{(approved ? "A" : "R")}",
+            request.NetworkId);
     }
 
     /// <summary>
@@ -284,6 +427,119 @@ public class RequestNotificationService : IRequestNotificationService
             message,
             $"ClientWalletTopUpRequestSubmitted:{request.Id}",
             networkId);
+    }
+
+    public async Task NotifySmartPayProofSubmittedAsync(
+        ClientPaymentIntent intent,
+        string? clientDisplayName)
+    {
+        List<string> recipients;
+        int? networkId = intent.NetworkId;
+
+        if (intent.RecipientTarget == ClientWalletTopUpRecipientTarget.CompanyManager)
+        {
+            recipients = await GetCompanyAdminRecipientsAsync(networkId);
+        }
+        else
+        {
+            recipients = new List<string>();
+            if (intent.TargetCollectionPointAccountId.HasValue)
+            {
+                string? userId = await _context.CollectionPointAccounts
+                    .AsNoTracking()
+                    .Where(a => a.Id == intent.TargetCollectionPointAccountId.Value)
+                    .Select(a => a.UserId)
+                    .FirstOrDefaultAsync();
+                if (!string.IsNullOrWhiteSpace(userId))
+                {
+                    recipients.Add(userId);
+                }
+            }
+        }
+
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        string title = "إثبات دفع شام كاش الذكي";
+        string message =
+            $"طلب {intent.PublicCode} بمبلغ {intent.ExpectedAmount:N0} ل.س من {(clientDisplayName ?? $"#{intent.ClientId}")} بانتظار المراجعة. رقم العملية: {intent.ProviderTxnId}.";
+
+        await CreateNotificationsAsync(
+            recipients,
+            NotificationType.SmartPayProofSubmitted,
+            title,
+            message,
+            $"SmartPayProofSubmitted:{intent.Id}",
+            networkId);
+    }
+
+    public async Task NotifySmartPaySettledAsync(
+        ClientPaymentIntent intent,
+        string? clientDisplayName,
+        int cyclesApplied,
+        decimal allocatedToSubscription,
+        decimal allocatedToWallet,
+        DateTime? newExpirationDate)
+    {
+        string? userId = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.ClientId == intent.ClientId)
+            .Select(u => u.Id)
+            .FirstOrDefaultAsync();
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return;
+        }
+
+        string exp = newExpirationDate.HasValue
+            ? newExpirationDate.Value.ToString("yyyy/MM/dd")
+            : "—";
+        string title = "تم اعتماد دفعة شام كاش";
+        string message =
+            $"تم استلام {intent.ConfirmedAmount ?? intent.ExpectedAmount:N0} ل.س (مرجع {intent.PublicCode} / عملية {intent.ProviderTxnId}). " +
+            $"تجديد: {cyclesApplied} دورة ({allocatedToSubscription:N0} ل.س)، رصيد متبقٍ: {allocatedToWallet:N0} ل.س، الانتهاء: {exp}.";
+
+        await CreateNotificationsAsync(
+            [userId],
+            NotificationType.SmartPaySettled,
+            title,
+            message,
+            $"SmartPaySettled:{intent.Id}",
+            intent.NetworkId);
+        _ = clientDisplayName;
+    }
+
+    public async Task NotifySmartPayRejectedAsync(
+        ClientPaymentIntent intent,
+        string? clientDisplayName)
+    {
+        string? userId = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.ClientId == intent.ClientId)
+            .Select(u => u.Id)
+            .FirstOrDefaultAsync();
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return;
+        }
+
+        string reason = string.IsNullOrWhiteSpace(intent.AdminNotes)
+            ? "بدون تفاصيل إضافية."
+            : intent.AdminNotes.Trim();
+        string title = "رفض طلب شام كاش الذكي";
+        string message =
+            $"تم رفض طلب الدفع {intent.PublicCode}. {reason}";
+
+        await CreateNotificationsAsync(
+            [userId],
+            NotificationType.SmartPayRejected,
+            title,
+            message,
+            $"SmartPayRejected:{intent.Id}",
+            intent.NetworkId);
+        _ = clientDisplayName;
     }
 
     public async Task NotifyMaintenanceInvoiceIssuedAsync(
@@ -341,6 +597,59 @@ public class RequestNotificationService : IRequestNotificationService
             invoice.NetworkId);
     }
 
+    public async Task NotifyPasswordResetRequestedAsync(
+        PasswordResetRequest request,
+        string? requesterDisplayName,
+        bool escalateToSystemAdmin)
+    {
+        int? networkId = request.User?.NetworkId;
+        if (!networkId.HasValue && !string.IsNullOrWhiteSpace(request.UserId))
+        {
+            networkId = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == request.UserId)
+                .Select(u => u.NetworkId)
+                .FirstOrDefaultAsync();
+        }
+
+        List<string> recipients = escalateToSystemAdmin
+            ? await GetSystemAdminRecipientsAsync()
+            : await GetCompanyAdminRecipientsAsync(networkId);
+
+        if (recipients.Count == 0)
+        {
+            _logger.LogWarning(
+                "Password reset notification has no recipients. RequestId={RequestId} Escalate={Escalate} NetworkId={NetworkId}",
+                request.Id,
+                escalateToSystemAdmin,
+                networkId);
+            return;
+        }
+
+        string who = string.IsNullOrWhiteSpace(requesterDisplayName) ? request.Email : requesterDisplayName.Trim();
+        string title = "طلب استعادة كلمة مرور";
+        string message = escalateToSystemAdmin
+            ? $"طلب استعادة كلمة مرور يحتاج مراجعة مدير النظام من: {who}."
+            : $"طلب استعادة كلمة مرور من: {who}.";
+
+        // تنبيهات مدير النظام عامة (بدون عزل شبكة) حتى تظهر دائماً في صندوقه.
+        int? notificationNetworkId = escalateToSystemAdmin ? null : networkId;
+
+        await CreateNotificationsAsync(
+            recipients,
+            NotificationType.PasswordResetRequested,
+            title,
+            message,
+            $"PasswordResetRequested:{request.Id}",
+            notificationNetworkId);
+
+        _logger.LogInformation(
+            "Password reset notification sent. RequestId={RequestId} Escalate={Escalate} Recipients={Count}",
+            request.Id,
+            escalateToSystemAdmin,
+            recipients.Count);
+    }
+
     private async Task<List<string>> GetCompanyAdminRecipientsAsync(int? networkId)
     {
         HashSet<string> recipients = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -371,6 +680,22 @@ public class RequestNotificationService : IRequestNotificationService
     private Task<List<string>> GetSystemAdminRecipientsAsync()
     {
         return GetUserIdsByRoleAsync(RoleNames.SystemAdministrator, null);
+    }
+
+    private async Task<List<string>> GetSystemAdminFamilyRecipientsAsync()
+    {
+        HashSet<string> recipients = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string id in await GetUserIdsByRoleAsync(RoleNames.SystemAdministrator, null))
+        {
+            recipients.Add(id);
+        }
+
+        foreach (string id in await GetUserIdsByRoleAsync(RoleNames.SystemEmployee, null))
+        {
+            recipients.Add(id);
+        }
+
+        return recipients.ToList();
     }
 
     private async Task<List<string>> GetUserIdsByRoleAsync(string roleName, int? networkId)
@@ -411,7 +736,8 @@ public class RequestNotificationService : IRequestNotificationService
         string title,
         string message,
         string keyPrefix,
-        int? networkId)
+        int? networkId,
+        bool useStableKey = false)
     {
         DateTime now = DateTime.Now;
         List<string> recipients = recipientUserIds
@@ -424,10 +750,33 @@ public class RequestNotificationService : IRequestNotificationService
             return;
         }
 
-        List<UserNotification> rows = recipients.Select(userId => new UserNotification
+        List<(string UserId, string Key)> planned = recipients
+            .Select(userId => (
+                UserId: userId,
+                Key: useStableKey
+                    ? $"{keyPrefix}:{userId}"
+                    : $"{keyPrefix}:{userId}:{Guid.NewGuid():N}"))
+            .ToList();
+
+        if (useStableKey)
         {
-            Key = $"{keyPrefix}:{userId}:{Guid.NewGuid():N}",
-            UserId = userId,
+            List<string> keys = planned.Select(p => p.Key).ToList();
+            HashSet<string> existing = (await _context.UserNotifications
+                .AsNoTracking()
+                .Where(n => keys.Contains(n.Key))
+                .Select(n => n.Key)
+                .ToListAsync()).ToHashSet(StringComparer.Ordinal);
+            planned = planned.Where(p => !existing.Contains(p.Key)).ToList();
+            if (planned.Count == 0)
+            {
+                return;
+            }
+        }
+
+        List<UserNotification> rows = planned.Select(p => new UserNotification
+        {
+            Key = p.Key,
+            UserId = p.UserId,
             NetworkId = networkId,
             Type = type,
             Title = title,

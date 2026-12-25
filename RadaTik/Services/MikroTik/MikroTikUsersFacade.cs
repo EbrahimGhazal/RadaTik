@@ -4,13 +4,13 @@ using RadaTik.ViewModels.MikroTikServers;
 namespace RadaTik.Services.MikroTik;
 
 /// <summary>
-/// واجهة موحّدة لمستخدمي MikroTik: عمليات PPPoE في <see cref="MikroTikUserService"/>
-/// واستيراد المستخدمين في <see cref="MikroTikUserImportService"/>.
+/// واجهة موحّدة لمستخدمي MikroTik خلف <see cref="IMikroTikPppoeUserService"/>
+/// و <see cref="IMikroTikUserImportService"/> فقط (بدون concretes في الطبقات العليا).
 /// </summary>
-public sealed class MikroTikUsersFacade(MikroTikUserService users, MikroTikUserImportService import) : IMikroTikUsersService
+public sealed class MikroTikUsersFacade(IMikroTikPppoeUserService users, IMikroTikUserImportService import) : IMikroTikUsersService
 {
-    private readonly MikroTikUserService _users = users;
-    private readonly MikroTikUserImportService _import = import;
+    private readonly IMikroTikPppoeUserService _users = users;
+    private readonly IMikroTikUserImportService _import = import;
 
     public Task<ImportUsersResult> ImportAllUsersToDatabase(int serverId, int networkId) =>
         _import.ImportAllUsersToDatabase(serverId, networkId);
@@ -34,6 +34,9 @@ public sealed class MikroTikUsersFacade(MikroTikUserService users, MikroTikUserI
         _users.CheckUserExists(username, serverId);
 
     public Task<bool> AddPPPoEUser(Client client) => _users.AddPPPoEUser(client);
+
+    public Task<bool> AddPPPoEUser(Client client, CancellationToken ct) =>
+        _users.AddPPPoEUser(client, ct);
 
     public Task<BulkAddPppoeUsersResult> AddPPPoEUsersToServerAsync(
         int serverId,
@@ -68,8 +71,9 @@ public sealed class MikroTikUsersFacade(MikroTikUserService users, MikroTikUserI
 
     public Task<IReadOnlyList<PppActiveSessionQueryResult>> QueryActivePppSessionNamesByServerAsync(
         IReadOnlyCollection<int> serverIds,
-        CancellationToken ct = default) =>
-        _users.QueryActivePppSessionNamesByServerAsync(serverIds, ct);
+        CancellationToken ct = default,
+        Func<PppActiveSessionQueryResult, CancellationToken, Task>? onServerCompleted = null) =>
+        _users.QueryActivePppSessionNamesByServerAsync(serverIds, ct, onServerCompleted);
 
     public Task<List<Client>> GetAllPPPoEUsers(int serverId) =>
         _users.GetAllPPPoEUsers(serverId);

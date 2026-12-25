@@ -93,6 +93,14 @@ namespace RadaTik.Models
         [Column(TypeName = "decimal(18,2)")]
         public decimal NewPointBalance { get; set; }
 
+        /// <summary>
+        /// عمولة المنصة المحفوظة وقت التحصيل (ل.س.ج).
+        /// تبقى ثابتة حتى لو تغيّرت نسبة التسعير لاحقاً أو حُذفت سجلات المحفظة.
+        /// </summary>
+        [Display(Name = "عمولة التحصيل")]
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal CommissionAmount { get; set; }
+
         /// <summary>المبلغ المحصّل نقداً بالليرة (لعمولة المنصة ومحفظة الشركة).</summary>
         [NotMapped]
         public decimal CollectionAmountSyp =>

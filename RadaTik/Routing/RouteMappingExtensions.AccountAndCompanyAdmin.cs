@@ -48,6 +48,31 @@ public static partial class RouteMappingExtensions
             name: "reglog-register-collection-point",
             pattern: "Account/RegisterCollectionPoint",
             defaults: new { controller = "Account", action = "RegisterCollectionPoint" });
+
+        app.MapControllerRoute(
+            name: "reglog-login-2fa",
+            pattern: "Account/loginWith2fa",
+            defaults: new { controller = "Account", action = "LoginWith2fa" });
+
+        app.MapControllerRoute(
+            name: "reglog-enable-authenticator",
+            pattern: "Account/enableAuthenticator",
+            defaults: new { controller = "Account", action = "EnableAuthenticator" });
+
+        app.MapControllerRoute(
+            name: "account-send-whatsapp-2fa",
+            pattern: "Account/sendWhatsApp2faCode",
+            defaults: new { controller = "Account", action = "SendWhatsApp2faCode" });
+
+        app.MapControllerRoute(
+            name: "account-skip-enable-2fa",
+            pattern: "Account/skipEnableAuthenticator",
+            defaults: new { controller = "Account", action = "SkipEnableAuthenticator" });
+
+        app.MapControllerRoute(
+            name: "account-disable-2fa",
+            pattern: "Account/disableTwoFactor",
+            defaults: new { controller = "Account", action = "DisableTwoFactor" });
     }
 
     private static void MapCompanyAdminRoutes(this WebApplication app)
@@ -97,6 +122,18 @@ public static partial class RouteMappingExtensions
             pattern: "networkManager/wallet/client-topups/{action=Index}/{id?}",
             defaults: new { area = "CompanyAdmin", controller = "ClientWalletTopUpRequests", action = "Index" });
 
+        // رابط قصير واضح (المفضّل)
+        app.MapControllerRoute(
+            name: "networkManager-sham-cash",
+            pattern: "networkManager/sham-cash/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "SmartPayIntents", action = "Index" });
+
+        // توافق مع الرابط القديم
+        app.MapControllerRoute(
+            name: "networkManager-smart-pay",
+            pattern: "networkManager/wallet/smart-pay/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "SmartPayIntents", action = "Index" });
+
         app.MapControllerRoute(
             name: "networkManager-employee-wallet-topups",
             pattern: "networkManager/wallet/employee-topups/{action=Index}/{id?}",
@@ -121,6 +158,16 @@ public static partial class RouteMappingExtensions
             name: "networkManager-company-business",
             pattern: "networkManager/CompanyBusiness/{action=Index}/{id?}",
             defaults: new { area = "CompanyAdmin", controller = "CompanyBusiness", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "networkManager-company-settings-setup",
+            pattern: "networkManager/companySettings/setup",
+            defaults: new { area = "CompanyAdmin", controller = "CompanySettings", action = "Setup" });
+
+        app.MapControllerRoute(
+            name: "networkManager-company-settings",
+            pattern: "networkManager/companySettings/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "CompanySettings", action = "Index" });
 
         app.MapControllerRoute(
             name: "networkManager-private-subscriber-setup",
@@ -220,6 +267,11 @@ public static partial class RouteMappingExtensions
             defaults: new { area = "CompanyAdmin", controller = "Notifications", action = "Index" });
 
         app.MapControllerRoute(
+            name: "networkManager-notifications-details",
+            pattern: "networkManager/notifications/{id:int}",
+            defaults: new { area = "CompanyAdmin", controller = "Notifications", action = "Details" });
+
+        app.MapControllerRoute(
             name: "networkManager-notifications-unread",
             pattern: "networkManager/notifications/UnreadCount",
             defaults: new { area = "CompanyAdmin", controller = "Notifications", action = "UnreadCount" });
@@ -263,6 +315,11 @@ public static partial class RouteMappingExtensions
             name: "networkManager-network-access",
             pattern: "networkManager/NetworkAccess/{action=Index}/{id?}",
             defaults: new { area = "CompanyAdmin", controller = "NetworkAccess", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "networkManager-mikrotik-programming",
+            pattern: "networkManager/MikroTikProgramming/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "MikroTikProgramming", action = "Index" });
 
         app.MapControllerRoute(
             name: "networkManager-network",
@@ -320,6 +377,11 @@ public static partial class RouteMappingExtensions
             defaults: new { area = "CompanyAdmin", controller = "RenewalRequests", action = "Index" });
 
         app.MapControllerRoute(
+            name: "networkManager-renewal-reminders",
+            pattern: "networkManager/RenewalReminders/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "RenewalReminders", action = "Index" });
+
+        app.MapControllerRoute(
             name: "networkManager-dashboard",
             pattern: "networkManager/dashboard",
             defaults: new { area = "CompanyAdmin", controller = "Dashboard", action = "Index" });
@@ -335,6 +397,16 @@ public static partial class RouteMappingExtensions
             defaults: new { area = "CompanyAdmin", controller = "Onboarding", action = "Dismiss" });
 
         app.MapControllerRoute(
+            name: "networkManager-launch",
+            pattern: "networkManager/launch/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "LaunchWizard", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "networkManager-launch-dismiss",
+            pattern: "networkManager/launch/dismiss",
+            defaults: new { area = "CompanyAdmin", controller = "LaunchWizard", action = "Dismiss" });
+
+        app.MapControllerRoute(
             name: "networkManager-setup-requiredPassword",
             pattern: "networkManager/setup/requiredPassword",
             defaults: new { area = "CompanyAdmin", controller = "Setup", action = "RequiredPassword" });
@@ -348,6 +420,11 @@ public static partial class RouteMappingExtensions
             name: "networkManager-joinRequests-passwordResets",
             pattern: "networkManager/JoinRequests/{action=PasswordResets}/{id?}",
             defaults: new { area = "CompanyAdmin", controller = "JoinRequests", action = "PasswordResets" });
+
+        app.MapControllerRoute(
+            name: "company-join-requests",
+            pattern: "JoinRequests/{action=Index}/{id?}",
+            defaults: new { controller = "JoinRequests", action = "Index" });
 
         app.MapControllerRoute(
             name: "networkManager-account-profile",
@@ -395,9 +472,34 @@ public static partial class RouteMappingExtensions
             defaults: new { area = "CompanyAdmin", controller = "ErpReports", action = "Index" });
 
         app.MapControllerRoute(
+            name: "networkManager-erp-dossier",
+            pattern: "networkManager/erp/dossier",
+            defaults: new { area = "CompanyAdmin", controller = "ErpDossier", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "networkManager-erp-dossier-employee",
+            pattern: "networkManager/erp/dossier/employee",
+            defaults: new { area = "CompanyAdmin", controller = "ErpDossier", action = "Employee" });
+
+        app.MapControllerRoute(
+            name: "networkManager-erp-dossier-subscriber",
+            pattern: "networkManager/erp/dossier/subscriber/{id:int}",
+            defaults: new { area = "CompanyAdmin", controller = "ErpDossier", action = "Subscriber" });
+
+        app.MapControllerRoute(
             name: "networkManager-client-presence",
             pattern: "networkManager/ClientPresence/{action=Index}/{id?}",
             defaults: new { area = "CompanyAdmin", controller = "ClientPresence", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "networkManager-regulatory-access",
+            pattern: "networkManager/RegulatoryAccess/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "RegulatoryAccess", action = "Index" });
+
+        app.MapControllerRoute(
+            name: "networkManager-price-offers",
+            pattern: "networkManager/PriceOffers/{action=Index}/{id?}",
+            defaults: new { area = "CompanyAdmin", controller = "PriceOffers", action = "Index" });
 
         app.MapAreaControllerRoute(
             name: "networkManager-area",

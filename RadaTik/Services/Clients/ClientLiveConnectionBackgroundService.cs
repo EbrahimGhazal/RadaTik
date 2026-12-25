@@ -8,7 +8,7 @@ public sealed class ClientLiveConnectionBackgroundService(
     ILogger<ClientLiveConnectionBackgroundService> logger) : BackgroundService
 {
     public static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(2);
-    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(20);
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(12);
 
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly ILogger<ClientLiveConnectionBackgroundService> _logger = logger;

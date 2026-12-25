@@ -1,0 +1,86 @@
+@using RadaTik.Models
+@model MaintenanceInvoice
+@{
+    ViewData["Title"] = $"فاتورة صيانة #{Model.Id}";
+    var companyName = ViewBag.CompanyName as string ?? "";
+    string statusLabel = Model.Status switch
+    {
+        MaintenanceInvoiceStatus.Paid => "مسدّدة",
+        MaintenanceInvoiceStatus.Cancelled => "ملغاة",
+        _ => "معلقة"
+    };
+    ViewBag.FinancialNavCurrent = "maintenance";
+    ViewBag.FinancialHeroIcon = "fas fa-tools";
+    ViewBag.FinancialHeroTheme = "default";
+    ViewBag.FinancialHeroSubtitle = companyName + " — " + (Model.Client?.Name ?? "عميل");
+}
+<div class="financial-page financial-hub-page">
+    <partial name="_FinancialQuickNav" />
+    <partial name="_FinancialSysHero" />
+
+    <aside class="erp-ledger-note" aria-label="الأثر المحاسبي">
+        <div class="erp-ledger-note__mark" aria-hidden="true"><i class="fas fa-book-open"></i></div>
+        <div>
+            <strong>@(Model.Status == MaintenanceInvoiceStatus.Paid ? "إيراد صيانة مرحّل" : "بانتظار السداد")</strong>
+            <p>
+                @if (Model.Status == MaintenanceInvoiceStatus.Paid)
+                {
+                    <text>صافي الشركة يُرحَّل مديناً على رصيد المحفظة ودائناً على إيراد الخدمات. عمولة المحصّل تبقى خارج هذا القيد.</text>
+                }
+                else if (Model.Status == MaintenanceInvoiceStatus.Cancelled)
+                {
+                    <text>الفاتورة الملغاة لا تُبقي قيداً مرحّلاً.</text>
+                }
+                else
+                {
+                    <text>القيد يُنشأ عند السداد من محفظة العميل، بمبلغ صافي الشركة.</text>
+                }
+            </p>
+        </div>
+        <a class="btn btn-outline-secondary micro-btn" asp-controller="CompanyAccounting" asp-action="Index">دفتر القيود</a>
+    </aside>
+
+    <section class="erp-kpis">
+        <div class="erp-kpi">
+            <span>الإجمالي على العميل</span>
+            <strong>@SyrianCurrencyHelper.FormatNew(Model.GrossAmount)</strong>
+        </div>
+        <div class="erp-kpi">
+            <span>صافي الشركة</span>
+            <strong>@SyrianCurrencyHelper.FormatNew(Model.NetAmountToCompany)</strong>
+        </div>
+        <div class="erp-kpi">
+            <span>العمولة</span>
+            <strong>@SyrianCurrencyHelper.FormatNew(Model.CommissionAmount)</strong>
+        </div>
+        <div class="erp-kpi">
+            <span>الحالة</span>
+            <strong>@statusLabel</strong>
+        </div>
+    </section>
+
+    <section class="erp-report-card mb-3">
+        <div class="erp-report-card__head">
+            <h2>بيان الفاتورة</h2>
+            <span class="erp-chip">#@Model.Id</span>
+        </div>
+        <div class="p-3">
+            <p class="mb-2"><span class="text-muted">العميل:</span> @(Model.Client?.Name ?? "—")</p>
+            <p class="mb-2"><span class="text-muted">التاريخ:</span> @Model.CreatedAt.ToString("yyyy-MM-dd")</p>
+            @if (Model.PaidAt.HasValue)
+            {
+                <p class="mb-2"><span class="text-muted">السداد:</span> @Model.PaidAt.Value.ToString("yyyy-MM-dd")</p>
+            }
+            <p class="mb-2"><span class="text-muted">العطل:</span> @Model.FaultExplanation</p>
+            <p class="mb-0"><span class="text-muted">الإصلاح:</span> @Model.FixExplanation</p>
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary micro-btn" asp-action="Index">السجل</a>
+        <a class="btn btn-outline-primary micro-btn"
+           asp-route="networkManager-requestsManagement"
+           asp-route-action="MaintenanceRequestDetails"
+           asp-route-id="@Model.MaintenanceRequestId">طلب الصيانة</a>
+    </div>
+</div>

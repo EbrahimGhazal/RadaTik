@@ -11,13 +11,16 @@ using global::RadaTik.Services;
 using global::RadaTik.Domain.CollectionPoint;
 using global::RadaTik.Services.CollectionPoint;
 using global::RadaTik.Services.Clients;
+using global::RadaTik.Services.Payments;
+using global::RadaTik.Models.Business;
 using global::RadaTik.ViewModels.CollectionPoint;
 
 namespace RadaTik.Areas.CollectionPoint.Controllers
 {
+
     [Area("CollectionPoint")]
     [Authorize(Roles = RoleNames.CollectionPoint)]
-    public class CollectionPointController : Controller
+    public partial class CollectionPointController : Controller
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
@@ -30,6 +33,7 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
         private readonly ICurrencyHelper _currencyHelper;
         private readonly ICompanyFinancialHelper _companyFinancial;
         private readonly IClientVipPolicyService _vipPolicy;
+        private readonly ISmartPaySettingsService _smartPaySettings;
 
         public CollectionPointController(
             ApplicationDbContext context,
@@ -42,7 +46,8 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
             ICollectionPointTopUpOrchestrator topUpOrchestrator,
             ICurrencyHelper currencyHelper,
             ICompanyFinancialHelper companyFinancial,
-            IClientVipPolicyService vipPolicy)
+            IClientVipPolicyService vipPolicy,
+            ISmartPaySettingsService smartPaySettings)
         {
             _context = context;
             _userManager = userManager;
@@ -55,6 +60,7 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
             _currencyHelper = currencyHelper;
             _companyFinancial = companyFinancial;
             _vipPolicy = vipPolicy;
+            _smartPaySettings = smartPaySettings;
         }
 
         private IActionResult ApplyOperationOutcome(CollectionPointOperationOutcome outcome)
@@ -127,8 +133,15 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
                 await _context.SaveChangesAsync();
             }
 
-            List<Network> networks = await _context.Networks
-                .Where(n => n.Status != NetworkStatus.Inactive)
+            CollectionPointAccessScope access = await CollectionPointNetworkAccess.ResolveAsync(_context, user);
+            IQueryable<Network> networksQuery = _context.Networks
+                .Where(n => n.Status != NetworkStatus.Inactive);
+            if (!access.IsPlatformWide)
+            {
+                networksQuery = networksQuery.Where(n => access.NetworkIds.Contains(n.Id));
+            }
+
+            List<Network> networks = await networksQuery
                 .Include(n => n.ManagerUser)
                 .Include(n => n.ParentNetwork)
                 .OrderBy(n => n.ParentNetworkId.HasValue)
@@ -156,7 +169,8 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
             {
                 AccountBalance = account?.Balance ?? 0m,
                 Networks = networksList,
-                RecentTransactions = recentTransactions
+                RecentTransactions = recentTransactions,
+                IsPlatformWide = access.IsPlatformWide
             };
 
             return View(model);
@@ -170,6 +184,17 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
             {
                 ApplicationUser? user = await _userManager.GetUserAsync(User);
                 if (user == null)
+                {
+                    return Json(new List<ClientSearchResultItem>());
+                }
+
+                CollectionPointAccessScope access = await CollectionPointNetworkAccess.ResolveAsync(_context, user);
+                if (!access.CanAccess(networkId))
+                {
+                    return Json(new List<ClientSearchResultItem>());
+                }
+
+                if (access.IsPlatformWide && (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 3))
                 {
                     return Json(new List<ClientSearchResultItem>());
                 }
@@ -195,11 +220,17 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
                 DateTime now = DateTime.Now;
 
                 CompanyFinancialSnapshot financial = await _companyFinancial.GetSnapshotAsync(networkId);
+                SmartPayCompanyOptions companyOptions =
+                    await _smartPaySettings.GetOptionsForNetworkAsync(networkId);
+                OverdueRenewalPolicy overduePolicy = companyOptions.OverdueRenewalPolicy;
 
                 List<ClientSearchResultItem> items = new();
                 foreach (Client c in clients)
                 {
-                    int pendingMonths = SubscriptionArrearsCalculator.CalculatePendingMonths(c.AccountExpirationDate, now);
+                    int pendingMonths = SubscriptionRenewalMath.ResolveBillableMonths(
+                        c.AccountExpirationDate,
+                        now,
+                        overduePolicy);
                     (decimal discountedBase, decimal vatAmount, decimal amountPerMonth) =
                         await _vipPolicy.ApplyMonthlyPriceAsync(c);
                     decimal amountDueAccount = amountPerMonth * pendingMonths;
@@ -207,6 +238,14 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
                         c.AccountCurrency,
                         amountDueAccount,
                         financial.DefaultUsdToSypExchangeRate);
+
+                    IReadOnlyList<string> unrenewedNames =
+                        SubscriptionRenewalMath.ResolveBillableMonthNames(
+                            c.AccountExpirationDate,
+                            now,
+                            overduePolicy);
+                    bool accountEnabled = c.IsActive &&
+                        !string.Equals(c.ConnectionStatus, "معطل", StringComparison.OrdinalIgnoreCase);
 
                     items.Add(new ClientSearchResultItem
                     {
@@ -221,6 +260,15 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
                         CommissionAmount = vatAmount,
                         TotalPrice = amountPerMonth,
                         PendingMonths = pendingMonths,
+                        UnrenewedMonths = unrenewedNames.Count,
+                        UnrenewedMonthNames = string.Join("، ", unrenewedNames),
+                        ConnectionStatus = c.ConnectionStatus,
+                        AccountEnabled = accountEnabled,
+                        IsLiveConnected = false,
+                        LiveConnectionReady = false,
+                        LiveConnectionLabel = "غير متاح",
+                        LastRenewalDate = c.LastRenewalDate,
+                        IsRenewedThisMonth = ClientRenewalMarkers.IsRenewedThisMonth(c.LastRenewalDate, now),
                         AccountCurrency = c.AccountCurrency,
                         ExchangeRate = quote.ExchangeRate,
                         TotalAmountDue = amountDueAccount,
@@ -293,6 +341,7 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
 
             CollectionPointAccount? pointAccount = await _context.CollectionPointAccounts.FirstOrDefaultAsync(a => a.UserId == user.Id);
             decimal pointBalance = pointAccount?.Balance ?? 0m;
+            BillableInternetPackage billable = await _vipPolicy.ResolveBillablePackageAsync(client);
             (decimal currentPrice, decimal currentVat, decimal currentPriceWithVat) =
                 await _vipPolicy.ApplyMonthlyPriceAsync(client);
 
@@ -304,7 +353,12 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
                 .ToListAsync();
 
             CompanyFinancialSnapshot financial = await _companyFinancial.GetSnapshotAsync(networkId.Value);
-            int pendingMonths = SubscriptionArrearsCalculator.CalculatePendingMonths(client.AccountExpirationDate, DateTime.Now);
+            SmartPayCompanyOptions companyOptions =
+                await _smartPaySettings.GetOptionsForNetworkAsync(networkId.Value);
+            int pendingMonths = SubscriptionRenewalMath.ResolveBillableMonths(
+                client.AccountExpirationDate,
+                DateTime.Now,
+                companyOptions.OverdueRenewalPolicy);
             decimal amountDueAccount = currentPriceWithVat * pendingMonths;
             CollectionRenewalQuote renewalQuote = _collectionPaymentService.QuoteAccountCharge(
                 client.AccountCurrency,
@@ -322,6 +376,8 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
                 CompanyName = client.Network?.ParentNetwork?.Name ?? client.Network?.Name,
                 CurrentProfileId = client.ProfileId,
                 CurrentProfileName = client.Profile?.Name,
+                BillingProfileName = billable.Name,
+                RenewalPricedOnBaseProfile = billable.PricedFromBaseProfile,
                 CurrentProfilePrice = currentPriceWithVat,
                 CurrentBasePrice = currentPrice,
                 CurrentCommissionAmount = currentVat,
@@ -392,163 +448,5 @@ namespace RadaTik.Areas.CollectionPoint.Controllers
                 return RedirectToAction(nameof(ClientDetails), new { id = clientId });
             }
         }
-
-        /// <summary>تسديد وتجديد اشتراك مباشر من صفحة التفاصيل</summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> PayAndRequestRenewal(int clientId, decimal amount, string? notes)
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            int? networkId = await GetNetworkIdForCollectionPointAsync(user);
-            if (user == null || !networkId.HasValue)
-            {
-                TempData["Error"] = "هذه العملية تتطلب اختيار شبكة من لوحة نقطة التحصيل أولاً.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            try
-            {
-                CollectionPointOperationOutcome outcome = await _renewalOrchestrator.PayAndRenewAsync(
-                    new PayAndRenewCommand(clientId, networkId.Value, user.Id, notes));
-                return ApplyOperationOutcome(outcome);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "خطأ في تسديد وتقديم طلب تجديد للعميل {ClientId}", clientId);
-                TempData["Error"] = "حدث خطأ أثناء تنفيذ العملية.";
-                return RedirectToAction(nameof(ClientDetails), new { id = clientId });
-            }
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> ReceivePayment(int id)
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            int? networkId = await GetNetworkIdForCollectionPointAsync(user);
-
-            if (user == null || !networkId.HasValue)
-            {
-                TempData["Error"] = "هذه العملية تتطلب اختيار شبكة من لوحة نقطة التحصيل أولاً.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            Client? client = await _context.Clients.FirstOrDefaultAsync(c => c.Id == id && c.NetworkId == networkId.Value);
-            if (client == null)
-            {
-                return NotFound();
-            }
-
-            CompanyFinancialSnapshot financial = await _companyFinancial.GetSnapshotAsync(
-                client.NetworkId ?? networkId.Value);
-
-            bool requiresExchange = CurrencyHelper.RequiresExchangeAtCollection(client.AccountCurrency);
-            return View(new ReceivePaymentViewModel
-            {
-                ClientId = client.Id,
-                ClientName = client.Name,
-                ClientUserName = client.UserName,
-                CurrentClientBalance = client.Balance,
-                AccountCurrency = client.AccountCurrency,
-                RequiresExchange = requiresExchange,
-                ExchangeRate = financial.DefaultUsdToSypExchangeRate
-            });
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ReceivePayment(ReceivePaymentViewModel model)
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            int? networkId = await GetNetworkIdForCollectionPointAsync(user);
-
-            if (user == null || !networkId.HasValue)
-            {
-                TempData["Error"] = "هذه العملية تتطلب اختيار شبكة من لوحة نقطة التحصيل أولاً.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
-
-            try
-            {
-                ReceivePaymentOutcome outcome = await _receivePaymentService.ProcessAsync(
-                    new ReceivePaymentCommand(
-                        model.ClientId,
-                        model.Amount,
-                        model.ExchangeRate,
-                        model.Notes,
-                        user.Id,
-                        networkId.Value));
-
-                if (outcome.NotFound)
-                {
-                    return NotFound();
-                }
-
-                if (outcome.ReturnView && outcome.ViewModel != null)
-                {
-                    if (!string.IsNullOrEmpty(outcome.ErrorMessage))
-                    {
-                        ModelState.AddModelError(string.Empty, outcome.ErrorMessage);
-                    }
-
-                    return View(outcome.ViewModel);
-                }
-
-                if (!outcome.IsSuccess)
-                {
-                    ModelState.AddModelError(string.Empty, outcome.ErrorMessage ?? "تعذر تسجيل التحصيل.");
-                    return View(model);
-                }
-
-                TempData["Success"] = outcome.SuccessMessage;
-                return RedirectToAction(nameof(Index), new { q = outcome.RedirectSearchQuery });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "خطأ أثناء تسجيل التحصيل للعميل {ClientId}", model.ClientId);
-                ModelState.AddModelError(string.Empty, "حدث خطأ أثناء تسجيل التحصيل.");
-                return View(model);
-            }
-        }
-
-        public async Task<IActionResult> History()
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            if (user == null)
-            {
-                return RedirectToAction("Login", "Account");
-            }
-
-            List<PaymentTransaction> txs = await _context.PaymentTransactions
-                .Where(t => t.ReceivedByUserId == user.Id)
-                .Include(t => t.Client)
-                .Include(t => t.ReceivedByUser)
-                .OrderByDescending(t => t.PaymentDate)
-                .Take(200)
-                .ToListAsync();
-
-            return View(txs);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> UnreadNotificationsCount()
-        {
-            ApplicationUser? user = await _userManager.GetUserAsync(User);
-            if (user == null)
-            {
-                return Json(new { count = 0 });
-            }
-
-            int count = await _context.UserNotifications
-                .AsNoTracking()
-                .CountAsync(n => n.UserId == user.Id && !n.IsRead);
-
-            return Json(new { count });
-        }
     }
 }
-

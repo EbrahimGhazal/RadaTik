@@ -24,6 +24,11 @@ public class JournalEntry
     [MaxLength(50)]
     public string? ReferenceNumber { get; set; }
 
+    /// <summary>مستند المصدر عند الترحيل التلقائي. يبقى None للقيد اليدوي.</summary>
+    public JournalSourceType SourceType { get; set; } = JournalSourceType.None;
+
+    public int? SourceId { get; set; }
+
     public JournalEntryStatus Status { get; set; } = JournalEntryStatus.Draft;
 
     [Required]

@@ -1,0 +1,28 @@
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var current = ViewBag.EmployeeFinancialNavCurrent as string
+        ?? ctrl switch
+        {
+            "MoneyDiary" => "diary",
+            "Warehouse" => "warehouse",
+            "WarehouseStocktake" => "stocktake",
+            "MaterialPurchaseInvoices" => "purchase",
+            "MaterialSalesInvoices" => "sales",
+            "CompanyPayroll" or "MyPayroll" => "payroll",
+            _ => ""
+        };
+    string ItemClass(string key) =>
+        "financial-quick-nav__item" + (string.Equals(current, key, StringComparison.OrdinalIgnoreCase) ? " is-current" : "");
+}
+<link rel="stylesheet" href="~/css/brand-colors.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/financial-quick-nav.css" asp-append-version="true" />
+<nav class="financial-quick-nav financial-quick-nav--employee mb-3" aria-label="وحدات المالية للموظف">
+    <div class="financial-quick-nav__panel is-open" style="display:flex">
+        <a class="@ItemClass("diary")" asp-area="CompanyEmployee" asp-controller="MoneyDiary" asp-action="Index"><i class="fas fa-book"></i> الدفتر</a>
+        <a class="@ItemClass("warehouse")" asp-area="CompanyEmployee" asp-controller="Warehouse" asp-action="Index"><i class="fas fa-warehouse"></i> المستودع</a>
+        <a class="@ItemClass("purchase")" asp-area="CompanyEmployee" asp-controller="MaterialPurchaseInvoices" asp-action="Index"><i class="fas fa-cart-plus"></i> شراء</a>
+        <a class="@ItemClass("sales")" asp-area="CompanyEmployee" asp-controller="MaterialSalesInvoices" asp-action="Index"><i class="fas fa-cash-register"></i> بيع</a>
+        <a class="@ItemClass("stocktake")" asp-area="CompanyEmployee" asp-controller="WarehouseStocktake" asp-action="Index"><i class="fas fa-clipboard-check"></i> جرد</a>
+        <a class="@ItemClass("payroll")" asp-area="CompanyEmployee" asp-controller="CompanyPayroll" asp-action="Index"><i class="fas fa-users"></i> الرواتب</a>
+    </div>
+</nav>

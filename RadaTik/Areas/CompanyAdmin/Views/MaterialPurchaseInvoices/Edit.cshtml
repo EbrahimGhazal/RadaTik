@@ -1,23 +1,39 @@
 @model RadaTik.Areas.CompanyAdmin.ViewModels.MaterialPurchaseInvoiceEditViewModel
+@using RadaTik.Models
+@using RadaTik.Models.Business
 @{
     ViewData["Title"] = $"تعديل فاتورة شراء #{Model.Id}";
-    var paymentStatus = Model.IsPaid ? "paid" : "unpaid";
+    var paymentStatus = !Model.IsPaid ? "unpaid" : Model.LinkedToWallet ? "paid_wallet" : "paid";
+    var items = Model.WarehouseItems;
 }
 
 <div class="financial-page material-invoice-page material-invoice-page--purchase">
     <partial name="_WarehouseSubNav" />
     <h1 class="mb-3">تعديل فاتورة شراء #@Model.Id</h1>
-    <p class="text-muted">تعديل بيانات الرأس فقط — البنود والمستودع دون تغيير. الإجمالي: <strong>@SyrianCurrencyHelper.FormatNew(Model.TotalAmount)</strong> ل.س</p>
+    <p class="text-muted mb-3">
+        يمكن تعديل الرأس والبنود والكميات. يُحدَّث المستودع والدفتر تلقائياً.
+        العملة: <strong>@(Model.Currency == PricingCurrency.USD ? "$" : "ل.س")</strong>
+        — الإجمالي الحالي: <strong>@CurrencyHelper.FormatAmount(Model.TotalAmount, Model.Currency)</strong>
+    </p>
 
-    <form method="post" class="card financial-form-card border-0 shadow-sm">
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <form method="post" class="card financial-form-card border-0 shadow-sm" id="purchase-edit-form">
         @Html.AntiForgeryToken()
         <input type="hidden" name="id" value="@Model.Id" />
         <div class="card-body row g-3">
-            <div class="col-md-4"><label class="form-label">التاريخ</label><input type="date" name="invoiceDate" class="form-control" value="@Model.InvoiceDate.ToString("yyyy-MM-dd")" required /></div>
+            <div class="col-md-4">
+                <label class="form-label">التاريخ</label>
+                <input type="date" name="invoiceDate" class="form-control" value="@Model.InvoiceDate.ToString("yyyy-MM-dd")" required />
+            </div>
             <div class="col-md-4">
                 <label class="form-label">مورد ERP</label>
                 @{
-                    var erpSuppliers = ViewBag.ErpSuppliers as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> ?? Enumerable.Empty<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
+                    var erpSuppliers = ViewBag.ErpSuppliers as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>
+                        ?? Enumerable.Empty<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
                 }
                 <select name="erpSupplierId" class="form-select mb-2">
                     <option value="">— من سجل ERP —</option>
@@ -29,7 +45,10 @@
                 <label class="form-label small text-muted">أو اسم حر</label>
                 <input name="supplierName" class="form-control" value="@Model.SupplierName" />
             </div>
-            <div class="col-md-4"><label class="form-label">ملاحظات</label><input name="notes" class="form-control" value="@Model.Notes" /></div>
+            <div class="col-md-4">
+                <label class="form-label">ملاحظات</label>
+                <input name="notes" class="form-control" value="@Model.Notes" />
+            </div>
             <div class="col-12">
                 @{
                     ViewData["MaterialInvoiceRequireExplicitChoice"] = false;
@@ -38,14 +57,154 @@
                 }
                 <partial name="_MaterialInvoicePaymentPanel" />
             </div>
+
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h6 mb-0">بنود الشراء</h2>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="add-purchase-line">إضافة بند</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" id="purchase-lines">
+                        <thead>
+                            <tr>
+                                <th>المادة</th>
+                                <th style="width:7rem">وحدة</th>
+                                <th style="width:6rem">كمية</th>
+                                <th style="width:7rem">سعر الوحدة</th>
+                                <th style="width:3rem"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Lines.Count; i++)
+                            {
+                                var line = Model.Lines[i];
+                                <tr class="purchase-line-row">
+                                    <td>
+                                        <input type="hidden" name="lines[@i].WarehouseItemId" value="@line.WarehouseItemId" class="line-item-id" />
+                                        <input type="hidden" name="lines[@i].ModelNumber" value="@line.ModelNumber" class="line-model" />
+                                        <input type="hidden" name="lines[@i].UnitsPerPackage" value="@(line.UnitsPerPackage <= 0 ? 1 : line.UnitsPerPackage)" />
+                                        <select class="form-select form-select-sm line-item-pick">
+                                            <option value="">— اختر صنفاً —</option>
+                                            @foreach (var it in items)
+                                            {
+                                                <option value="@it.Id"
+                                                        data-name="@it.Name"
+                                                        data-model="@it.ModelNumber"
+                                                        selected="@(line.WarehouseItemId == it.Id ? "selected" : null)">
+                                                    @it.Name @(string.IsNullOrWhiteSpace(it.ModelNumber) ? "" : $"({it.ModelNumber})")
+                                                </option>
+                                            }
+                                        </select>
+                                        <input class="form-control form-control-sm mt-1 line-item-name-input" name="lines[@i].ItemName" value="@line.ItemName" placeholder="أو اسم حر" />
+                                    </td>
+                                    <td>
+                                        <select class="form-select form-select-sm" name="lines[@i].PackageUnit">
+                                            <option value="@((int)MaterialPackageUnit.Piece)" selected="@(line.PackageUnit == MaterialPackageUnit.Piece)">قطعة</option>
+                                            <option value="@((int)MaterialPackageUnit.Box)" selected="@(line.PackageUnit == MaterialPackageUnit.Box)">علبة</option>
+                                            <option value="@((int)MaterialPackageUnit.Carton)" selected="@(line.PackageUnit == MaterialPackageUnit.Carton)">كرتونة</option>
+                                            <option value="@((int)MaterialPackageUnit.Bundle)" selected="@(line.PackageUnit == MaterialPackageUnit.Bundle)">ربطة</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input class="form-control form-control-sm" type="number" step="0.001" min="0.001"
+                                               name="lines[@i].PackageQuantity" value="@line.PackageQuantity" required />
+                                    </td>
+                                    <td>
+                                        <input class="form-control form-control-sm" type="number" step="0.01" min="0"
+                                               name="lines[@i].UnitPrice" value="@line.UnitPrice" required />
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-line" title="حذف">&times;</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
         <div class="card-footer">
-            <button type="submit" class="btn btn-primary micro-btn">حفظ</button>
+            <button type="submit" class="btn btn-primary micro-btn">حفظ التعديلات</button>
             <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary micro-btn">إلغاء</a>
         </div>
     </form>
 </div>
 
+<template id="purchase-line-template">
+    <tr class="purchase-line-row">
+        <td>
+            <input type="hidden" name="lines[__i__].WarehouseItemId" value="" />
+            <input type="hidden" name="lines[__i__].UnitsPerPackage" value="1" />
+            <select class="form-select form-select-sm line-item-pick">
+                <option value="">— اختر صنفاً —</option>
+                @foreach (var it in items)
+                {
+                    <option value="@it.Id" data-name="@it.Name" data-model="@it.ModelNumber">
+                        @it.Name @(string.IsNullOrWhiteSpace(it.ModelNumber) ? "" : $"({it.ModelNumber})")
+                    </option>
+                }
+            </select>
+            <input class="form-control form-control-sm mt-1 line-item-name-input" name="lines[__i__].ItemName" value="" placeholder="أو اسم حر" />
+            <input type="hidden" name="lines[__i__].ModelNumber" value="" class="line-model" />
+        </td>
+        <td>
+            <select class="form-select form-select-sm" name="lines[__i__].PackageUnit">
+                <option value="@((int)MaterialPackageUnit.Piece)">قطعة</option>
+                <option value="@((int)MaterialPackageUnit.Box)">علبة</option>
+                <option value="@((int)MaterialPackageUnit.Carton)">كرتونة</option>
+                <option value="@((int)MaterialPackageUnit.Bundle)">ربطة</option>
+            </select>
+        </td>
+        <td><input class="form-control form-control-sm" type="number" step="0.001" min="0.001" name="lines[__i__].PackageQuantity" value="1" required /></td>
+        <td><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="lines[__i__].UnitPrice" value="0" required /></td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger remove-line" title="حذف">&times;</button></td>
+    </tr>
+</template>
+
 @section Scripts {
     <partial name="_MaterialInvoiceChoicePanelsScript" />
+    <script>
+    (function () {
+        const tbody = document.querySelector('#purchase-lines tbody');
+        const tpl = document.getElementById('purchase-line-template');
+        const addBtn = document.getElementById('add-purchase-line');
+
+        function reindex() {
+            [...tbody.querySelectorAll('.purchase-line-row')].forEach((row, i) => {
+                row.querySelectorAll('input,select').forEach(el => {
+                    if (!el.name) return;
+                    el.name = el.name.replace(/lines\[\d+]/, 'lines[' + i + ']');
+                });
+            });
+        }
+
+        function bindPick(row) {
+            const pick = row.querySelector('.line-item-pick');
+            const idHidden = row.querySelector('.line-item-id') || row.querySelector('input[name*="WarehouseItemId"]');
+            const nameInput = row.querySelector('.line-item-name-input');
+            const modelHidden = row.querySelector('.line-model') || row.querySelector('input[name*="ModelNumber"]');
+            pick?.addEventListener('change', () => {
+                const opt = pick.options[pick.selectedIndex];
+                if (idHidden) idHidden.value = pick.value || '';
+                if (nameInput && opt?.dataset.name) nameInput.value = opt.dataset.name;
+                if (modelHidden) modelHidden.value = opt?.dataset.model || '';
+            });
+        }
+
+        tbody.querySelectorAll('.purchase-line-row').forEach(bindPick);
+        addBtn?.addEventListener('click', () => {
+            const i = tbody.querySelectorAll('.purchase-line-row').length;
+            tbody.insertAdjacentHTML('beforeend', tpl.innerHTML.replaceAll('__i__', String(i)));
+            bindPick(tbody.querySelector('.purchase-line-row:last-child'));
+            reindex();
+        });
+        tbody.addEventListener('click', e => {
+            const btn = e.target.closest('.remove-line');
+            if (!btn) return;
+            if (tbody.querySelectorAll('.purchase-line-row').length <= 1) return;
+            btn.closest('.purchase-line-row')?.remove();
+            reindex();
+        });
+    })();
+    </script>
 }

@@ -15,6 +15,15 @@
         ViewBag.FinancialHeroSubtitle = companyName;
     }
     <partial name="_FinancialSysHero" />
+    <partial name="_MaterialInvoiceLedgerNote" model="new RadaTik.Areas.CompanyAdmin.ViewModels.MaterialInvoiceLedgerNoteModel { IsSales = true, IsPaid = Model.IsPaid, IsCancelled = Model.IsCancelled, ViaWallet = Model.WalletTransactionId.HasValue }" />
+    <div class="card mb-3">
+        <div class="card-body row g-2">
+            <div class="col-md-3"><span class="text-muted small">العميل</span><div>@(Model.CustomerName ?? "—")</div></div>
+            <div class="col-md-3"><span class="text-muted small">التاريخ</span><div>@Model.InvoiceDate.ToString("yyyy-MM-dd")</div></div>
+            <div class="col-md-3"><span class="text-muted small">الإجمالي</span><div class="fw-semibold">@CurrencyHelper.FormatAmount(Model.TotalAmount, Model.Currency)</div></div>
+            <div class="col-md-3"><span class="text-muted small">الحالة</span><div>@(Model.IsCancelled ? "ملغاة" : Model.IsPaid ? "مسدّدة" : "غير مسدّدة")</div></div>
+        </div>
+    </div>
     <div class="card">
         <div class="table-responsive">
             <table class="table mb-0 radtk-data-table radtk-data-table--cards">
@@ -26,15 +35,14 @@
                         <td>@line.WarehouseItem?.Name</td>
                         <td>@line.PriceMode</td>
                         <td>@line.Quantity.ToString("N3")</td>
-                        <td>@SyrianCurrencyHelper.FormatNew(line.UnitPrice)</td>
-                        <td>@SyrianCurrencyHelper.FormatNew(line.LineTotal)</td>
+                        <td>@CurrencyHelper.FormatAmount(line.UnitPrice, Model.Currency)</td>
+                        <td>@CurrencyHelper.FormatAmount(line.LineTotal, Model.Currency)</td>
                     </tr>
                 }
                 </tbody>
             </table>
         </div>
     </div>
-    <p class="mt-2 fw-semibold">الإجمالي: @CurrencyHelper.FormatAmount(Model.TotalAmount, Model.Currency) — @(Model.IsPaid ? "مدفوعة" : "غير مدفوعة")</p>
     <div class="d-flex flex-wrap gap-2 mt-3">
         <a class="btn btn-outline-secondary micro-btn" asp-action="Index">رجوع</a>
         <a class="btn btn-outline-primary micro-btn" asp-action="Print" asp-route-id="@Model.Id" target="_blank"><i class="fas fa-print"></i> طباعة</a>

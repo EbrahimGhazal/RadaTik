@@ -7,16 +7,18 @@ public sealed class EmployeeSectorIndexMobileViewTests
     [Fact]
     public void CompanyEmployeeSectorIndex_FitsViewportOnCompactScreens()
     {
-        string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyEmployee", "Views", "Sector", "Index.cshtml"));
-        Assert.Contains("radtk-page-emp-sector-index", view);
-        Assert.Contains("employee-sector-page", view);
+        string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "Sector", "Index.cshtml"));
+        string viewStart = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "Sector", "_ViewStart.cshtml"));
+        Assert.Contains("radtk-page-sector-index", view);
         Assert.Contains("radtk-data-table--cards", view);
-        Assert.Contains("employee-sector-cards.css", view);
+        Assert.Contains("sector-index-mobile.css", view);
         Assert.Contains("data-label=\"القطاع\"", view);
         Assert.Contains("data-label=\"IP\"", view);
         Assert.Contains("radtk-col-actions", view);
-        Assert.Contains("employee-sector-actions__label", view);
-        Assert.Contains("id=\"employeeSectorsTable\"", view);
+        Assert.Contains("id=\"sectorsTable\"", view);
+        Assert.Contains("Sectors.Create", view);
+        Assert.Contains("UserCountBySectorId", view);
+        Assert.Contains("CompanyEmployee", viewStart);
     }
 
     [Fact]

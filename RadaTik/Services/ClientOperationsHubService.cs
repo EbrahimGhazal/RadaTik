@@ -35,7 +35,7 @@ public sealed class ClientTimelineItemViewModel
     public string? Detail { get; init; }
 }
 
-public sealed class ClientOperationsHubService(ApplicationDbContext context)
+public sealed class ClientOperationsHubService(ApplicationDbContext context) : IClientOperationsHubService
 {
     private readonly ApplicationDbContext _context = context;
 

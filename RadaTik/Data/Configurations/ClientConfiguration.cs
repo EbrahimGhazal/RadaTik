@@ -51,6 +51,8 @@ public sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
             .IsUnique()
             .HasFilter("[MikroTikServerId] IS NOT NULL");
         entity.HasIndex(e => e.NetworkId);
+        entity.HasIndex(e => e.AccountExpirationDate);
+        entity.HasIndex(e => e.PhoneNumber);
         entity.HasIndex(e => new { e.NetworkId, e.UserName, e.IsCrossServerDuplicate });
 
         entity.HasOne(c => c.Receiver)

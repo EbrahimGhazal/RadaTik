@@ -50,7 +50,10 @@ public class ClientsController : global::RadaTik.Controllers.ClientsController
 
     [RequirePermission("Clients.Create")]
 
-    public Task<IActionResult> CreateNetworkManager() => Create();
+    public Task<IActionResult> CreateNetworkManager(
+        [FromServices] global::RadaTik.Services.Payments.ISmartPaySettingsService smartPay,
+        CancellationToken ct) =>
+        Create(smartPay, ct);
 
 }
 

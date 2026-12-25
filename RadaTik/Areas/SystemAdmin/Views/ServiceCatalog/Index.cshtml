@@ -21,6 +21,18 @@
         ("SpeedProfile", Model.SpeedProfilePricing, "fa-gauge-high")
     };
 
+    var companyModuleRows = new (string Prefix, ServicePricingCardViewModel Pricing, string Icon)[]
+    {
+        ("Warehouse", Model.WarehousePricing, "fa-warehouse"),
+        ("MoneyDiary", Model.MoneyDiaryPricing, "fa-book"),
+        ("Payroll", Model.PayrollPricing, "fa-money-check-dollar"),
+        ("Erp", Model.ErpPricing, "fa-sitemap"),
+        ("MikroTikProgramming", Model.MikroTikProgrammingPricing, "fa-terminal")
+    };
+    var aiAgentRows = Model.AiAgentPricings
+        .Select(r => (Prefix: r.FeatureKey, Pricing: r.Pricing, Icon: r.Icon))
+        .ToArray();
+
     bool IsRecurringConfigured(ServicePricingCardViewModel pricing) =>
         pricing.HasInitialPricing && pricing.HasRenewalPricing;
 
@@ -296,6 +308,162 @@
 
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center gap-2">
+            <i class="fas fa-building text-primary"></i>
+            <strong>وحدات إدارة الشركة</strong>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive service-catalog-shell">
+                <table class="table table-hover align-middle mb-0 service-catalog-table service-catalog-table--recurring">
+                    <thead class="table-light">
+                        <tr>
+                            <th>الخدمة</th>
+                            <th class="text-end">سعر التفعيل</th>
+                            <th>دورة التجديد</th>
+                            <th class="text-end">سعر التجديد</th>
+                            <th class="text-end">مجاني (تفعيل)</th>
+                            <th class="text-end">مجاني (تجديد)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in companyModuleRows)
+                        {
+                            var p = row.Pricing;
+                            var prefix = row.Prefix;
+                            var configured = IsRecurringConfigured(p);
+                            <tr class="service-row @(configured ? "service-priced" : "service-unpriced")"
+                                data-search="@($"{p.ServiceName} {p.Description}")">
+                                <td class="service-catalog-cell--lead">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="fas @row.Icon text-primary"></i>
+                                        <div>
+                                            <div class="fw-semibold">@p.ServiceName</div>
+                                            <div class="text-muted small">@p.Description</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td data-label="سعر التفعيل (ل.س.ج)">
+                                    <input type="number" min="0" step="0.01"
+                                           name="@($"{prefix}.InitialPriceSyp")"
+                                           class="form-control form-control-sm text-end pricing-input"
+                                           value="@p.InitialPriceSyp.ToString("0.##", CultureInfo.InvariantCulture)" required />
+                                </td>
+                                <td data-label="دورة التجديد">
+                                    <select name="@($"{prefix}.RenewalBillingPeriod")"
+                                            class="form-select form-select-sm" required>
+                                        @foreach (var period in renewalPeriods)
+                                        {
+                                            <option value="@((int)period)" selected="@(period == p.RenewalBillingPeriod ? "selected" : null)">
+                                                @PricingDisplay.BillingPeriodLabel(period)
+                                            </option>
+                                        }
+                                    </select>
+                                </td>
+                                <td data-label="سعر التجديد (ل.س.ج)">
+                                    <input type="number" min="0" step="0.01"
+                                           name="@($"{prefix}.RenewalPricePerUnitSyp")"
+                                           class="form-control form-control-sm text-end pricing-input"
+                                           value="@p.RenewalPricePerUnitSyp.ToString("0.##", CultureInfo.InvariantCulture)" required />
+                                </td>
+                                <td data-label="مجاني (تفعيل)">
+                                    <input type="number" min="0" max="@maxFreeUnitsLimit" step="1"
+                                           name="@($"{prefix}.FreeInitialUnits")"
+                                           class="form-control form-control-sm text-end free-units-input"
+                                           value="@p.FreeInitialUnits" />
+                                </td>
+                                <td data-label="مجاني (تجديد)">
+                                    <input type="number" min="0" max="@maxFreeUnitsLimit" step="1"
+                                           name="@($"{prefix}.FreeRenewalUnits")"
+                                           class="form-control form-control-sm text-end free-units-input"
+                                           value="@p.FreeRenewalUnits" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center gap-2">
+            <i class="fas fa-robot text-primary"></i>
+            <strong>موظفو AI</strong>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive service-catalog-shell">
+                <table class="table table-hover align-middle mb-0 service-catalog-table service-catalog-table--recurring">
+                    <thead class="table-light">
+                        <tr>
+                            <th>الموظف</th>
+                            <th class="text-end">سعر التفعيل</th>
+                            <th>دورة التجديد</th>
+                            <th class="text-end">سعر التجديد</th>
+                            <th class="text-end">مجاني (تفعيل)</th>
+                            <th class="text-end">مجاني (تجديد)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in aiAgentRows)
+                        {
+                            var p = row.Pricing;
+                            var prefix = row.Prefix;
+                            var configured = IsRecurringConfigured(p);
+                            <tr class="service-row @(configured ? "service-priced" : "service-unpriced")"
+                                data-search="@($"{p.ServiceName} {p.Description}")">
+                                <td class="service-catalog-cell--lead">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="fas @row.Icon text-primary"></i>
+                                        <div>
+                                            <div class="fw-semibold">@p.ServiceName</div>
+                                            <div class="text-muted small">@p.Description</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td data-label="سعر التفعيل (ل.س.ج)">
+                                    <input type="number" min="0" step="0.01"
+                                           name="@($"{prefix}.InitialPriceSyp")"
+                                           class="form-control form-control-sm text-end pricing-input"
+                                           value="@p.InitialPriceSyp.ToString("0.##", CultureInfo.InvariantCulture)" required />
+                                </td>
+                                <td data-label="دورة التجديد">
+                                    <select name="@($"{prefix}.RenewalBillingPeriod")"
+                                            class="form-select form-select-sm" required>
+                                        @foreach (var period in renewalPeriods)
+                                        {
+                                            <option value="@((int)period)" selected="@(period == p.RenewalBillingPeriod ? "selected" : null)">
+                                                @PricingDisplay.BillingPeriodLabel(period)
+                                            </option>
+                                        }
+                                    </select>
+                                </td>
+                                <td data-label="سعر التجديد (ل.س.ج)">
+                                    <input type="number" min="0" step="0.01"
+                                           name="@($"{prefix}.RenewalPricePerUnitSyp")"
+                                           class="form-control form-control-sm text-end pricing-input"
+                                           value="@p.RenewalPricePerUnitSyp.ToString("0.##", CultureInfo.InvariantCulture)" required />
+                                </td>
+                                <td data-label="مجاني (تفعيل)">
+                                    <input type="number" min="0" max="@maxFreeUnitsLimit" step="1"
+                                           name="@($"{prefix}.FreeInitialUnits")"
+                                           class="form-control form-control-sm text-end free-units-input"
+                                           value="@p.FreeInitialUnits" />
+                                </td>
+                                <td data-label="مجاني (تجديد)">
+                                    <input type="number" min="0" max="@maxFreeUnitsLimit" step="1"
+                                           name="@($"{prefix}.FreeRenewalUnits")"
+                                           class="form-control form-control-sm text-end free-units-input"
+                                           value="@p.FreeRenewalUnits" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center gap-2">
             <i class="fas fa-percent text-primary"></i>
             <strong>خدمات مستقلة</strong>
         </div>
@@ -355,6 +523,25 @@
                                        name="ProfileTaxPercentage"
                                        class="form-control form-control-sm text-end pricing-input"
                                        value="@Model.ProfilePriceTax.Price.ToString("0.##", CultureInfo.InvariantCulture)" required />
+                            </td>
+                        </tr>
+                        <tr class="service-row @(Model.PayrollWalletTransferCommission.CommissionValue > 0m ? "service-priced" : "service-unpriced")"
+                            data-search="عمولة تغذية محفظة الموظف @Model.PayrollWalletTransferCommission.Description">
+                            <td class="service-catalog-cell--lead">
+                                <div class="fw-semibold"><i class="fas fa-wallet text-primary me-1"></i> @Model.PayrollWalletTransferCommission.ServiceName</div>
+                                <div class="text-muted small">@Model.PayrollWalletTransferCommission.Description</div>
+                            </td>
+                            <td data-label="الإعداد">
+                                <select name="PayrollWalletTransferCommissionMode" class="form-select form-select-sm">
+                                    <option value="@((int)MaintenanceCommissionMode.Fixed)" selected="@(Model.PayrollWalletTransferCommission.CommissionMode == MaintenanceCommissionMode.Fixed ? "selected" : null)">مبلغ ثابت لكل عملية</option>
+                                    <option value="@((int)MaintenanceCommissionMode.Percent)" selected="@(Model.PayrollWalletTransferCommission.CommissionMode == MaintenanceCommissionMode.Percent ? "selected" : null)">نسبة مئوية من مبلغ التغذية</option>
+                                </select>
+                            </td>
+                            <td data-label="القيمة">
+                                <input type="number" min="0" step="0.01"
+                                       name="PayrollWalletTransferCommissionValue"
+                                       class="form-control form-control-sm text-end pricing-input"
+                                       value="@Model.PayrollWalletTransferCommission.CommissionValue.ToString("0.##", CultureInfo.InvariantCulture)" required />
                             </td>
                         </tr>
                     </tbody>

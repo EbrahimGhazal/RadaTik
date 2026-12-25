@@ -50,6 +50,19 @@ namespace RadaTik.ViewModels.CompanyAdmin
         [Display(Name = "ملاحظات")]
         [StringLength(1000)]
         public string? Notes { get; set; }
+
+        public List<CompanyWalletPendingTopUpItem> PendingRequests { get; set; } = [];
+    }
+
+    public sealed class CompanyWalletPendingTopUpItem
+    {
+        public int Id { get; set; }
+        public decimal Amount { get; set; }
+        public string? Method { get; set; }
+        public string? ReferenceNumber { get; set; }
+        public DateTime RequestedAt { get; set; }
+        public bool IsOverdue { get; set; }
+        public string WaitingAgeLabel { get; set; } = "";
     }
 
     public sealed class CompanyWalletTransactionsViewModel
@@ -72,7 +85,10 @@ namespace RadaTik.ViewModels.CompanyAdmin
         public decimal CashBoxBalanceSyp { get; set; }
         public decimal CashBoxBalanceUsd { get; set; }
         public int PendingTopUpRequests { get; set; }
+        public int OverduePendingTopUpRequests { get; set; }
         public int PendingClientTopUpRequests { get; set; }
+        public List<CompanyWalletPendingTopUpItem> PendingRequests { get; set; } = [];
+        public int SlaMinutes { get; set; } = 30;
     }
 
 }

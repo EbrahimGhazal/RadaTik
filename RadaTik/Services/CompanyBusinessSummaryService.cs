@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
+using RadaTik.Domain.Erp;
 using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Models.Business;
@@ -25,7 +26,9 @@ public sealed class CompanyBusinessSummary
     public decimal CashBoxBalance { get; init; }
     public decimal CashBoxBalanceUsd { get; init; }
     public decimal UnpaidMaterialPurchaseTotal { get; init; }
+    public decimal UnpaidMaterialPurchaseTotalUsd { get; init; }
     public decimal UnpaidMaterialSalesTotal { get; init; }
+    public decimal UnpaidMaterialSalesTotalUsd { get; init; }
 }
 
 public interface ICompanyBusinessSummaryService
@@ -55,7 +58,10 @@ public sealed class CompanyBusinessSummaryService(
 
         List<MoneyDiaryEntry> diary = await _context.MoneyDiaryEntries
           .AsNoTracking()
-          .Where(e => e.CompanyNetworkId == companyNetworkId && e.EntryDate >= monthStart && e.EntryDate < monthEnd)
+          .Where(e => e.CompanyNetworkId == companyNetworkId
+                      && !e.IsVoided
+                      && e.EntryDate >= monthStart
+                      && e.EntryDate < monthEnd)
           .ToListAsync(ct);
 
         int year = DateTime.Today.Year;
@@ -85,6 +91,8 @@ public sealed class CompanyBusinessSummaryService(
           .AsNoTracking()
           .Where(i => i.CompanyNetworkId == companyNetworkId && !i.IsCancelled && !i.IsPaid)
           .ToListAsync(ct);
+        ErpAmountSplit.Totals unpaidPurchases = ErpAmountSplit.Of(materialPurchases.Select(i => (i.TotalAmount, i.Currency)));
+        ErpAmountSplit.Totals unpaidSales = ErpAmountSplit.Of(materialSales.Select(i => (i.TotalAmount, i.Currency)));
 
         return new CompanyBusinessSummary
         {
@@ -109,8 +117,10 @@ public sealed class CompanyBusinessSummaryService(
             PendingMaintenanceInvoicesAmount = pendingMaintenance.Sum(i => i.GrossAmount),
             CashBoxBalance = cashBox?.Balance ?? 0m,
             CashBoxBalanceUsd = cashBox?.BalanceUsd ?? 0m,
-            UnpaidMaterialPurchaseTotal = materialPurchases.Sum(i => i.TotalAmount),
-            UnpaidMaterialSalesTotal = materialSales.Sum(i => i.TotalAmount)
+            UnpaidMaterialPurchaseTotal = unpaidPurchases.Syp,
+            UnpaidMaterialPurchaseTotalUsd = unpaidPurchases.Usd,
+            UnpaidMaterialSalesTotal = unpaidSales.Syp,
+            UnpaidMaterialSalesTotalUsd = unpaidSales.Usd
         };
     }
 }

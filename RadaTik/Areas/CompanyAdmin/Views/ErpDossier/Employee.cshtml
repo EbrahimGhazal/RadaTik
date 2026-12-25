@@ -1,0 +1,147 @@
+@model RadaTik.Services.ErpEmployeeDossier
+@{
+    ViewData["Title"] = "اضبارة الموظف — " + Model.DisplayName;
+    var companyName = ViewBag.CompanyName as string ?? "";
+
+    ViewBag.FinancialHeroIcon = "fas fa-id-badge";
+    ViewBag.FinancialHeroTheme = "default";
+    ViewBag.FinancialHeroSubtitle = companyName;
+    ViewBag.FinancialHeroChips = new[] { ("fas fa-user-tie", "موظف"), ("fas fa-folder-open", "اضبارة ERP") };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-dossier.css" asp-append-version="true" />
+}
+
+<div class="financial-page financial-hub-page erp-dossier-page">
+    <partial name="_FinancialSysHero" />
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-erp-dossier"><i class="fas fa-arrow-right"></i> الأضابير</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-erp">لوحة ERP</a>
+        @if (!string.IsNullOrEmpty(Model.ApplicationUserId))
+        {
+            <a class="btn btn-outline-primary btn-sm"
+               asp-area="CompanyAdmin" asp-controller="Admin" asp-action="DetailsEmployee" asp-route-id="@Model.ApplicationUserId">
+                حساب النظام
+            </a>
+        }
+        @if (Model.PayrollEmployeeId.HasValue)
+        {
+            <a class="btn btn-outline-primary btn-sm"
+               asp-area="CompanyAdmin" asp-controller="Payroll" asp-action="EmployeeDetails" asp-route-id="@Model.PayrollEmployeeId">
+                ملف الرواتب
+            </a>
+        }
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                <div>
+                    <h1 class="h4 mb-1">@Model.DisplayName</h1>
+                    <p class="text-muted mb-0 small">
+                        @(Model.UserName ?? "بدون حساب دخول")
+                        @if (!string.IsNullOrWhiteSpace(Model.DepartmentName))
+                        {
+                            <span>· @Model.DepartmentName</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.JobTitle))
+                        {
+                            <span>· @Model.JobTitle</span>
+                        }
+                    </p>
+                </div>
+                <div>
+                    @if (Model.UserIsActive)
+                    {
+                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">نشط</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">موقوف</span>
+                    }
+                </div>
+            </div>
+
+            <div class="dossier-summary">
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">الراتب الشهري</div>
+                    <div class="dossier-stat__value">@(Model.MonthlySalary?.ToString("N0") ?? "—")</div>
+                </div>
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">رصيد المحفظة</div>
+                    <div class="dossier-stat__value">@(Model.WalletBalance?.ToString("N0") ?? "—")</div>
+                </div>
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">تاريخ التعيين</div>
+                    <div class="dossier-stat__value">@(Model.HireDate?.ToString("yyyy/MM/dd") ?? "—")</div>
+                </div>
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">الهاتف</div>
+                    <div class="dossier-stat__value">@(Model.Phone ?? "—")</div>
+                </div>
+            </div>
+
+            <div class="row g-2 small">
+                <div class="col-md-6"><span class="text-muted">البريد:</span> @(Model.Email ?? "—")</div>
+                <div class="col-md-6">
+                    <span class="text-muted">الأدوار:</span>
+                    @if (Model.Roles.Count == 0)
+                    {
+                        <span>—</span>
+                    }
+                    else
+                    {
+                        foreach (var role in Model.Roles)
+                        {
+                            <span class="badge text-bg-light border me-1">@role</span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-timeline" type="button">الخط الزمني (@Model.Timeline.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-salary" type="button">الزيادات (@Model.SalaryRevisions.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-payroll" type="button">حركات الراتب (@Model.PayrollTransactions.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-rewards" type="button">مكافآت/عقوبات (@Model.RewardPenalties.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-wallet" type="button">المحفظة (@Model.WalletTransactions.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-maint" type="button">الصيانة (@Model.MaintenanceOps.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-install" type="button">التركيب (@Model.Installations.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-speed" type="button">تغيير السرعة (@Model.SpeedChanges.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-tasks" type="button">المهام (@Model.Tasks.Count)</button></li>
+    </ul>
+
+    <div class="tab-content card border-0 shadow-sm">
+        <div class="tab-pane fade show active p-3" id="tab-timeline">
+            <partial name="_EventTimeline" model="Model.Timeline" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-salary">
+            <partial name="_EventTable" model="Model.SalaryRevisions" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-payroll">
+            <partial name="_EventTable" model="Model.PayrollTransactions" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-rewards">
+            <partial name="_EventTable" model="Model.RewardPenalties" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-wallet">
+            <partial name="_EventTable" model="Model.WalletTransactions" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-maint">
+            <partial name="_EventTable" model="Model.MaintenanceOps" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-install">
+            <partial name="_EventTable" model="Model.Installations" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-speed">
+            <partial name="_EventTable" model="Model.SpeedChanges" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-tasks">
+            <partial name="_EventTable" model="Model.Tasks" />
+        </div>
+    </div>
+</div>

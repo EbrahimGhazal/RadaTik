@@ -1,0 +1,112 @@
+@model IReadOnlyList<RadaTik.Models.CustomerServiceAiTechnicalReport>
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using RadaTik.Models
+@{
+    ViewData["Title"] = "التقارير التقنية";
+    ViewData["BodyClass"] = "cs-tech-reports-page";
+
+    string EnumLabel(Enum value)
+    {
+        var mem = value.GetType().GetMember(value.ToString()).FirstOrDefault();
+        var display = mem?.GetCustomAttribute<DisplayAttribute>();
+        return display?.GetName() ?? value.ToString();
+    }
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="cs-flash cs-flash--ok" role="status">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="cs-flash cs-flash--warn" role="alert">@TempData["Error"]</div>
+}
+
+<section class="cs-social" data-cs-tech-reports>
+    <header class="cs-social__hero">
+        <div class="cs-social__hero-copy">
+            <a asp-action="Index" class="cs-assist__back"><i class="fas fa-arrow-right" aria-hidden="true"></i> صندوق الوارد</a>
+            <h1 class="cs-assist__title"><i class="fas fa-chart-area" aria-hidden="true"></i> التقارير التقنية</h1>
+            <p class="cs-assist__subtitle">تقارير ترافك الأبراج من عيّنات MikroTik الحية — يومي / أسبوعي / شهري مع مخططات وعتبات مقترحة للمراجعة.</p>
+        </div>
+        <div class="cs-social__hero-actions">
+            <a class="cs-btn cs-btn--ghost" asp-action="AiTeamReport">تقرير فريق AI</a>
+            <a class="cs-btn cs-btn--ghost" asp-action="AiDesk">مكتب المدير</a>
+            <a class="cs-btn cs-btn--soft" asp-action="Index"><i class="fas fa-inbox" aria-hidden="true"></i> الصندوق</a>
+        </div>
+    </header>
+
+    <article class="cs-panel cs-social__composer">
+        <header class="cs-panel__head">
+            <div>
+                <h2><i class="fas fa-bolt" aria-hidden="true"></i> إنشاء تقرير الآن</h2>
+                <p>يُبنى من العيّنات المحفوظة فوراً. أو اطلب من «باسل AI» في المكتب: جهّز تقرير ترافك يومي/أسبوعي/شهري.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body" style="display:flex;flex-wrap:wrap;gap:.75rem;">
+            <form asp-action="CreateAiTechnicalReport" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@((int)AiTechnicalReportPeriod.Daily)" />
+                <button type="submit" class="cs-btn cs-btn--primary">تقرير يومي</button>
+            </form>
+            <form asp-action="CreateAiTechnicalReport" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@((int)AiTechnicalReportPeriod.Weekly)" />
+                <button type="submit" class="cs-btn cs-btn--soft">تقرير أسبوعي</button>
+            </form>
+            <form asp-action="CreateAiTechnicalReport" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@((int)AiTechnicalReportPeriod.Monthly)" />
+                <button type="submit" class="cs-btn cs-btn--ghost">تقرير شهري</button>
+            </form>
+        </div>
+    </article>
+
+    <article class="cs-panel">
+        <header class="cs-panel__head">
+            <div>
+                <h2><i class="fas fa-list" aria-hidden="true"></i> التقارير المنشورة</h2>
+                <p>أحدث @Model.Count تقريراً.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            @if (Model.Count == 0)
+            {
+                <p class="cs-assist__subtitle">لا توجد تقارير بعد — أنشئ تقريراً من الأزرار أعلاه أو عبر موظف القسم التقني AI.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>العنوان</th>
+                                <th>الفترة</th>
+                                <th>العيّنات</th>
+                                <th>التاريخ</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var r in Model)
+                        {
+                            <tr>
+                                <td>@r.Id</td>
+                                <td>@r.Title</td>
+                                <td>@EnumLabel(r.Period)</td>
+                                <td>@r.SampleCount.ToString("N0")</td>
+                                <td>@r.CreatedAtUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</td>
+                                <td><a class="cs-btn cs-btn--soft" asp-action="AiTechnicalReport" asp-route-id="@r.Id">عرض</a></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </article>
+</section>

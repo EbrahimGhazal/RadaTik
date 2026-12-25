@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using global::RadaTik.Constants;
 using global::RadaTik.Data;
+using global::RadaTik.Domain.Erp;
 using global::RadaTik.Helpers;
 using global::RadaTik.Models;
 using global::RadaTik.Models.Business;
@@ -20,16 +21,22 @@ public class CompanyAccountingController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly CompanyAccountingService _accountingService;
+    private readonly ICompanyAccountingService _accountingService;
+    private readonly AccountingPeriodCloseService _periodCloses;
+    private readonly IFinancialStatementService _statements;
 
     public CompanyAccountingController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        CompanyAccountingService accountingService)
+        ICompanyAccountingService accountingService,
+        AccountingPeriodCloseService periodCloses,
+        IFinancialStatementService statements)
     {
         _context = context;
         _userManager = userManager;
         _accountingService = accountingService;
+        _periodCloses = periodCloses;
+        _statements = statements;
     }
 
     [HttpGet]
@@ -50,11 +57,38 @@ public class CompanyAccountingController : Controller
             .OrderBy(a => a.Code)
             .ToListAsync();
 
-        ViewBag.Entries = await _context.JournalEntries.AsNoTracking()
+        List<JournalEntry> entries = await _context.JournalEntries.AsNoTracking()
             .Where(e => e.CompanyNetworkId == scope.CompanyNetworkId)
             .OrderByDescending(e => e.EntryDate)
+            .ThenByDescending(e => e.Id)
             .Take(50)
             .ToListAsync();
+        ViewBag.Entries = entries;
+
+        List<int> installationPaymentIds = entries
+            .Where(e => e.SourceType == JournalSourceType.InstallationRevenue && e.SourceId is > 0)
+            .Select(e => e.SourceId!.Value)
+            .Distinct()
+            .ToList();
+        ViewBag.InstallationInvoiceByPayment = installationPaymentIds.Count == 0
+            ? new Dictionary<int, int>()
+            : await _context.SubscriberInstallationInvoicePayments.AsNoTracking()
+                .Where(p => installationPaymentIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, p => p.SubscriberInstallationInvoiceId);
+
+        DateTime monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        List<JournalSourceFlowCount> flow = (await _context.JournalEntries.AsNoTracking()
+            .Where(e => e.CompanyNetworkId == scope.CompanyNetworkId
+                && e.Status == JournalEntryStatus.Posted
+                && e.EntryDate >= monthStart)
+            .GroupBy(e => e.SourceType)
+            .Select(g => new { Source = g.Key, Count = g.Count() })
+            .ToListAsync())
+            .Select(row => new JournalSourceFlowCount(JournalSourceCatalog.Describe(row.Source), row.Count))
+            .OrderBy(row => row.Source.Side)
+            .ThenByDescending(row => row.Count)
+            .ToList();
+        ViewBag.JournalFlow = flow;
 
         return View();
     }
@@ -149,6 +183,93 @@ public class CompanyAccountingController : Controller
 
         TempData[success ? "Success" : "Error"] = message;
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Periods()
+    {
+        ViewData["Title"] = "إقفال الفترات";
+        CompanyBusinessScopeHelper.CompanyScope? scope = await ResolveScopeAsync();
+        if (scope == null)
+        {
+            return RedirectToAction("Index", "Network");
+        }
+
+        ViewBag.CompanyName = scope.CompanyNetworkName;
+        ViewBag.ClosedPeriods = await _periodCloses.ListAsync(scope.CompanyNetworkId);
+        ViewBag.DefaultYear = DateTime.Today.Year;
+        ViewBag.DefaultMonth = DateTime.Today.Month;
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClosePeriod(int year, int month, string? notes)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await ResolveScopeAsync();
+        if (scope == null)
+        {
+            return RedirectToAction(nameof(Periods));
+        }
+
+        ApplicationUser? user = await _userManager.GetUserAsync(User);
+        (bool success, string message) = await _periodCloses.CloseMonthAsync(
+            scope.CompanyNetworkId, year, month, user?.Id, notes);
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Periods));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReopenPeriod(int id)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await ResolveScopeAsync();
+        if (scope == null)
+        {
+            return RedirectToAction(nameof(Periods));
+        }
+
+        (bool success, string message) = await _periodCloses.ReopenMonthAsync(scope.CompanyNetworkId, id);
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Periods));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Statements(
+        DateTime? fromDate,
+        DateTime? toDate,
+        DateTime? asOfDate,
+        PricingCurrency? currency)
+    {
+        ViewData["Title"] = "القوائم المالية";
+        CompanyBusinessScopeHelper.CompanyScope? scope = await ResolveScopeAsync();
+        if (scope == null)
+        {
+            return RedirectToAction("Index", "Network");
+        }
+
+        PricingCurrency reportCurrency = CashBoxHelper.NormalizeOperatingCurrency(
+            currency ?? PricingCurrency.SYP_New);
+        DateTime from = (fromDate ?? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)).Date;
+        DateTime to = (toDate ?? DateTime.Today).Date;
+        DateTime asOf = (asOfDate ?? DateTime.Today).Date;
+        if (to < from)
+        {
+            to = from;
+        }
+
+        await _accountingService.EnsureDefaultChartOfAccountsAsync(scope.CompanyNetworkId);
+
+        ViewBag.CompanyName = scope.CompanyNetworkName;
+        ViewBag.FromDate = from.ToString("yyyy-MM-dd");
+        ViewBag.ToDate = to.ToString("yyyy-MM-dd");
+        ViewBag.AsOfDate = asOf.ToString("yyyy-MM-dd");
+        ViewBag.Currency = reportCurrency;
+        ViewBag.ProfitAndLoss = await _statements.BuildProfitAndLossAsync(
+            scope.CompanyNetworkId, from, to, reportCurrency);
+        ViewBag.BalanceSheet = await _statements.BuildBalanceSheetAsync(
+            scope.CompanyNetworkId, asOf, reportCurrency);
+        return View();
     }
 
     private static List<JournalEntryLine> BuildLines(

@@ -72,7 +72,9 @@ public sealed class CompanyDocumentAppearanceService(
             TableDensity = row?.TableDensity ?? DocumentTableDensity.Comfortable,
             StripedRows = row?.StripedRows ?? true,
             FooterText = row?.FooterText,
-            ShowGeneratedAt = row?.ShowGeneratedAt ?? true
+            ShowGeneratedAt = row?.ShowGeneratedAt ?? true,
+            StampImagePath = row?.StampImagePath,
+            SignatureImagePath = row?.SignatureImagePath
         };
     }
 
@@ -128,24 +130,64 @@ public sealed class CompanyDocumentAppearanceService(
 
         if (command.RemoveCustomLogo && !string.IsNullOrWhiteSpace(row.CustomLogoPath))
         {
-            DeleteLogoFile(row.CustomLogoPath);
+            DeleteBrandFile(row.CustomLogoPath);
             row.CustomLogoPath = null;
             row.UseNetworkLogo = true;
         }
 
         if (command.LogoFile != null && command.LogoFile.Length > 0 && !ImageUploadRules.IsTooLarge(command.LogoFile))
         {
-            string? saved = await SaveLogoFileAsync(command.LogoFile, ct);
+            string? saved = await SaveBrandFileAsync(command.LogoFile, ct);
             if (!string.IsNullOrWhiteSpace(saved))
             {
                 if (!string.IsNullOrWhiteSpace(row.CustomLogoPath))
                 {
-                    DeleteLogoFile(row.CustomLogoPath);
+                    DeleteBrandFile(row.CustomLogoPath);
                 }
 
                 row.CustomLogoPath = saved;
                 row.UseNetworkLogo = false;
                 row.ShowLogo = true;
+            }
+        }
+
+        if (command.RemoveStamp && !string.IsNullOrWhiteSpace(row.StampImagePath))
+        {
+            DeleteBrandFile(row.StampImagePath);
+            row.StampImagePath = null;
+        }
+
+        if (command.StampFile != null && command.StampFile.Length > 0 && !ImageUploadRules.IsTooLarge(command.StampFile))
+        {
+            string? saved = await SaveBrandFileAsync(command.StampFile, ct);
+            if (!string.IsNullOrWhiteSpace(saved))
+            {
+                if (!string.IsNullOrWhiteSpace(row.StampImagePath))
+                {
+                    DeleteBrandFile(row.StampImagePath);
+                }
+
+                row.StampImagePath = saved;
+            }
+        }
+
+        if (command.RemoveSignature && !string.IsNullOrWhiteSpace(row.SignatureImagePath))
+        {
+            DeleteBrandFile(row.SignatureImagePath);
+            row.SignatureImagePath = null;
+        }
+
+        if (command.SignatureFile != null && command.SignatureFile.Length > 0 && !ImageUploadRules.IsTooLarge(command.SignatureFile))
+        {
+            string? saved = await SaveBrandFileAsync(command.SignatureFile, ct);
+            if (!string.IsNullOrWhiteSpace(saved))
+            {
+                if (!string.IsNullOrWhiteSpace(row.SignatureImagePath))
+                {
+                    DeleteBrandFile(row.SignatureImagePath);
+                }
+
+                row.SignatureImagePath = saved;
             }
         }
 
@@ -197,7 +239,9 @@ public sealed class CompanyDocumentAppearanceService(
             StripedRows = row?.StripedRows ?? true,
             FooterText = row?.FooterText,
             ShowGeneratedAt = row?.ShowGeneratedAt ?? true,
-            GeneratedAt = generatedAt
+            GeneratedAt = generatedAt,
+            StampImagePath = row?.StampImagePath,
+            SignatureImagePath = row?.SignatureImagePath
         };
     }
 
@@ -230,7 +274,7 @@ public sealed class CompanyDocumentAppearanceService(
 
     private static int ClampOpacity(int value) => Math.Clamp(value, 5, 40);
 
-    private async Task<string?> SaveLogoFileAsync(IFormFile file, CancellationToken ct)
+    private async Task<string?> SaveBrandFileAsync(IFormFile file, CancellationToken ct)
     {
         string ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".gif"))
@@ -247,7 +291,7 @@ public sealed class CompanyDocumentAppearanceService(
         return $"/uploads/document-brand/{uniqueFileName}";
     }
 
-    private void DeleteLogoFile(string publicPath)
+    private void DeleteBrandFile(string publicPath)
     {
         if (string.IsNullOrWhiteSpace(publicPath) || !publicPath.StartsWith("/uploads/document-brand/", StringComparison.OrdinalIgnoreCase))
         {

@@ -1,0 +1,77 @@
+@model RadaTik.ViewModels.Account.LoginWith2faViewModel
+@{
+    ViewData["Title"] = "التحقق بخطوتين";
+    ViewData["BodyClass"] = "login-page login-page--radatik-spa-identity";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+}
+
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-header">
+            <h1 class="h4 mb-2">التحقق بخطوتين</h1>
+            <p class="login-subtitle">أدخل الرمز من تطبيق المصادقة، أو اطلب إرساله عبر واتساب إن كان متاحاً.</p>
+        </div>
+        <div class="login-body">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success" role="alert">@TempData["Success"]</div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger" role="alert">@TempData["Error"]</div>
+            }
+            @if (TempData["Info"] != null)
+            {
+                <div class="alert alert-info" role="alert">@TempData["Info"]</div>
+            }
+
+            @if (Model.CanSendWhatsApp)
+            {
+                <form method="post" asp-action="SendWhatsApp2faCode" asp-controller="Account" asp-area="" class="mb-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="rememberMe" value="@(Model.RememberMe ? "true" : "false")" />
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                    <input type="hidden" name="app" value="@Model.AppRole" />
+                    <button type="submit" class="btn btn-success w-100">
+                        @(Model.WhatsAppCodeSent ? "إعادة إرسال الرمز عبر واتساب" : "إرسال الرمز عبر واتساب")
+                        @if (!string.IsNullOrWhiteSpace(Model.WhatsAppMaskedPhone))
+                        {
+                            <span class="small">(@Model.WhatsAppMaskedPhone)</span>
+                        }
+                    </button>
+                </form>
+            }
+
+            <form method="post" asp-action="LoginWith2fa" asp-controller="Account" asp-area="">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="RememberMe" />
+                <input type="hidden" asp-for="ReturnUrl" />
+                <input type="hidden" asp-for="AppRole" />
+                <input type="hidden" asp-for="WhatsAppCodeSent" />
+                <div asp-validation-summary="ModelOnly" class="validation-error"></div>
+                <div class="form-group">
+                    <label asp-for="TwoFactorCode" class="form-label"></label>
+                    <input asp-for="TwoFactorCode"
+                           class="form-control rt-input"
+                           inputmode="numeric"
+                           autocomplete="one-time-code"
+                           autofocus />
+                    <span asp-validation-for="TwoFactorCode" class="validation-error"></span>
+                </div>
+                <div class="form-check mb-3">
+                    <input asp-for="RememberMachine" class="form-check-input" />
+                    <label asp-for="RememberMachine" class="form-check-label">تذكر هذا الجهاز لمدة 90 يوماً</label>
+                </div>
+                <button type="submit" class="btn btn-primary rt-btn-submit w-100">تأكيد الدخول</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+}

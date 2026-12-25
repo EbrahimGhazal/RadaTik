@@ -17,6 +17,7 @@ public sealed class WarehouseItemRowViewModel
     public decimal? RetailPrice { get; init; }
     public decimal OnHand { get; init; }
     public bool IsActive { get; init; }
+    public string? CoverImagePath { get; init; }
 }
 
 public sealed class MaterialPurchaseInvoiceFormViewModel
@@ -39,8 +40,12 @@ public sealed class MaterialPurchaseInvoiceEditViewModel
     public string? SupplierName { get; set; }
     public int? ErpSupplierId { get; set; }
     public bool IsPaid { get; set; }
+    public bool LinkedToWallet { get; set; }
     public string? Notes { get; set; }
     public decimal TotalAmount { get; set; }
+    public PricingCurrency Currency { get; set; }
+    public List<MaterialInvoiceLineInput> Lines { get; set; } = [];
+    public IReadOnlyList<WarehouseItemRowViewModel> WarehouseItems { get; set; } = Array.Empty<WarehouseItemRowViewModel>();
 }
 
 public sealed class MaterialSalesInvoiceFormViewModel
@@ -63,8 +68,12 @@ public sealed class MaterialSalesInvoiceEditViewModel
     public string? CustomerName { get; set; }
     public int? ErpCustomerId { get; set; }
     public bool IsPaid { get; set; }
+    public bool LinkedToWallet { get; set; }
     public string? Notes { get; set; }
     public decimal TotalAmount { get; set; }
+    public PricingCurrency Currency { get; set; }
+    public List<MaterialSalesLineInput> Lines { get; set; } = [];
+    public IReadOnlyList<WarehouseItemRowViewModel> WarehouseItems { get; set; } = Array.Empty<WarehouseItemRowViewModel>();
 }
 
 public sealed class WarehouseStocktakeFormViewModel

@@ -69,15 +69,29 @@
                                 }
                                 @if (r.Status == ClientWalletTopUpRequestStatus.Pending)
                                 {
-                                    <form asp-action="Approve" method="post" class="d-inline">
+                                    <form asp-action="Approve" method="post" class="d-inline"
+                                          data-radatik-confirm
+                                          data-confirm-title="موافقة شحن المحفظة"
+                                          data-confirm-message="سيُضاف الرصيد إلى محفظة المشترك."
+                                          data-confirm-client="@clientLabel"
+                                          data-confirm-amount="@SyrianCurrencyHelper.FormatNew(r.Amount) ل.س.ج"
+                                          data-confirm-label="موافقة"
+                                          data-confirm-danger="true">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@r.Id" />
-                                        <button type="submit" class="btn btn-sm btn-success micro-btn" onclick="return confirm('تأكيد الموافقة وإضافة الرصيد للمشترك؟');"><i class="fas fa-check"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-success micro-btn"><i class="fas fa-check"></i></button>
                                     </form>
-                                    <form asp-action="Reject" method="post" class="d-inline">
+                                    <form asp-action="Reject" method="post" class="d-inline"
+                                          data-radatik-confirm
+                                          data-confirm-title="رفض شحن المحفظة"
+                                          data-confirm-message="لن يُضاف أي رصيد إلى محفظة المشترك."
+                                          data-confirm-client="@clientLabel"
+                                          data-confirm-amount="@SyrianCurrencyHelper.FormatNew(r.Amount) ل.س.ج"
+                                          data-confirm-label="رفض"
+                                          data-confirm-danger="true">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@r.Id" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger micro-btn" onclick="return confirm('تأكيد رفض الطلب؟');"><i class="fas fa-times"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger micro-btn"><i class="fas fa-times"></i></button>
                                     </form>
                                 }
                             </td>

@@ -1,0 +1,953 @@
+.traffic-alert-settings-page {
+    --tas-line: var(--brand-glass-border, rgba(148, 163, 184, 0.26));
+    --tas-muted: #64748b;
+    --tas-ink: #0f172a;
+    --tas-primary: var(--brand-primary, #0F766E);
+    --tas-primary-deep: var(--brand-primary-deep, #0B5C56);
+    --tas-accent: var(--brand-accent, #14B8A6);
+    --tas-surface: var(--brand-surface, rgba(255, 255, 255, 0.92));
+    --tas-shadow: var(--brand-shadow-soft, 0 14px 30px rgba(15, 23, 42, 0.09));
+    max-width: 960px;
+    font-family: "Cairo", "Tajawal", sans-serif;
+}
+
+[data-theme="dark"] .traffic-alert-settings-page,
+[data-bs-theme="dark"] .traffic-alert-settings-page {
+    --tas-line: rgba(148, 163, 184, 0.22);
+    --tas-muted: #94a3b8;
+    --tas-ink: #f8fafc;
+    --tas-surface: rgba(30, 41, 59, 0.92);
+}
+
+.traffic-alert-settings-page .tas-hero {
+    border-radius: 1.15rem;
+    border: 1px solid color-mix(in srgb, var(--tas-primary) 22%, var(--tas-line));
+    padding: 1.15rem 1.25rem;
+    background:
+        radial-gradient(720px 220px at 100% -30%, color-mix(in srgb, var(--tas-accent) 18%, transparent), transparent 58%),
+        radial-gradient(640px 200px at 0% -20%, color-mix(in srgb, var(--tas-primary) 16%, transparent), transparent 55%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.97), rgba(248, 250, 252, 0.92));
+    box-shadow: var(--tas-shadow);
+}
+
+[data-theme="dark"] .traffic-alert-settings-page .tas-hero,
+[data-bs-theme="dark"] .traffic-alert-settings-page .tas-hero {
+    background:
+        radial-gradient(720px 220px at 100% -30%, color-mix(in srgb, var(--tas-accent) 22%, transparent), transparent 58%),
+        radial-gradient(640px 200px at 0% -20%, color-mix(in srgb, var(--tas-primary) 24%, transparent), transparent 55%),
+        linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.78));
+}
+
+.traffic-alert-settings-page .tas-kicker {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tas-muted);
+    margin-bottom: 0.35rem;
+}
+
+.traffic-alert-settings-page .tas-title {
+    font-size: 1.35rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: var(--tas-ink);
+}
+
+.traffic-alert-settings-page .tas-sub,
+.traffic-alert-settings-page .tas-hint {
+    font-size: 0.86rem;
+    color: var(--tas-muted);
+    line-height: 1.55;
+    max-width: 42rem;
+}
+
+.traffic-alert-settings-page .tas-server-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--tas-line);
+    background: rgba(255, 255, 255, 0.7);
+    padding: 0.45rem 0.85rem;
+    font-weight: 650;
+    font-size: 0.86rem;
+}
+
+[data-theme="dark"] .traffic-alert-settings-page .tas-server-chip,
+[data-bs-theme="dark"] .traffic-alert-settings-page .tas-server-chip {
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.traffic-alert-settings-page .tas-card {
+    border: 1px solid var(--tas-line) !important;
+    border-radius: 14px;
+}
+
+.traffic-alert-settings-page .tas-section-title {
+    font-size: 1rem;
+    font-weight: 750;
+    color: var(--tas-ink);
+}
+
+.traffic-alert-settings-page .tas-table-wrap {
+    border: 1px solid var(--tas-line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.traffic-alert-settings-page .tas-table thead th {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--tas-muted);
+    background: rgba(148, 163, 184, 0.08);
+    border-bottom-color: var(--tas-line);
+    white-space: nowrap;
+}
+
+.traffic-alert-settings-page .tas-table td {
+    border-color: var(--tas-line);
+    vertical-align: middle;
+}
+
+.traffic-alert-settings-page .tas-row-active {
+    background: rgba(15, 118, 110, 0.04);
+}
+
+.traffic-alert-settings-page .tas-hero__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.85rem;
+}
+
+.traffic-alert-settings-page .tas-hero__copy {
+    min-width: 0;
+    flex: 1 1 14rem;
+}
+
+.traffic-alert-settings-page .tas-hero__action {
+    flex: 0 0 auto;
+}
+
+.traffic-alerts-hub {
+    max-width: none;
+    width: 100%;
+}
+
+.traffic-alerts-hub .tas-hub-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
+    gap: 0.85rem;
+}
+
+.traffic-alerts-hub .tas-hub-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    min-width: 0;
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--tas-line);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+}
+
+.traffic-alerts-hub .tas-hub-card.is-alert-on {
+    border-color: rgba(22, 163, 74, 0.28);
+    background:
+        linear-gradient(180deg, rgba(22, 163, 74, 0.06), transparent 42%),
+        rgba(255, 255, 255, 0.96);
+}
+
+.traffic-alerts-hub .tas-hub-card.is-alert-off {
+    border-color: rgba(148, 163, 184, 0.35);
+}
+
+[data-theme="dark"] .traffic-alerts-hub .tas-hub-card,
+[data-bs-theme="dark"] .traffic-alerts-hub .tas-hub-card {
+    background: rgba(15, 23, 42, 0.78);
+    box-shadow: 0 12px 28px rgba(2, 6, 23, 0.35);
+}
+
+[data-theme="dark"] .traffic-alerts-hub .tas-hub-card.is-alert-on,
+[data-bs-theme="dark"] .traffic-alerts-hub .tas-hub-card.is-alert-on {
+    background:
+        linear-gradient(180deg, rgba(34, 197, 94, 0.12), transparent 42%),
+        rgba(15, 23, 42, 0.78);
+}
+
+.traffic-alerts-hub .tas-hub-card__head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.traffic-alerts-hub .tas-hub-card__identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    min-width: 0;
+}
+
+.traffic-alerts-hub .tas-hub-card__icon {
+    flex: 0 0 auto;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 0.85rem;
+    display: inline-grid;
+    place-items: center;
+    color: #0F766E;
+    background: rgba(15, 118, 110, 0.1);
+}
+
+.traffic-alerts-hub .tas-hub-card__titles {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.traffic-alerts-hub .tas-hub-card__name {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--tas-ink);
+    word-break: break-word;
+}
+
+.traffic-alerts-hub .tas-hub-card__host {
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    font-weight: 650;
+    color: var(--tas-muted);
+    word-break: break-all;
+}
+
+.traffic-alerts-hub .tas-hub-card__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.traffic-alerts-hub .tas-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.55rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1.2;
+    border: 1px solid transparent;
+}
+
+.traffic-alerts-hub .tas-pill--ok {
+    color: #166534;
+    background: rgba(22, 163, 74, 0.12);
+    border-color: rgba(22, 163, 74, 0.22);
+}
+
+.traffic-alerts-hub .tas-pill--off {
+    color: #475569;
+    background: rgba(148, 163, 184, 0.16);
+    border-color: rgba(148, 163, 184, 0.28);
+}
+
+.traffic-alerts-hub .tas-pill--muted {
+    color: #64748b;
+    background: rgba(100, 116, 139, 0.12);
+    border-color: rgba(100, 116, 139, 0.2);
+}
+
+[data-theme="dark"] .traffic-alerts-hub .tas-pill--ok,
+[data-bs-theme="dark"] .traffic-alerts-hub .tas-pill--ok {
+    color: #bbf7d0;
+}
+
+[data-theme="dark"] .traffic-alerts-hub .tas-pill--off,
+[data-theme="dark"] .traffic-alerts-hub .tas-pill--muted,
+[data-bs-theme="dark"] .traffic-alerts-hub .tas-pill--off,
+[data-bs-theme="dark"] .traffic-alerts-hub .tas-pill--muted {
+    color: #e2e8f0;
+}
+
+.traffic-alerts-hub .tas-hub-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+}
+
+.traffic-alerts-hub .tas-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.55rem 0.65rem;
+    border-radius: 12px;
+    border: 1px solid var(--tas-line);
+    background: rgba(248, 250, 252, 0.9);
+}
+
+[data-theme="dark"] .traffic-alerts-hub .tas-metric,
+[data-bs-theme="dark"] .traffic-alerts-hub .tas-metric {
+    background: rgba(30, 41, 59, 0.72);
+}
+
+.traffic-alerts-hub .tas-metric__label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--tas-muted);
+}
+
+.traffic-alerts-hub .tas-metric__value {
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--tas-ink);
+    word-break: break-word;
+}
+
+.traffic-alerts-hub .tas-metric__value small {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--tas-muted);
+}
+
+.traffic-alerts-hub .tas-metric__hint {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #0F766E;
+}
+
+.traffic-alerts-hub .tas-hub-card__foot {
+    margin-top: auto;
+}
+
+.traffic-alerts-hub .tas-hub-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    width: 100%;
+    min-height: 2.55rem;
+    font-weight: 800;
+}
+
+@media (min-width: 992px) {
+    .traffic-alerts-hub .tas-hub-card__head {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .traffic-alerts-hub .tas-hub-card__badges {
+        justify-content: flex-end;
+        max-width: 42%;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .traffic-alert-settings-page {
+        max-width: none;
+    }
+
+    .traffic-alert-settings-page .tas-hero {
+        padding: 0.85rem 0.95rem;
+        border-radius: 14px;
+    }
+
+    .traffic-alert-settings-page .tas-title {
+        font-size: 1.18rem;
+    }
+
+    .traffic-alert-settings-page .tas-sub,
+    .traffic-alert-settings-page .tas-hint {
+        font-size: 0.8rem;
+        max-width: none;
+    }
+
+    .traffic-alerts-hub .tas-hub-list {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+    }
+}
+
+@media (min-width: 700px) and (max-width: 991.98px) {
+    .traffic-alerts-hub .tas-hub-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .traffic-alert-settings-page .tas-title {
+        font-size: 1.1rem;
+    }
+
+    .traffic-alert-settings-page .tas-hero__action {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .traffic-alerts-hub .tas-hub-card {
+        padding: 0.85rem 0.8rem;
+        gap: 0.75rem;
+        border-radius: 14px;
+    }
+
+    .traffic-alerts-hub .tas-hub-metrics {
+        gap: 0.45rem;
+    }
+
+    .traffic-alerts-hub .tas-metric {
+        padding: 0.5rem 0.55rem;
+    }
+
+    .traffic-alerts-hub .tas-metric__value {
+        font-size: 0.92rem;
+    }
+
+    .traffic-alerts-hub .tas-hub-action {
+        min-height: 2.7rem;
+    }
+}
+
+/* ——— صفحة ضبط عتبات سيرفر واحد (هوية RadaTik) ——— */
+.traffic-alert-settings-edit {
+    max-width: none;
+    width: 100%;
+}
+
+.traffic-alert-settings-edit .tas-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.traffic-alert-settings-edit .tas-hero__main {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    min-width: 0;
+    flex: 1 1 18rem;
+}
+
+.traffic-alert-settings-edit .tas-hero__icon {
+    flex: 0 0 auto;
+    width: 3.1rem;
+    height: 3.1rem;
+    border-radius: 1rem;
+    display: inline-grid;
+    place-items: center;
+    font-size: 1.2rem;
+    color: #fff;
+    background: linear-gradient(145deg, var(--tas-primary), color-mix(in srgb, var(--tas-accent) 55%, var(--tas-primary-deep)));
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--tas-primary) 28%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-hero__copy {
+    min-width: 0;
+}
+
+.traffic-alert-settings-edit .tas-kicker {
+    color: color-mix(in srgb, var(--tas-primary) 70%, var(--tas-muted));
+}
+
+.traffic-alert-settings-edit .tas-title {
+    margin: 0.1rem 0 0.35rem;
+    letter-spacing: -0.03em;
+}
+
+.traffic-alert-settings-edit .tas-defaults {
+    display: inline-block;
+    margin-inline-start: 0.2rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.78rem;
+    color: var(--tas-primary-deep);
+    background: color-mix(in srgb, var(--tas-primary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tas-primary) 18%, transparent);
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-defaults,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-defaults {
+    color: #99F6E4;
+}
+
+.traffic-alert-settings-edit .tas-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.traffic-alert-settings-edit .tas-server-chip {
+    gap: 0.55rem;
+    padding: 0.45rem 0.75rem 0.45rem 0.55rem;
+    border-radius: 1rem;
+    border-color: color-mix(in srgb, var(--tas-primary) 22%, var(--tas-line));
+    background: color-mix(in srgb, var(--tas-primary) 7%, var(--tas-surface));
+}
+
+.traffic-alert-settings-edit .tas-server-chip > i {
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 0.7rem;
+    display: inline-grid;
+    place-items: center;
+    color: var(--tas-primary);
+    background: color-mix(in srgb, var(--tas-primary) 12%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-server-chip__text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    min-width: 0;
+}
+
+.traffic-alert-settings-edit .tas-server-chip__text strong {
+    font-size: 0.88rem;
+    color: var(--tas-ink);
+}
+
+.traffic-alert-settings-edit .tas-server-chip__text small {
+    font-size: 0.72rem;
+    font-weight: 650;
+    color: var(--tas-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 14rem;
+}
+
+.traffic-alert-settings-edit .tas-form {
+    display: grid;
+    gap: 0.9rem;
+    margin-top: 1rem;
+}
+
+.traffic-alert-settings-edit .tas-panel {
+    border: 1px solid var(--tas-line);
+    border-radius: 1.1rem;
+    background: var(--tas-surface);
+    box-shadow: var(--tas-shadow);
+    overflow: hidden;
+    backdrop-filter: blur(8px);
+}
+
+.traffic-alert-settings-edit .tas-panel__body {
+    padding: 1.1rem 1.15rem;
+}
+
+.traffic-alert-settings-edit .tas-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.traffic-alert-settings-edit .tas-section-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.traffic-alert-settings-edit .tas-section-icon {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 0.75rem;
+    display: inline-grid;
+    place-items: center;
+    color: var(--tas-primary);
+    background: color-mix(in srgb, var(--tas-primary) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tas-primary) 18%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-section-icon--accent {
+    color: color-mix(in srgb, var(--tas-accent) 30%, var(--tas-primary-deep));
+    background: color-mix(in srgb, var(--tas-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--tas-accent) 28%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-section-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--tas-ink);
+}
+
+.traffic-alert-settings-edit .tas-hint {
+    margin: 0.35rem 0 0;
+    max-width: 40rem;
+}
+
+.traffic-alert-settings-edit .tas-count-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.8rem;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--tas-primary-deep);
+    background: color-mix(in srgb, var(--tas-primary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tas-primary) 20%, transparent);
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-count-chip,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-count-chip {
+    color: #99F6E4;
+}
+
+.traffic-alert-settings-edit .tas-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--tas-line);
+    background: color-mix(in srgb, var(--tas-primary) 5%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-switch .form-check-input {
+    width: 2.4rem;
+    height: 1.25rem;
+    margin: 0;
+    cursor: pointer;
+    background-color: #cbd5e1;
+    border-color: transparent;
+}
+
+.traffic-alert-settings-edit .tas-switch .form-check-input:checked {
+    background-color: var(--tas-primary);
+    border-color: var(--tas-primary);
+}
+
+.traffic-alert-settings-edit .tas-switch .form-check-label {
+    font-size: 0.82rem;
+    font-weight: 750;
+    color: var(--tas-ink);
+}
+
+.traffic-alert-settings-edit .tas-server-fields,
+.traffic-alert-settings-edit .tas-iface-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+}
+
+.traffic-alert-settings-edit .tas-field {
+    min-width: 0;
+}
+
+.traffic-alert-settings-edit .tas-field .form-label {
+    margin-bottom: 0.4rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--tas-muted);
+}
+
+.traffic-alert-settings-edit .tas-field--rx .form-label {
+    color: color-mix(in srgb, var(--tas-primary) 55%, var(--tas-muted));
+}
+
+.traffic-alert-settings-edit .tas-field--tx .form-label {
+    color: color-mix(in srgb, var(--tas-accent) 45%, var(--tas-muted));
+}
+
+.traffic-alert-settings-edit .tas-input-unit {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    border: 1px solid var(--tas-line);
+    border-radius: 0.85rem;
+    overflow: hidden;
+    background: rgba(248, 250, 252, 0.95);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.traffic-alert-settings-edit .tas-input-unit:focus-within {
+    border-color: color-mix(in srgb, var(--tas-primary) 45%, var(--tas-line));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tas-primary) 16%, transparent);
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-input-unit,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-input-unit {
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.traffic-alert-settings-edit .tas-input-unit .form-control {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    min-width: 0;
+    font-weight: 700;
+    color: var(--tas-ink);
+    background: transparent;
+}
+
+.traffic-alert-settings-edit .tas-unit {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--tas-primary-deep);
+    background: color-mix(in srgb, var(--tas-primary) 8%, transparent);
+    border-inline-start: 1px solid var(--tas-line);
+    white-space: nowrap;
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-unit,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-unit {
+    color: #5EEAD4;
+}
+
+.traffic-alert-settings-edit .tas-iface-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+}
+
+.traffic-alert-settings-edit .tas-iface-card {
+    position: relative;
+    min-width: 0;
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--tas-line);
+    border-radius: 1rem;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(248, 250, 252, 0.55));
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.traffic-alert-settings-edit .tas-iface-card:hover {
+    border-color: color-mix(in srgb, var(--tas-primary) 28%, var(--tas-line));
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+}
+
+.traffic-alert-settings-edit .tas-iface-card.is-on {
+    border-color: color-mix(in srgb, var(--tas-primary) 34%, var(--tas-line));
+    background:
+        linear-gradient(180deg, color-mix(in srgb, var(--tas-primary) 8%, #fff), rgba(248, 250, 252, 0.7));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tas-primary) 10%, transparent);
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-iface-card,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-iface-card {
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.55));
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-iface-card.is-on,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-iface-card.is-on {
+    background: linear-gradient(180deg, rgba(15, 118, 110, 0.18), rgba(15, 23, 42, 0.65));
+}
+
+.traffic-alert-settings-edit .tas-iface-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.7rem;
+    margin-bottom: 0.85rem;
+    min-width: 0;
+}
+
+.traffic-alert-settings-edit .tas-iface-card__identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.traffic-alert-settings-edit .tas-iface-card__glyph {
+    flex: 0 0 auto;
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 0.75rem;
+    display: inline-grid;
+    place-items: center;
+    color: var(--tas-primary);
+    background: color-mix(in srgb, var(--tas-primary) 11%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tas-primary) 16%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-iface-card.is-on .tas-iface-card__glyph {
+    color: #fff;
+    background: linear-gradient(145deg, var(--tas-primary), color-mix(in srgb, var(--tas-accent) 40%, var(--tas-primary-deep)));
+    border-color: transparent;
+}
+
+.traffic-alert-settings-edit .tas-iface-card__titles {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.traffic-alert-settings-edit .tas-iface-card__name {
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1.35;
+    color: var(--tas-ink);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.traffic-alert-settings-edit .tas-iface-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.35rem;
+}
+
+.traffic-alert-settings-edit .tas-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.35rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 750;
+    color: var(--tas-muted);
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.traffic-alert-settings-edit .tas-meta-pill--ok {
+    color: #166534;
+    background: rgba(22, 163, 74, 0.12);
+    border-color: rgba(22, 163, 74, 0.22);
+}
+
+.traffic-alert-settings-edit .tas-meta-pill--off {
+    color: #64748b;
+    background: rgba(100, 116, 139, 0.12);
+    border-color: rgba(100, 116, 139, 0.2);
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-meta-pill--ok,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-meta-pill--ok {
+    color: #bbf7d0;
+}
+
+.traffic-alert-settings-edit .tas-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    padding: 0.15rem 0 0.4rem;
+}
+
+.traffic-alert-settings-edit .tas-form-actions .btn {
+    min-height: 2.65rem;
+    border-radius: 0.85rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.traffic-alert-settings-edit .tas-btn-primary {
+    color: #fff;
+    border: 0;
+    background: linear-gradient(135deg, var(--tas-primary) 0%, var(--tas-primary-deep) 100%);
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--tas-primary) 28%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-btn-primary:hover {
+    color: #fff;
+    filter: brightness(1.04);
+}
+
+.traffic-alert-settings-edit .tas-btn-soft {
+    color: var(--tas-primary-deep);
+    border: 1px solid color-mix(in srgb, var(--tas-primary) 28%, transparent);
+    background: color-mix(in srgb, var(--tas-primary) 8%, transparent);
+}
+
+.traffic-alert-settings-edit .tas-btn-ghost {
+    color: var(--tas-ink);
+    border: 1px solid var(--tas-line);
+    background: color-mix(in srgb, var(--tas-surface) 80%, transparent);
+}
+
+[data-theme="dark"] .traffic-alert-settings-edit .tas-btn-soft,
+[data-bs-theme="dark"] .traffic-alert-settings-edit .tas-btn-soft {
+    color: #99F6E4;
+}
+
+@media (min-width: 992px) {
+    .traffic-alert-settings-edit .tas-iface-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .traffic-alert-settings-edit .tas-hero {
+        padding: 1rem;
+    }
+
+    .traffic-alert-settings-edit .tas-hero__icon {
+        width: 2.75rem;
+        height: 2.75rem;
+        font-size: 1.05rem;
+    }
+
+    .traffic-alert-settings-edit .tas-panel__body {
+        padding: 0.95rem 0.9rem;
+    }
+
+    .traffic-alert-settings-edit .tas-server-fields,
+    .traffic-alert-settings-edit .tas-iface-fields {
+        grid-template-columns: 1fr 1fr;
+        gap: 0.55rem;
+    }
+
+    .traffic-alert-settings-edit .tas-iface-card {
+        padding: 0.85rem;
+    }
+
+    .traffic-alert-settings-edit .tas-iface-card__head {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .traffic-alert-settings-edit .tas-iface-card__head .tas-switch {
+        justify-content: space-between;
+        width: 100%;
+        border-radius: 0.8rem;
+    }
+
+    .traffic-alert-settings-edit .tas-form-actions .btn {
+        flex: 1 1 100%;
+    }
+}
+
+@media (max-width: 420px) {
+    .traffic-alert-settings-edit .tas-server-fields,
+    .traffic-alert-settings-edit .tas-iface-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .traffic-alert-settings-edit .tas-hero__actions {
+        width: 100%;
+    }
+
+    .traffic-alert-settings-edit .tas-hero__actions .btn,
+    .traffic-alert-settings-edit .tas-server-chip {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .traffic-alert-settings-edit .tas-server-chip__text small {
+        max-width: 100%;
+    }
+}

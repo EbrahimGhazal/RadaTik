@@ -1,0 +1,70 @@
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = PublicSeo.TitleFor("Cctv");
+    ViewData["MetaDescription"] = PublicSeo.DescriptionFor("Cctv");
+    var faqs = PublicSeo.FaqsFor("Cctv");
+    var cameraPhone = PublicSeo.PublicPhones[2];
+}
+
+<link rel="stylesheet" href="~/css/radatik-public-article.css" asp-append-version="true" />
+
+<section class="rt-page-hero">
+    <h1>كاميرات مراقبة CCTV في اللاذقية وريفها</h1>
+    <p>
+        تصميم وتركيب كاميرات للمنازل والمنشآت، مع شبكة مستقرة قبل العدسات.
+        خط الكاميرات: @cameraPhone.LocalDisplay — @cameraPhone.PersonNameAr.
+    </p>
+</section>
+
+<section class="rt-article">
+    <div class="rt-article-inner">
+        <article class="rt-article-block">
+            <h2>لماذا نبدأ من الشبكة؟</h2>
+            <p>
+                RadaTik جاءت من تشغيل شبكات الإنترنت الهوائي. كاميرا المراقبة تحتاج سعة، وتغذية، وتخزين، ومساراً مستقراً.
+                لذلك نصمم الشبكة أولاً ثم نختار الكاميرات ونقاط التسجيل، بدل تركيب أجهزة منفصلة عن البنية.
+            </p>
+            <div class="rt-article-grid">
+                <div class="rt-article-card">
+                    <strong>منازل</strong>
+                    <span>تغطية المداخل والمحيط الداخلي أو الخارجي حسب احتياج المنزل.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>منشآت</strong>
+                    <span>مراقبة المحال والمكاتب والمستودعات مع تسجيل يمكن الرجوع إليه.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>ربط شبكي</strong>
+                    <span>الكاميرات تعمل أفضل عندما تكون الشبكة مضبوطة مسبقاً.</span>
+                </div>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>كيف تطلب الخدمة؟</h2>
+            <p>
+                صف الموقع وعدد النقاط المطلوبة، ثم نتواصل لتحديد المعاينة.
+                الهاتف المباشر للكاميرات: <a href="tel:@cameraPhone.E164">@cameraPhone.LocalDisplay</a>.
+            </p>
+            <p>@PublicSeo.NapSummaryAr</p>
+            <div class="rt-article-links">
+                <a href="tel:@cameraPhone.E164"><i class="fas fa-phone"></i> اتصال الكاميرات</a>
+                <a href="@Url.Action("Contact", "Public", new { area = "RadaTik" })"><i class="fas fa-envelope"></i> نموذج التواصل</a>
+                <a href="@Url.Action("Expertise", "Public", new { area = "RadaTik" })"><i class="fas fa-layer-group"></i> كل الخبرات</a>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>أسئلة شائعة</h2>
+            <div class="rt-faq-list">
+                @foreach (var faq in faqs)
+                {
+                    <details>
+                        <summary>@faq.Question</summary>
+                        <p>@faq.Answer</p>
+                    </details>
+                }
+            </div>
+        </article>
+    </div>
+</section>

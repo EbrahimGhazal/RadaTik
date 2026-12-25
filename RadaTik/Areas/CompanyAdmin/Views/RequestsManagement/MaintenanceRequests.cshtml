@@ -8,8 +8,10 @@
 @{
     ViewData["Title"] = "طلبات الصيانة";
     var currentStatus = ViewBag.CurrentStatus as string;
+    var currentQueue = ViewBag.CurrentQueue as string;
     var pendingRequestsCount = (int?)ViewBag.PendingRequestsCount ?? 0;
-    var showMaintenanceInvoices = await FeatureAccess.HasFeatureAsync(User, ViewContext.HttpContext, FeatureKeys.Requests);
+    var showMaintenanceInvoices = await FeatureAccess.HasFeatureAsync(User, ViewContext.HttpContext, FeatureKeys.Requests)
+        && !RadaTik.Navigation.TenantAreaRoutes.IsEmployeeArea(ViewContext);
     var heroActions = new List<RadaTik.ViewModels.UI.PageHeroActionViewModel>();
     if (showMaintenanceInvoices)
     {
@@ -22,7 +24,7 @@
         });
     }
     ViewBag.PageHeroIcon = "fas fa-tools";
-    ViewBag.PageHeroBackUrl = Url.RouteUrl("networkManager-requestsManagement", new { action = "Index" });
+    ViewBag.PageHeroBackUrl = Url.RouteUrl(RadaTik.Navigation.TenantAreaRoutes.RequestsManagement(ViewContext), new { action = "Index" });
     ViewBag.PageHeroBackText = "العودة";
     ViewBag.PageHeroExtraActions = heroActions;
 }
@@ -65,8 +67,14 @@
 
 <!-- فلتر الحالة -->
 <div class="filter-bar">
-    <a href="@Url.Action("MaintenanceRequests")" class="filter-btn @(string.IsNullOrEmpty(currentStatus) ? "active" : "")">
+    <a href="@Url.Action("MaintenanceRequests")" class="filter-btn @(string.IsNullOrEmpty(currentStatus) && string.IsNullOrEmpty(currentQueue) ? "active" : "")">
         الكل
+    </a>
+    <a href="@Url.Action("MaintenanceRequests", new { queue = "unassigned" })" class="filter-btn @(currentQueue == "unassigned" ? "active" : "")">
+        <i class="fas fa-user-slash"></i> غير مسندة
+    </a>
+    <a href="@Url.Action("MaintenanceRequests", new { queue = "overdue" })" class="filter-btn @(currentQueue == "overdue" ? "active" : "")">
+        <i class="fas fa-clock"></i> متأخرة
     </a>
     <a href="@Url.Action("MaintenanceRequests", new { status = "Pending" })" class="filter-btn @(currentStatus == "Pending" ? "active" : "")">
         <i class="fas fa-clock"></i> في الانتظار
@@ -178,7 +186,7 @@
                     <i class="fas fa-inbox"></i>
                 </div>
                 <h3>لا توجد طلبات</h3>
-                <p>لا توجد طلبات صيانة @(string.IsNullOrEmpty(currentStatus) ? "" : "بهذه الحالة")</p>
+                <p>لا توجد طلبات صيانة @(string.IsNullOrEmpty(currentQueue) ? (string.IsNullOrEmpty(currentStatus) ? "" : "بهذه الحالة") : (currentQueue == "unassigned" ? "غير مسندة" : currentQueue == "overdue" ? "متأخرة" : ""))</p>
             </div>
         }
     </div>

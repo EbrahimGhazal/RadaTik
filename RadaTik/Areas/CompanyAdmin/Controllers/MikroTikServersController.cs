@@ -8,6 +8,7 @@ using global::RadaTik.Services;
 using global::RadaTik.Services.Clients;
 using global::RadaTik.Services.MikroTik;
 using global::RadaTik.Services.PricingPreview;
+using global::RadaTik.Services.Traffic;
 
 namespace RadaTik.Areas.CompanyAdmin.Controllers
 {
@@ -28,7 +29,10 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
             ILogger<global::RadaTik.Controllers.MikroTikServersController> logger,
             UserManager<ApplicationUser> userManager,
             IUsageBasedSubscriptionChargeService usageChargeService,
-            ICreatePricingPreviewService pricingPreviewService)
+            ICreatePricingPreviewService pricingPreviewService,
+            ITrafficAlertSettingsService trafficAlertSettings,
+            IMikroTikServerBackupService serverBackup,
+            MikroTikConnectionSupport connections)
             : base(
                 context,
                 mikroTikService,
@@ -38,7 +42,10 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers
                 logger,
                 userManager,
                 usageChargeService,
-                pricingPreviewService)
+                pricingPreviewService,
+                trafficAlertSettings,
+                serverBackup,
+                connections)
         {
         }
     }

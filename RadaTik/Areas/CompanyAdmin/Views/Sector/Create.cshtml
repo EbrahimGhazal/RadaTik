@@ -219,8 +219,8 @@
     <script src="~/js/map-coordinates-panel.js" asp-append-version="true"></script>
 
     <script>
-        const getNextIpUrl = '@Url.Action("GetNextIP", "Sector", new { area = "CompanyAdmin" })';
-        const getElevationUrl = '@Url.Action("GetElevation", "Sector", new { area = "CompanyAdmin" })';
+        const getNextIpUrl = '@Url.Action("GetNextIP", "Sector")';
+        const getElevationUrl = '@Url.Action("GetElevation", "Sector")';
         let elevationFetchTimer = null;
 
         $(document).ready(function() {
@@ -413,8 +413,8 @@
             try {
                 mapInstance = L.map('map', { zoomControl: true, attributionControl: true }).setView([defaultLat, defaultLng], 15);
                 var streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 });
-                var satelliteLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'] });
-                var terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17 });
+                var satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri' });
+                var terrainLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri' });
                 streetLayer.addTo(mapInstance);
                 wifiIcon = L.AwesomeMarkers.icon({ icon: 'wifi', markerColor: 'blue', prefix: 'fa', iconColor: 'white' });
                 initializeCoordinateControls();

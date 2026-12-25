@@ -1,0 +1,171 @@
+@model RadaTik.Services.Company.CompanyClientPresenceAdminPage
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = ViewData["Title"] ?? "التواصل والحضور العام";
+    bool socialTab = Model.Tab != "complaints";
+}
+
+<link rel="stylesheet" href="~/css/company-client-presence.css" asp-append-version="true" />
+
+<div class="container-fluid py-3 company-settings-hub company-business-page" dir="rtl">
+    <partial name="_HubNav" />
+    <partial name="_TempDataAlerts" />
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h4 mb-1"><i class="fas fa-share-nodes me-2"></i>@ViewData["Title"]</h1>
+            <p class="text-muted small mb-0">ما يظهر لمشتركي @Model.CompanyName في التطبيق والموقع.</p>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-client-presence">الصفحة الكاملة</a>
+    </div>
+
+    <div class="client-presence-switch mb-3">
+        <a class="client-presence-switch__btn @(socialTab ? "is-active" : null)"
+           asp-action="Presence" asp-route-tab="social">
+            <i class="fas fa-thumbs-up"></i><span>السوشال ميديا</span>
+        </a>
+        <a class="client-presence-switch__btn @(!socialTab ? "is-active" : null)"
+           asp-action="Presence" asp-route-tab="complaints">
+            <i class="fas fa-headset"></i><span>الشكاوى</span>
+        </a>
+    </div>
+
+    @if (socialTab)
+    {
+        <section class="client-presence-panel">
+            <form asp-action="PresenceAddSocial" method="post" class="client-presence-add">
+                @Html.AntiForgeryToken()
+                <label>
+                    <span>المنصة</span>
+                    <select name="platform" required>
+                        @foreach (var platform in SocialMediaCatalog.All)
+                        {
+                            <option value="@((int)platform.Platform)">@platform.ArabicName</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    <span>الاسم</span>
+                    <input name="displayName" maxlength="80" placeholder="اختياري" />
+                </label>
+                <label class="client-presence-add__wide">
+                    <span>الرابط أو رقم واتساب</span>
+                    <input name="url" maxlength="500" required placeholder="https://facebook.com/..." />
+                </label>
+                <label class="client-presence-toggle">
+                    <input type="checkbox" name="isVisibleToClients" value="true" checked />
+                    <span>إظهار للمشترك</span>
+                </label>
+                <button type="submit" class="client-presence-add__submit"><i class="fas fa-plus"></i> إضافة</button>
+            </form>
+
+            @if (Model.SocialLinks.Count == 0)
+            {
+                <div class="client-presence-empty">
+                    <i class="fas fa-share-nodes"></i>
+                    <strong>لا توجد صفحات بعد</strong>
+                    <span>أضف فيسبوك أو إنستغرام لزيادة المعجبين.</span>
+                </div>
+            }
+            else
+            {
+                <div class="client-presence-grid">
+                    @foreach (var link in Model.SocialLinks)
+                    {
+                        var info = SocialMediaCatalog.Info(link.Platform);
+                        <article class="client-presence-item @(link.IsVisibleToClients ? null : "is-off")">
+                            <div class="client-presence-item__top">
+                                <span class="client-presence-icon" style="--brand:@info.BrandColor"><i class="@info.IconClass"></i></span>
+                                <div>
+                                    <strong>@link.DisplayName</strong>
+                                    <small>@info.ArabicName</small>
+                                </div>
+                                <span class="client-presence-badge @(link.IsVisibleToClients ? "is-on" : "is-off")">
+                                    @(link.IsVisibleToClients ? "ظاهر" : "مخفي")
+                                </span>
+                            </div>
+                            <a class="small text-break" href="@link.Url" target="_blank" rel="noopener noreferrer">@link.Url</a>
+                            <div class="d-flex gap-2 mt-2">
+                                <form asp-action="PresenceToggleSocial" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@link.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        @(link.IsVisibleToClients ? "إخفاء" : "إظهار")
+                                    </button>
+                                </form>
+                                <form asp-action="PresenceDeleteSocial" method="post" onsubmit="return confirm('حذف هذا الرابط؟');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@link.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                                </form>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="client-presence-panel">
+            <form asp-action="PresenceAddComplaint" method="post" class="client-presence-add">
+                @Html.AntiForgeryToken()
+                <label>
+                    <span>التسمية</span>
+                    <input name="label" maxlength="80" placeholder="خدمة العملاء" />
+                </label>
+                <label>
+                    <span>رقم الهاتف</span>
+                    <input name="phoneNumber" maxlength="40" required placeholder="09..." />
+                </label>
+                <label class="client-presence-toggle">
+                    <input type="checkbox" name="isVisibleToClients" value="true" checked />
+                    <span>إظهار للمشترك</span>
+                </label>
+                <button type="submit" class="client-presence-add__submit"><i class="fas fa-plus"></i> إضافة</button>
+            </form>
+
+            @if (Model.ComplaintContacts.Count == 0)
+            {
+                <div class="client-presence-empty">
+                    <i class="fas fa-phone"></i>
+                    <strong>لا توجد أرقام شكاوى بعد</strong>
+                </div>
+            }
+            else
+            {
+                <div class="client-presence-grid">
+                    @foreach (var phone in Model.ComplaintContacts)
+                    {
+                        <article class="client-presence-item @(phone.IsVisibleToClients ? null : "is-off")">
+                            <div class="client-presence-item__top">
+                                <span class="client-presence-icon"><i class="fas fa-phone"></i></span>
+                                <div>
+                                    <strong>@(string.IsNullOrWhiteSpace(phone.Label) ? "تواصل" : phone.Label)</strong>
+                                    <small>@phone.PhoneNumber</small>
+                                </div>
+                                <span class="client-presence-badge @(phone.IsVisibleToClients ? "is-on" : "is-off")">
+                                    @(phone.IsVisibleToClients ? "ظاهر" : "مخفي")
+                                </span>
+                            </div>
+                            <div class="d-flex gap-2 mt-2">
+                                <form asp-action="PresenceToggleComplaint" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@phone.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        @(phone.IsVisibleToClients ? "إخفاء" : "إظهار")
+                                    </button>
+                                </form>
+                                <form asp-action="PresenceDeleteComplaint" method="post" onsubmit="return confirm('حذف هذا الرقم؟');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@phone.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                                </form>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>

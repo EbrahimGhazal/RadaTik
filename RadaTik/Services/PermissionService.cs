@@ -56,15 +56,6 @@ namespace RadaTik.Services
                 return false;
             }
 
-            // سياسة تشغيلية حالية:
-            // - تجميد المخدمات (MikroTik) بالكامل للموظفين.
-            // - إبقاء طلبات الصيانة فقط، وتعطيل تدفقات تغيير السرعة حالياً.
-            if (permissionKey.StartsWith("MikroTikServers.", StringComparison.OrdinalIgnoreCase) ||
-                permissionKey.StartsWith("SpeedChange.", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
             string? userId = _userManager.GetUserId(principal);
             if (string.IsNullOrEmpty(userId))
             {
@@ -96,6 +87,9 @@ namespace RadaTik.Services
                         where up.UserId == userId && p.Key == "MikroTikServers.Manage"
                         select up.Id).AnyAsync();
                 }
+
+                // شريط المشتركين / المزيد / لوحة التفاصيل: منح صريح فقط (لا Clients.Edit شامل).
+                // مدير الشبكة/النظام يمرّ أعلاه بصلاحيات كاملة. الموظف يُضبط عبر إظهار/إخفاء في المصفوفة.
 
                 if (!has && string.Equals(permissionKey, "Requests.View", StringComparison.OrdinalIgnoreCase))
                 {
@@ -148,6 +142,7 @@ namespace RadaTik.Services
 
             return keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
+
     }
 }
 

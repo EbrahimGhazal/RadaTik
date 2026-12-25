@@ -15,7 +15,8 @@ namespace RadaTik.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = $"{RoleNames.SystemAdministrator},{RoleNames.NetworkAdministrator}")]
+        [Authorize(Roles = "NetworkAdministrator,SystemAdministrator,CompanyEmployee,Employee,EmployeeLegacy")]
+        [RequirePermission("Clients.WalletTopUp")]
         public async Task<IActionResult> BulkTopUpBalanceJson(
             string mode,
             decimal value,
@@ -30,11 +31,6 @@ namespace RadaTik.Controllers
             }
 
             bool isSystemAdmin = User.IsInRole(RoleNames.SystemAdministrator);
-            bool isNetworkManager = User.IsInRole(RoleNames.NetworkAdministrator);
-            if (!isSystemAdmin && !isNetworkManager)
-            {
-                return Json(new { success = false, status = "Forbidden", message = "غير مصرح بشحن الرصيد." });
-            }
 
             int? networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
             if (!networkId.HasValue)
@@ -61,7 +57,8 @@ namespace RadaTik.Controllers
             ClientTopUpSource sourceType = isSystemAdmin
                 ? ClientTopUpSource.SystemAdmin
                 : ClientTopUpSource.NetworkManager;
-            int? actorNetworkId = isNetworkManager ? networkId : null;
+            // مدير الشركة أو الموظف ذو صلاحية الشحن يعمل ضمن شبكة الشركة
+            int? actorNetworkId = isSystemAdmin ? null : networkId;
 
             try
             {

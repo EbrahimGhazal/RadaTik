@@ -76,6 +76,10 @@ public sealed class OnboardingChecklistService(
                          || f.Key == FeatureKeys.Payroll),
                 cancellationToken);
 
+        bool companySettingsDone = await _context.CompanySettings
+            .AsNoTracking()
+            .AnyAsync(s => s.CompanyNetworkId == companyNetworkId && s.SetupCompleted, cancellationToken);
+
         bool hasMaintenancePricing = await _context.NetworkMaintenancePrices
             .AsNoTracking()
             .AnyAsync(
@@ -98,9 +102,31 @@ public sealed class OnboardingChecklistService(
             },
             new()
             {
+                Key = "company-settings",
+                Title = "إعدادات الشركة والشركاء",
+                Description = "الملكية، حسابات الشركاء، عمولة التوزيع والزكاة. خطوة بخطوة.",
+                ActionUrl = companySettingsDone
+                    ? "/networkManager/companySettings"
+                    : "/networkManager/companySettings/setup",
+                ActionLabel = companySettingsDone ? "مراجعة الإعدادات" : "متابعة التهيئة",
+                IsCompleted = companySettingsDone,
+                IsRequired = true
+            },
+            new()
+            {
+                Key = "features",
+                Title = "خدمات الشركة",
+                Description = "بعد السياسة: فعّل المستودع أو دفتر الإيراد أو الرواتب إن احتجتها.",
+                ActionUrl = "/networkManager/features",
+                ActionLabel = "مركز الخدمات",
+                IsCompleted = hasExtraFeature,
+                IsRequired = false
+            },
+            new()
+            {
                 Key = "mikrotik",
                 Title = "ربط خادم MikroTik",
-                Description = "مطلوب لمزامنة العملاء والباقات.",
+                Description = "بعد الخدمات: مطلوب لمزامنة العملاء والباقات.",
                 ActionUrl = "/networkManager/MikroTikServers/Create",
                 ActionLabel = "إضافة خادم",
                 IsCompleted = hasServer,
@@ -109,8 +135,8 @@ public sealed class OnboardingChecklistService(
             new()
             {
                 Key = "profile",
-                Title = "إنشاء باقة سرعة (Profile)",
-                Description = "تُستخدم عند إضافة المشتركين.",
+                Title = "إنشاء باقة سرعة",
+                Description = "آخر خطوة أساسية قبل إضافة المشتركين.",
                 ActionUrl = "/networkManager/Profile/Create",
                 ActionLabel = "إنشاء باقة",
                 IsCompleted = hasProfile,
@@ -141,28 +167,18 @@ public sealed class OnboardingChecklistService(
                 Key = "client",
                 Title = "إضافة أول مشترك (اختياري)",
                 Description = "تجربة عملية لاختبار الإعداد.",
-                ActionUrl = "/networkManager/Clients/Create",
-                ActionLabel = "إضافة مشترك",
+                ActionUrl = "/networkManager/Clients/wizard",
+                ActionLabel = "معالج المشترك",
                 IsCompleted = hasClient,
                 IsRequired = false
             },
-            new()
-            {
-                Key = "features",
-                Title = "تفعيل الخدمات الإضافية (اختياري)",
-                Description = "مستودع، دفتر إيراد، رواتب… حسب حاجتك.",
-                ActionUrl = "/networkManager/features",
-                ActionLabel = "مركز الخدمات",
-                IsCompleted = hasExtraFeature,
-                IsRequired = false
-            }
         ];
 
         return BuildViewModel(
             user.OnboardingCompanyDismissedAt.HasValue,
             "/networkManager/onboarding/dismiss",
-            "ابدأ هنا — تهيئة شبكتك",
-            "أكمل الخطوات الأساسية لتشغيل RadaTik بسرعة. يمكنك تخطي البطاقة لاحقاً.",
+            "ابدأ هنا — بالترتيب",
+            "فضّل معالج التهيئة الموحّد من /networkManager/launch.",
             items);
     }
 

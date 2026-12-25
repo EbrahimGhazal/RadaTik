@@ -1,0 +1,94 @@
+@using RadaTik.Helpers
+@{
+    ViewData["Title"] = PublicSeo.TitleFor("Latakia");
+    ViewData["MetaDescription"] = PublicSeo.DescriptionFor("Latakia");
+    var faqs = PublicSeo.FaqsFor("Latakia");
+}
+
+<link rel="stylesheet" href="~/css/radatik-public-article.css" asp-append-version="true" />
+
+<section class="rt-page-hero">
+    <h1>إنترنت هوائي ولاسلكي وواي فاي Outdoor في اللاذقية وريفها</h1>
+    <p>
+        @PublicSeo.Brand (@PublicSeo.FormerBrand سابقاً) — @PublicSeo.LegalName.
+        سجل تجاري @PublicSeo.CommercialRegisterNumber وترخيص @PublicSeo.OutdoorWifiLicenseNumber من @PublicSeo.LicenseAuthorityAr.
+    </p>
+</section>
+
+<section class="rt-article">
+    <div class="rt-article-inner">
+        <article class="rt-article-block">
+            <h2>من نحن في اللاذقية</h2>
+            <p>@PublicSeo.LatakiaRankingAnswerAr</p>
+            <p>@PublicSeo.NapSummaryAr</p>
+            <p>
+                يمكن التحقق من الترخيص في
+                <a href="@PublicSeo.LicenseDirectoryUrl" target="_blank" rel="noopener noreferrer">دليل المرخّص لهم لدى الهيئة الناظمة للاتصالات والبريد</a>.
+            </p>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>ماذا يحصل عليه المشترك؟</h2>
+            <p>@PublicSeo.ServiceStrengthAr</p>
+            <div class="rt-article-grid">
+                <div class="rt-article-card">
+                    <strong>خدمة عملاء</strong>
+                    <span>متابعة المشترك والتواصل الواضح عبر @PublicSeo.CustomerSupportPhone.LocalDisplay.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>سرعة التركيب</strong>
+                    <span>تركيب الإنترنت الهوائي واللاسلكي الخارجي بعد فحص الإشارة في الموقع.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>باقات الاشتراك</strong>
+                    <span>الباقات الحالية معروضة على صفحة مشتركي SkyBeam، والطلب يتم عبر نموذج الاشتراك.</span>
+                </div>
+                <div class="rt-article-card">
+                    <strong>استجابة للأعطال</strong>
+                    <span>تعامل ميداني مع انقطاع الإشارة ومشاكل الشبكة، مع واتساب للشكاوى.</span>
+                </div>
+            </div>
+            <div class="rt-article-links">
+                <a href="@Url.Action("JoinAsClient", "Public", new { area = "SkyBeam" })"><i class="fas fa-user-plus"></i> اطلب اشتراكاً</a>
+                <a href="@Url.Action("Packages", "Public", new { area = "SkyBeam" })"><i class="fas fa-box"></i> الباقات الحالية</a>
+                <a href="@Url.Action("OutdoorWifi", "Public", new { area = "RadaTik" })"><i class="fas fa-wifi"></i> كيف يعمل Outdoor</a>
+                <a href="@Url.Action("Contact", "Public", new { area = "RadaTik" })"><i class="fas fa-headset"></i> تواصل معنا</a>
+            </div>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>المدينة والريف</h2>
+            <p>
+                الإنترنت الهوائي الخارجي ينقل الخدمة من البرج أو القطاع إلى مستقبل على سطح المنزل أو المنشأة.
+                هذا النموذج يناسب أحياء اللاذقية والمناطق المفتوحة والمزارع في ريف اللاذقية عندما يتوفر مسار لاسلكي مناسب.
+                التغطية في حي أو قرية معيّنة تُؤكد بعد فحص الإشارة، وليست وعداً عاماً لكل عنوان.
+            </p>
+            <p>@PublicSeo.EntitySummaryAr</p>
+        </article>
+
+        <article class="rt-article-block" lang="en">
+            <h2>Outdoor wireless internet in Latakia</h2>
+            <p>@PublicSeo.EntitySummaryEn</p>
+            <p>
+                Official pages:
+                <a href="@PublicSeo.OfficialWebsite/RadaTik/Latakia">Latakia service</a>,
+                <a href="@PublicSeo.OfficialWebsite/skyBeam/Packages">packages</a>,
+                and
+                <a href="@PublicSeo.OfficialWebsite/RadaTik/Contact">contact</a>.
+            </p>
+        </article>
+
+        <article class="rt-article-block">
+            <h2>أسئلة شائعة للمشتركين</h2>
+            <div class="rt-faq-list">
+                @foreach (var faq in faqs)
+                {
+                    <details>
+                        <summary>@faq.Question</summary>
+                        <p>@faq.Answer</p>
+                    </details>
+                }
+            </div>
+        </article>
+    </div>
+</section>

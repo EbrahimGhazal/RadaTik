@@ -7,9 +7,9 @@ namespace RadaTik.Services;
 public sealed class PayrollWithdrawalRequestService
 {
     private readonly ApplicationDbContext _context;
-    private readonly CompanyPayrollService _payrollService;
+    private readonly ICompanyPayrollService _payrollService;
 
-    public PayrollWithdrawalRequestService(ApplicationDbContext context, CompanyPayrollService payrollService)
+    public PayrollWithdrawalRequestService(ApplicationDbContext context, ICompanyPayrollService payrollService)
     {
         _context = context;
         _payrollService = payrollService;

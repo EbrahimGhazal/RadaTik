@@ -41,7 +41,10 @@ public class NetworkManagerNamedRouteAmbientTests : IClassFixture<RadaTikWebAppl
     [InlineData("networkManager-subscriber-installation-pricing", "Index", "/networkManager/SubscriberInstallationPricing")]
     [InlineData("networkManager-erp-customers", "Index", "/networkManager/erp/customers")]
     [InlineData("networkManager-erp-reports", "Index", "/networkManager/erp/reports")]
+    [InlineData("networkManager-erp-dossier", "Index", "/networkManager/erp/dossier")]
     [InlineData("networkManager-employee-approvals", "Index", "/networkManager/EmployeeServiceApprovals")]
+    [InlineData("networkManager-renewal-reminders", "Index", "/networkManager/RenewalReminders")]
+    [InlineData("company-join-requests", "Index", "/JoinRequests")]
     public void Index_named_routes_resolve_to_list_paths(string routeName, string action, string expectedPath)
     {
         using IServiceScope scope = _factory.Services.CreateScope();

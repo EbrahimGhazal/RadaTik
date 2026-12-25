@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 using global::RadaTik.Models;
 
 namespace RadaTik.Areas.CompanyAdmin.ViewModels;
@@ -115,6 +116,12 @@ public sealed class NewSubscriberWizardSubscriberFormModel
     [Required(ErrorMessage = "رقم الهاتف مطلوب")]
     public string? PhoneNumber { get; set; }
 
+    [Display(Name = "تأكيد جوال شركة أخرى")]
+    public bool AcknowledgeOtherCompanyPhone { get; set; }
+
+    [Display(Name = "معرّف تيليجرام")]
+    public string? TelegramChatId { get; set; }
+
     public string? ResidenceAddress { get; set; }
 
     [Display(Name = "العمل الوظيفي")]
@@ -124,6 +131,36 @@ public sealed class NewSubscriberWizardSubscriberFormModel
     [Display(Name = "مكان العمل")]
     [StringLength(200, ErrorMessage = "مكان العمل يجب أن لا يتجاوز 200 حرف")]
     public string? Workplace { get; set; }
+
+    [Display(Name = "الوجه الأمامي للهوية")]
+    public IFormFile? NationalIdFront { get; set; }
+
+    [Display(Name = "الوجه الخلفي للهوية")]
+    public IFormFile? NationalIdBack { get; set; }
+
+    [Display(Name = "البناء")]
+    public string? Building { get; set; }
+
+    [Display(Name = "الطابق")]
+    public string? Floor { get; set; }
+
+    [Display(Name = "مصدر الطاقة")]
+    public string? PowerSource { get; set; }
+
+    [Display(Name = "خط العرض")]
+    public double? Latitude { get; set; }
+
+    [Display(Name = "خط الطول")]
+    public double? Longitude { get; set; }
+
+    [Display(Name = "الخدمة")]
+    public string? Service { get; set; }
+
+    [Display(Name = "العنوان / IP")]
+    public string? Address { get; set; }
+
+    [Display(Name = "عملة الحساب")]
+    public PricingCurrency AccountCurrency { get; set; } = PricingCurrency.SYP_New;
 
     public int? ReceiverId { get; set; }
     public int? MikroTikServerId { get; set; }

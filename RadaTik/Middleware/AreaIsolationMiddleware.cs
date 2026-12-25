@@ -30,8 +30,10 @@ public sealed class AreaIsolationMiddleware(RequestDelegate _next, ILogger<AreaI
             return;
         }
 
-        // مدير النظام ومدير الشركة يمكنهم الوصول لأي منطقة
-        if (context.User.IsInRole(RoleNames.SystemAdministrator) || context.User.IsInRole(RoleNames.NetworkAdministrator))
+        // مدير النظام وموظف النظام ومدير الشركة يمكنهم الوصول لأي منطقة
+        if (context.User.IsInRole(RoleNames.SystemAdministrator)
+            || context.User.IsInRole(RoleNames.SystemEmployee)
+            || context.User.IsInRole(RoleNames.NetworkAdministrator))
         {
             await _next(context);
             return;
@@ -44,7 +46,41 @@ public sealed class AreaIsolationMiddleware(RequestDelegate _next, ILogger<AreaI
             path.StartsWith("/CompanyEmployee", StringComparison.OrdinalIgnoreCase) &&
             TryMapCompanyAdminPathToEmployee(path, context.Request.QueryString.Value, out var legacyEmployeePath))
         {
+            context.Session.SetString(SessionKeyActiveArea, "CompanyEmployee");
             RedirectToEmployeePath(context, legacyEmployeePath);
+            return;
+        }
+
+        // موظف فقط: اربط الجلسة دائماً بواجهة الموظف.
+        // إن فُتح رابط /networkManager أولاً كانت الجلسة تُقفل على CompanyAdmin ثم تُرفض /employee بـ 403.
+        if (isCompanyEmployeeUser)
+        {
+            context.Session.SetString(SessionKeyActiveArea, "CompanyEmployee");
+
+            var employeeRequestedArea = GetRequestedArea(context);
+            if (string.Equals(employeeRequestedArea, "CompanyAdmin", StringComparison.OrdinalIgnoreCase) &&
+                TryMapCompanyAdminPathToEmployee(path, context.Request.QueryString.Value, out var remappedEmployeePath))
+            {
+                _logger.LogInformation(
+                    "Area switch remapped for employee user {UserName}: {FromPath} -> {ToPath}",
+                    context.User.Identity?.Name ?? "unknown",
+                    path + (context.Request.QueryString.Value ?? string.Empty),
+                    remappedEmployeePath);
+                RedirectToEmployeePath(context, remappedEmployeePath);
+                return;
+            }
+
+            if (string.Equals(employeeRequestedArea, "CompanyAdmin", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "CompanyAdmin path blocked for employee user {UserName}: {RequestedPath}",
+                    context.User.Identity?.Name ?? "unknown",
+                    path + (context.Request.QueryString.Value ?? string.Empty));
+                context.Response.Redirect("/employee/dashboard");
+                return;
+            }
+
+            await _next(context);
             return;
         }
 
@@ -65,32 +101,6 @@ public sealed class AreaIsolationMiddleware(RequestDelegate _next, ILogger<AreaI
 
         if (!string.Equals(activeArea, requestedArea, StringComparison.OrdinalIgnoreCase))
         {
-            // موظف الشركة: عند الضغط على رابط networkManager بالخطأ
-            // نحاول تحويله تلقائياً إلى المسار المناظر في /employee بدل صفحة AccessDenied.
-            var isEmployeeToCompanyAdminSwitch =
-                string.Equals(activeArea, "CompanyEmployee", StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(requestedArea, "CompanyAdmin", StringComparison.OrdinalIgnoreCase);
-
-            if (isEmployeeToCompanyAdminSwitch &&
-                TryMapCompanyAdminPathToEmployee(path, context.Request.QueryString.Value, out var employeePath))
-            {
-                _logger.LogInformation(
-                    "Area switch remapped for employee user {UserName}: {FromPath} -> {ToPath}",
-                    context.User.Identity?.Name ?? "unknown",
-                    path + (context.Request.QueryString.Value ?? string.Empty),
-                    employeePath);
-                RedirectToEmployeePath(context, employeePath);
-                return;
-            }
-
-            if (isEmployeeToCompanyAdminSwitch)
-            {
-                _logger.LogWarning(
-                    "Area switch blocked (no employee mapping) for user {UserName}: {RequestedPath}",
-                    context.User.Identity?.Name ?? "unknown",
-                    path + (context.Request.QueryString.Value ?? string.Empty));
-            }
-
             // Block switching areas without re-login.
             var redirectUrl =
                 $"/Account/accessDenied?reason=areaSwitch&activeArea={Uri.EscapeDataString(activeArea)}&requestedArea={Uri.EscapeDataString(requestedArea)}";
@@ -127,6 +137,7 @@ public sealed class AreaIsolationMiddleware(RequestDelegate _next, ILogger<AreaI
         }
         if (p.StartsWith("/clientPortal", StringComparison.OrdinalIgnoreCase)) return "ClientPortal";
         if (p.StartsWith("/collectionPoint", StringComparison.OrdinalIgnoreCase)) return "CollectionPoint";
+        if (p.StartsWith("/regulatory", StringComparison.OrdinalIgnoreCase)) return "RegulatoryPortal";
 
         return null;
     }

@@ -1,0 +1,66 @@
+@using RadaTik.ViewModels.Onboarding
+@{
+    var wizard = ViewBag.Wizard as CompanyLaunchWizardViewModel;
+    int chartCount = ViewBag.ChartCount as int? ?? 0;
+    string companyName = ViewBag.CompanyName as string ?? "الشركة";
+}
+
+<div class="container-fluid py-3" dir="rtl">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <h1 class="h4 mb-2">
+                <i class="fas fa-balance-scale text-primary me-2"></i>
+                النظام المالي
+            </h1>
+            <p class="text-muted mb-3">
+                تأكيد دليل الحسابات لشركة <strong>@companyName</strong> وفهم الفرق بين الصندوق ومحفظة المنصة.
+            </p>
+
+            @if (wizard != null)
+            {
+                <partial name="_Stepper" model="wizard" />
+            }
+
+            <partial name="_TempDataAlerts" />
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="border rounded-3 p-3 h-100">
+                        <div class="text-muted small">حسابات الدليل</div>
+                        <div class="fs-4 fw-semibold">@chartCount</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded-3 p-3 h-100">
+                        <div class="fw-semibold mb-1">محفظة المنصة</div>
+                        <p class="small text-muted mb-0">رصيد مدفوع مسبقاً لرسوم الخدمات داخل النظام.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded-3 p-3 h-100">
+                        <div class="fw-semibold mb-1">الصندوق</div>
+                        <p class="small text-muted mb-0">نقد تشغيلي محلي للشركة — منفصل عن محفظة المنصة.</p>
+                    </div>
+                </div>
+            </div>
+
+            <ul class="mb-4">
+                <li>دليل الحسابات يشمل الصندوق، المحفظة، المخزون، ورأس المال (3000).</li>
+                <li>بعد هذه الخطوة سجّل قيد رأس المال إن لم يكن مكتملاً، ثم أضف الأبراج والباقات.</li>
+                <li>يمكنك لاحقاً تفعيل دفتر الإيراد والمستودع والرواتب من مركز الخدمات.</li>
+            </ul>
+
+            <div class="d-flex flex-wrap gap-2">
+                <form method="post" asp-action="FinanceContinue" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-primary">
+                        فهمت، متابعة
+                        <i class="fas fa-arrow-left ms-1"></i>
+                    </button>
+                </form>
+                <a class="btn btn-outline-secondary" asp-controller="CompanyAccounting" asp-action="Index">فتح المحاسبة</a>
+                <a class="btn btn-outline-secondary" asp-controller="Features" asp-action="Index">مركز الخدمات</a>
+            </div>
+        </div>
+    </div>
+</div>

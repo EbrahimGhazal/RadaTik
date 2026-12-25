@@ -9,7 +9,7 @@ using global::RadaTik.ViewModels.SystemAdmin;
 namespace RadaTik.Areas.SystemAdmin.Controllers;
 
 [Area("SystemAdmin")]
-[Authorize(Roles = RoleNames.SystemAdministrator)]
+[Authorize(Roles = RoleNames.SystemAdministratorFamily)]
 public class FundingRequestsController : Controller
 {
     private readonly ApplicationDbContext _context;
@@ -36,8 +36,16 @@ public class FundingRequestsController : Controller
             _ => FundingRequestsTab.Companies
         };
 
+        DateTime now = DateTime.Now;
+        DateTime overdueCutoff = now - Helpers.CompanyWalletFundingSla.PendingEscalationAfter;
+
         var pendingCompanies = await _context.NetworkTopUpRequests
             .CountAsync(r => r.Status == NetworkTopUpRequestStatus.Pending);
+
+        var overdueCompanies = await _context.NetworkTopUpRequests
+            .CountAsync(r =>
+                r.Status == NetworkTopUpRequestStatus.Pending &&
+                r.RequestedAt <= overdueCutoff);
 
         var pendingPoints = await _context.CollectionPointTopUpRequests
             .CountAsync(r =>
@@ -50,7 +58,9 @@ public class FundingRequestsController : Controller
             CompanyStatus = companyStatus,
             CollectionPointStatus = collectionPointStatus,
             PendingCompaniesCount = pendingCompanies,
-            PendingCollectionPointsCount = pendingPoints
+            OverdueCompaniesCount = overdueCompanies,
+            PendingCollectionPointsCount = pendingPoints,
+            SlaMinutes = (int)Helpers.CompanyWalletFundingSla.PendingEscalationAfter.TotalMinutes
         };
 
         if (activeTab == FundingRequestsTab.Companies)

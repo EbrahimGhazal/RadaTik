@@ -28,10 +28,18 @@ public sealed class ServiceCatalogPageViewModel
     public ServicePricingCardViewModel ClientPricing { get; init; } = new();
     public ServicePricingCardViewModel UserPricing { get; init; } = new();
     public ServicePricingCardViewModel SpeedProfilePricing { get; init; } = new();
+    public ServicePricingCardViewModel WarehousePricing { get; init; } = new();
+    public ServicePricingCardViewModel MoneyDiaryPricing { get; init; } = new();
+    public ServicePricingCardViewModel PayrollPricing { get; init; } = new();
+    public ServicePricingCardViewModel ErpPricing { get; init; } = new();
+    public ServicePricingCardViewModel MikroTikProgrammingPricing { get; init; } = new();
+    /// <summary>صفوف تسعير موظفي AI — Prefix = FeatureKey.</summary>
+    public IReadOnlyList<AiAgentPricingRowViewModel> AiAgentPricings { get; init; } = [];
     public ServicePricingCardViewModel ReportPricing { get; init; } = new();
 
     public FlatServicePriceViewModel ProfilePriceTax { get; init; } = new();
     public MaintenanceCommissionSettingsViewModel MaintenanceCommission { get; init; } = new();
+    public MaintenanceCommissionSettingsViewModel PayrollWalletTransferCommission { get; init; } = new();
 
     public IReadOnlyList<PricingBillingPeriod> RenewalPeriods { get; } =
         Enum.GetValues<PricingBillingPeriod>()
@@ -69,6 +77,13 @@ public sealed class ServiceCatalogPageViewModel
     public int MaxFreeUnitsLimit => global::RadaTik.Services.SystemAdminPricing.RecurringPricingPolicyCodec.MaxFreeUnitsLimit;
     public string NonNegativeFreeUnitsMessage => global::RadaTik.Services.SystemAdminPricing.RecurringPricingPolicyCodec.NonNegativeFreeUnitsMessage;
     public string MaxFreeUnitsExceededMessage => global::RadaTik.Services.SystemAdminPricing.RecurringPricingPolicyCodec.BuildMaxFreeUnitsExceededMessage();
+}
+
+public sealed class AiAgentPricingRowViewModel
+{
+    public string FeatureKey { get; init; } = string.Empty;
+    public string Icon { get; init; } = "fa-robot";
+    public ServicePricingCardViewModel Pricing { get; init; } = new();
 }
 
 public sealed class ServicePricingCardViewModel

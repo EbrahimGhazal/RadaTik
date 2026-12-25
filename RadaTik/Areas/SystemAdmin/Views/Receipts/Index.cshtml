@@ -1,14 +1,55 @@
 @model RadaTik.ViewModels.Receipts.ReceiptsIndexViewModel
+@using RadaTik.Helpers
 @using RadaTik.ViewModels.Receipts
 
 @{
     ViewData["Title"] = Model.Title;
+    ViewData["BodyClass"] = "sysadmin-receipts-index";
+
+    var fromValue = Model.From?.ToString("yyyy-MM-dd") ?? "";
+    var toValue = Model.To?.ToString("yyyy-MM-dd") ?? "";
+    var q = Model.Query ?? "";
+    var source = Model.Source ?? "";
+    var method = Model.MethodFilter ?? "";
+    var pageStart = Math.Max(1, Model.Page - 2);
+    var pageEnd = Math.Min(Model.TotalPages, Model.Page + 2);
+
+    string PageUrl(int pageNumber) => Url.RouteUrl("systemAdmin-receipts", new
+    {
+        from = string.IsNullOrWhiteSpace(fromValue) ? null : fromValue,
+        to = string.IsNullOrWhiteSpace(toValue) ? null : toValue,
+        q = string.IsNullOrWhiteSpace(q) ? null : q,
+        source = string.IsNullOrWhiteSpace(source) ? null : source,
+        method = string.IsNullOrWhiteSpace(method) ? null : method,
+        page = pageNumber,
+        pageSize = Model.PageSize
+    }) ?? "#";
+
+    string SourceUrl(string? nextSource) => Url.RouteUrl("systemAdmin-receipts", new
+    {
+        from = string.IsNullOrWhiteSpace(fromValue) ? null : fromValue,
+        to = string.IsNullOrWhiteSpace(toValue) ? null : toValue,
+        q = string.IsNullOrWhiteSpace(q) ? null : q,
+        source = nextSource,
+        method = string.IsNullOrWhiteSpace(method) ? null : method,
+        page = 1,
+        pageSize = Model.PageSize
+    }) ?? "#";
 }
 
-<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div>
-        <h1 class="mb-1"><i class="fas fa-receipt"></i> @Model.Title</h1>
-        <div class="text-muted">تقرير مركزي لكل ما دخل النظام (حسب طريقة الدفع) ضمن الفترة المحددة.</div>
+<div class="sys-hero mb-3">
+    <div class="sys-hero-main">
+        <div class="sys-hero-icon"><i class="fas fa-receipt"></i></div>
+        <div>
+            <h1 class="sys-hero-title">@Model.Title</h1>
+            <p class="sys-hero-subtitle">تقرير مركزي لكل ما دخل النظام حسب طريقة الدفع ضمن الفترة المحددة.</p>
+        </div>
+    </div>
+    <div class="sys-hero-chips">
+        <span class="sys-hero-chip"><i class="fas fa-list"></i> العمليات: @Model.TotalCount</span>
+        <span class="sys-hero-chip"><i class="fas fa-coins"></i> الإجمالي: @Model.TotalSYP.ToString("N0") ل.س</span>
+        <span class="sys-hero-chip"><i class="fas fa-building"></i> شركات: @Model.CompanyCount</span>
+        <span class="sys-hero-chip"><i class="fas fa-map-marker-alt"></i> نقاط تحصيل: @Model.CollectionCount</span>
     </div>
 </div>
 
@@ -21,83 +62,90 @@
     <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
-<div class="card mb-3">
+<div class="card border-0 shadow-sm mb-3 sysadmin-receipts-toolbar">
     <div class="card-body">
-        <form method="get" class="row g-2 align-items-end">
-            <div class="col-sm-4 col-md-3">
-                <label class="form-label">من</label>
-                <input type="date" name="from" class="form-control" value="@(Model.From?.ToString("yyyy-MM-dd") ?? "")" />
+        <div class="sysadmin-receipts-stat-strip" role="navigation" aria-label="تصفية حسب الجهة">
+            <a class="sysadmin-stat-chip @(string.IsNullOrWhiteSpace(source) ? "is-selected" : "")" href="@SourceUrl(null)">
+                <i class="fas fa-layer-group"></i>
+                <span>الكل</span>
+                <strong>@(Model.CompanyCount + Model.CollectionCount)</strong>
+            </a>
+            <a class="sysadmin-stat-chip @(source == "company" ? "is-selected" : "")" href="@SourceUrl("company")">
+                <i class="fas fa-building"></i>
+                <span>شركات</span>
+                <strong>@Model.CompanyCount</strong>
+            </a>
+            <a class="sysadmin-stat-chip @(source == "collection" ? "is-selected" : "")" href="@SourceUrl("collection")">
+                <i class="fas fa-map-marker-alt"></i>
+                <span>نقاط تحصيل</span>
+                <strong>@Model.CollectionCount</strong>
+            </a>
+        </div>
+
+        <form method="get" class="sysadmin-receipts-filters" asp-route="systemAdmin-receipts">
+            <input type="hidden" name="source" value="@source" />
+            <input type="hidden" name="page" value="1" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <div>
+                <label class="form-label mb-1" for="receiptsFrom">من</label>
+                <input id="receiptsFrom" type="date" name="from" class="form-control" value="@fromValue" />
             </div>
-            <div class="col-sm-4 col-md-3">
-                <label class="form-label">إلى</label>
-                <input type="date" name="to" class="form-control" value="@(Model.To?.ToString("yyyy-MM-dd") ?? "")" />
+            <div>
+                <label class="form-label mb-1" for="receiptsTo">إلى</label>
+                <input id="receiptsTo" type="date" name="to" class="form-control" value="@toValue" />
             </div>
-            <div class="col-sm-4 col-md-3 d-flex gap-2">
-                <button type="submit" class="btn btn-primary flex-grow-1">
-                    <i class="fas fa-filter"></i>
-                    تطبيق
+            <div class="sysadmin-receipts-search">
+                <label class="form-label mb-1" for="receiptsSearch">بحث</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input id="receiptsSearch" type="text" class="form-control" name="q" value="@q" placeholder="الجهة أو المرجع أو الموافق..." />
+                </div>
+            </div>
+            <div>
+                <label class="form-label mb-1" for="receiptsMethod">طريقة الدفع</label>
+                <select id="receiptsMethod" class="form-select" name="method">
+                    <option value="">الكل</option>
+                    @foreach (var item in Model.Methods)
+                    {
+                        <option value="@item" selected="@(string.Equals(method, item, StringComparison.OrdinalIgnoreCase))">@item</option>
+                    }
+                </select>
+            </div>
+            <div class="sysadmin-receipts-filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-filter me-1"></i> تطبيق
                 </button>
                 <a class="btn btn-outline-secondary" asp-route="systemAdmin-receipts">
-                    تفريغ
+                    <i class="fas fa-undo me-1"></i> تفريغ
                 </a>
             </div>
         </form>
     </div>
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-md-4">
-        <div class="card h-100 border-primary">
-            <div class="card-body">
-                <div class="text-muted">عدد العمليات</div>
-                <div class="fs-4 fw-bold">@Model.TotalCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted">الإجمالي (ل.س)</div>
-                <div class="fs-4 fw-bold">@Model.TotalSYP.ToString("N0")</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted">الإجمالي ($)</div>
-                <div class="fs-4 fw-bold">@Model.TotalUSD.ToString("N2")</div>
-                <div class="text-muted small">* حالياً هذا التقرير يركز على الليرة، ويمكن توسيعه لاحقاً لدعم USD في الطلبات.</div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="card mb-3">
-    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h5 class="card-title mb-0"><i class="fas fa-chart-pie text-success"></i> الإجمالي حسب طريقة الدفع</h5>
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-transparent border-0 py-3">
+        <h5 class="card-title mb-0"><i class="fas fa-chart-pie text-success me-2"></i> الإجمالي حسب طريقة الدفع</h5>
     </div>
     <div class="card-body p-0">
         @if (Model.ByMethod.Any())
         {
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
+            <div class="table-responsive sysadmin-receipts-methods-wrap">
+                <table class="table table-hover align-middle mb-0 sysadmin-receipts-methods radtk-data-table radtk-data-table--cards">
                     <thead>
                         <tr>
                             <th>طريقة الدفع</th>
-                            <th>عدد العمليات</th>
-                            <th>الإجمالي (ل.س)</th>
-                            <th>الإجمالي ($)</th>
+                            <th class="text-center">عدد العمليات</th>
+                            <th class="text-center">الإجمالي (ل.س)</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var m in Model.ByMethod)
                         {
                             <tr>
-                                <td><strong>@m.Method</strong></td>
-                                <td>@m.Count</td>
-                                <td>@m.TotalSYP.ToString("N0")</td>
-                                <td>@m.TotalUSD.ToString("N2")</td>
+                                <td data-label="طريقة الدفع"><strong>@m.Method</strong></td>
+                                <td class="text-center" data-label="عدد العمليات">@m.Count</td>
+                                <td class="text-center" data-label="الإجمالي (ل.س)"><span class="sysadmin-receipts-amount">@m.TotalSYP.ToString("N0")</span></td>
                             </tr>
                         }
                     </tbody>
@@ -111,50 +159,77 @@
     </div>
 </div>
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h5 class="card-title mb-0"><i class="fas fa-list text-primary"></i> تفاصيل العمليات</h5>
-        <span class="text-muted small">عرض آخر @Model.Items.Count عملية ضمن الفلتر.</span>
+<div class="card border-0 shadow-sm sysadmin-receipts-list">
+    <div class="card-header bg-transparent border-0 py-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <h5 class="mb-0">
+            <i class="fas fa-list text-primary me-2"></i>
+            تفاصيل العمليات
+        </h5>
+        <span class="sysadmin-muted-small">
+            @if (Model.MatchedCount == 0)
+            {
+                <text>لا توجد عمليات مطابقة</text>
+            }
+            else
+            {
+                <text>عرض @Model.FirstItemIndex–@Model.LastItemIndex من @Model.MatchedCount</text>
+            }
+        </span>
     </div>
     <div class="card-body p-0">
         @if (Model.Items.Any())
         {
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+            <div class="table-responsive sysadmin-receipts-table-wrap">
+                <table class="table table-hover align-middle mb-0 sysadmin-receipts-table radtk-data-table radtk-data-table--cards">
                     <thead>
                         <tr>
                             <th>تاريخ الاعتماد</th>
                             <th>النوع</th>
                             <th>الجهة</th>
                             <th>طريقة الدفع</th>
-                            <th>المبلغ (ل.س)</th>
+                            <th class="text-center">المبلغ (ل.س)</th>
                             <th>مرجع</th>
-                            <th>الإيصال</th>
+                            <th class="text-center">الإيصال</th>
                             <th>الموافق</th>
                             <th>ملاحظات</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var r in Model.Items.Take(500))
+                        @foreach (var r in Model.Items)
                         {
+                            var receiptUrl = SystemAdminReceiptsIndex.NormalizeReceiptUrl(r.ReceiptImagePath);
                             <tr>
-                                <td>@r.ApprovedAt.ToString("yyyy/MM/dd HH:mm")</td>
-                                <td>
-                                    <span class="badge @(r.SourceType == ReceiptSourceType.CompanyTopUp ? "bg-primary" : "bg-info text-dark")">
-                                        @(r.SourceType == ReceiptSourceType.CompanyTopUp ? "شركة" : "نقطة تحصيل")
-                                    </span>
-                                    <small class="text-muted d-block">#@r.SourceId</small>
+                                <td data-label="تاريخ الاعتماد">
+                                    <div>
+                                        <div class="fw-semibold">@r.ApprovedAt.ToString("yyyy/MM/dd")</div>
+                                        <div class="sysadmin-muted-small">@r.ApprovedAt.ToString("HH:mm")</div>
+                                    </div>
                                 </td>
-                                <td>@(r.PartyName ?? "—")</td>
-                                <td>@r.PaymentMethod</td>
-                                <td class="fw-bold">@r.AmountSYP.ToString("N0")</td>
-                                <td class="text-muted small">@(string.IsNullOrWhiteSpace(r.ReferenceNumber) ? "—" : r.ReferenceNumber)</td>
-                                <td>
-                                    @if (!string.IsNullOrWhiteSpace(r.ReceiptImagePath))
+                                <td data-label="النوع">
+                                    <div>
+                                        <span class="badge @(r.SourceType == ReceiptSourceType.CompanyTopUp ? "bg-primary" : "bg-info text-dark")">
+                                            @(r.SourceType == ReceiptSourceType.CompanyTopUp ? "شركة" : "نقطة تحصيل")
+                                        </span>
+                                        <small class="text-muted d-block">#@r.SourceId</small>
+                                    </div>
+                                </td>
+                                <td data-label="الجهة">
+                                    <span class="sysadmin-receipts-clip" title="@(r.PartyName ?? "—")">@(r.PartyName ?? "—")</span>
+                                </td>
+                                <td data-label="طريقة الدفع">@r.PaymentMethod</td>
+                                <td class="text-center" data-label="المبلغ (ل.س)">
+                                    <span class="sysadmin-receipts-amount">@r.AmountSYP.ToString("N0")</span>
+                                </td>
+                                <td data-label="مرجع">
+                                    <span class="sysadmin-receipts-clip sysadmin-muted-small" title="@(string.IsNullOrWhiteSpace(r.ReferenceNumber) ? "—" : r.ReferenceNumber)">
+                                        @(string.IsNullOrWhiteSpace(r.ReferenceNumber) ? "—" : r.ReferenceNumber)
+                                    </span>
+                                </td>
+                                <td class="text-center" data-label="الإيصال">
+                                    @if (!string.IsNullOrWhiteSpace(receiptUrl))
                                     {
-                                        <a class="btn btn-sm btn-outline-secondary" href="@r.ReceiptImagePath" target="_blank">
+                                        <a class="btn btn-sm btn-outline-secondary sysadmin-receipts-icon-btn" href="@receiptUrl" target="_blank" rel="noopener" title="عرض الإيصال" aria-label="عرض إيصال العملية #@r.SourceId">
                                             <i class="fas fa-image"></i>
-                                            عرض
                                         </a>
                                     }
                                     else
@@ -162,18 +237,80 @@
                                         <span class="text-muted small">—</span>
                                     }
                                 </td>
-                                <td class="text-muted small">@(string.IsNullOrWhiteSpace(r.ApprovedBy) ? "—" : r.ApprovedBy)</td>
-                                <td class="text-muted small">@(string.IsNullOrWhiteSpace(r.Notes) ? "—" : r.Notes)</td>
+                                <td data-label="الموافق">
+                                    <span class="sysadmin-receipts-clip sysadmin-muted-small" title="@(string.IsNullOrWhiteSpace(r.ApprovedBy) ? "—" : r.ApprovedBy)">
+                                        @(string.IsNullOrWhiteSpace(r.ApprovedBy) ? "—" : r.ApprovedBy)
+                                    </span>
+                                </td>
+                                <td data-label="ملاحظات">
+                                    <span class="sysadmin-receipts-clip sysadmin-muted-small" title="@(string.IsNullOrWhiteSpace(r.Notes) ? "—" : r.Notes)">
+                                        @(string.IsNullOrWhiteSpace(r.Notes) ? "—" : r.Notes)
+                                    </span>
+                                </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
+
+            <div class="sysadmin-receipts-pager">
+                <form method="get" class="sysadmin-receipts-page-size" asp-route="systemAdmin-receipts">
+                    <input type="hidden" name="from" value="@fromValue" />
+                    <input type="hidden" name="to" value="@toValue" />
+                    <input type="hidden" name="q" value="@q" />
+                    <input type="hidden" name="source" value="@source" />
+                    <input type="hidden" name="method" value="@method" />
+                    <input type="hidden" name="page" value="1" />
+                    <label class="form-label mb-0" for="receiptsPageSize">في الصفحة</label>
+                    <select id="receiptsPageSize" class="form-select form-select-sm" name="pageSize" onchange="this.form.submit()">
+                        @foreach (var size in SystemAdminReceiptsIndex.AllowedPageSizes)
+                        {
+                            <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+                        }
+                    </select>
+                </form>
+
+                <nav aria-label="ترقيم عمليات القبض">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" href="@(Model.Page <= 1 ? "#" : PageUrl(Model.Page - 1))" aria-label="السابق">السابق</a>
+                        </li>
+                        @if (pageStart > 1)
+                        {
+                            <li class="page-item"><a class="page-link" href="@PageUrl(1)">1</a></li>
+                            @if (pageStart > 2)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                        }
+                        @for (var pageNumber = pageStart; pageNumber <= pageEnd; pageNumber++)
+                        {
+                            <li class="page-item @(pageNumber == Model.Page ? "active" : "")">
+                                <a class="page-link" href="@PageUrl(pageNumber)">@pageNumber</a>
+                            </li>
+                        }
+                        @if (pageEnd < Model.TotalPages)
+                        {
+                            @if (pageEnd < Model.TotalPages - 1)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                            <li class="page-item"><a class="page-link" href="@PageUrl(Model.TotalPages)">@Model.TotalPages</a></li>
+                        }
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" href="@(Model.Page >= Model.TotalPages ? "#" : PageUrl(Model.Page + 1))" aria-label="التالي">التالي</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
         }
         else
         {
-            <div class="p-3 text-muted">لا توجد عمليات قبض ضمن الفترة المحددة.</div>
+            <div class="p-4 text-center">
+                <h5 class="mb-2">لا توجد عمليات قبض مطابقة</h5>
+                <p class="text-muted mb-3">جرّب تغيير الفترة أو البحث أو الفلترة.</p>
+                <a class="btn btn-outline-primary" asp-route="systemAdmin-receipts">عرض الكل</a>
+            </div>
         }
     </div>
 </div>
-

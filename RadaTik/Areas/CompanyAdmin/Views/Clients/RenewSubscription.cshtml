@@ -40,7 +40,12 @@
                         </div>
                     }
 
-                    <form asp-action="RenewSubscription" method="post">
+                    <form asp-action="RenewSubscription" method="post"
+                          data-radatik-confirm
+                          data-confirm-title="تجديد الاشتراك"
+                          data-confirm-message="سيتم تجديد اشتراك العميل حسب الخيار المدخل."
+                          data-confirm-client="@clientName"
+                          data-confirm-label="تجديد">
                         <input type="hidden" name="id" value="@clientId" />
 
                         <div class="mb-4">
@@ -94,10 +99,14 @@
                             <button type="submit" class="btn btn-primary btn-lg">
                                 <i class="fas fa-sync-alt"></i> تجديد الاشتراك
                             </button>
-                            <form asp-action="RenewTo8thNextMonth" method="post" class="d-inline">
+                            <form asp-action="RenewTo8thNextMonth" method="post" class="d-inline"
+                                  data-radatik-confirm
+                                  data-confirm-title="تجديد حتى 8 الشهر القادم"
+                                  data-confirm-message="سيتم تمديد الاشتراك حتى يوم 8 من الشهر القادم."
+                                  data-confirm-client="@clientName"
+                                  data-confirm-label="تجديد">
                                 <input type="hidden" name="id" value="@clientId" />
-                                <button type="submit" class="btn btn-success btn-lg w-100" 
-                                        onclick="return confirm('هل أنت متأكد من تجديد الاشتراك حتى تاريخ 8 من الشهر القادم؟')">
+                                <button type="submit" class="btn btn-success btn-lg w-100">
                                     <i class="fas fa-calendar-week"></i> تجديد حتى 8 من الشهر القادم
                                 </button>
                             </form>

@@ -27,7 +27,13 @@ namespace RadaTik.Areas.ClientPortal.Controllers
             global::RadaTik.Services.Clients.IClientVipPolicyService vipPolicy,
             global::RadaTik.Services.Clients.ISubscriberFaultDiagnosisService faultDiagnosis,
             global::RadaTik.Services.Company.ICompanyClientPresenceService clientPresence,
-            global::RadaTik.Services.MikroTik.IMikroTikPppoeUserService mikroTikService)
+            global::RadaTik.Services.Clients.IClientPortalTopUpRequestService portalTopUpRequests,
+            global::RadaTik.Services.ClientPortal.IClientPortalNotificationService portalNotifications,
+            global::RadaTik.Services.ClientPortal.IClientPortalHomeQueryService portalHomeQuery,
+            global::RadaTik.Services.ClientPortal.IClientPortalRenewalPageService portalRenewalPage,
+            global::RadaTik.Services.CustomerService.ICustomerServiceAssistantService customerService,
+            global::RadaTik.Services.ISubscriberActivityService subscriberActivity,
+            global::RadaTik.Services.MikroTik.IMikroTikPppoeUserService? mikroTikService = null)
             : base(
                 context,
                 userManager,
@@ -42,9 +48,14 @@ namespace RadaTik.Areas.ClientPortal.Controllers
                 vipPolicy,
                 faultDiagnosis,
                 clientPresence,
+                portalTopUpRequests,
+                portalNotifications,
+                portalHomeQuery,
+                portalRenewalPage,
+                customerService,
+                subscriberActivity,
                 mikroTikService)
         {
         }
     }
 }
-

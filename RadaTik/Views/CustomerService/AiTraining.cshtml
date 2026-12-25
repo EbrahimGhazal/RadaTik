@@ -1,0 +1,211 @@
+@using RadaTik.Models
+@using RadaTik.Services.CustomerService
+@{
+    ViewData["Title"] = "تدريب فريق AI";
+    ViewData["BodyClass"] = "cs-settings-page";
+    var knowledge = (ViewBag.Knowledge as IReadOnlyList<NetworkCustomerServiceKnowledgeEntry>)
+                    ?? Array.Empty<NetworkCustomerServiceKnowledgeEntry>();
+    var scenarios = (ViewBag.Scenarios as IReadOnlyList<CustomerServiceAiTrainingScenario>)
+                    ?? CustomerServiceAiTrainingCatalog.Scenarios;
+    var byDept = CustomerServiceAiTrainingCatalog.ScenariosGroupedByDepartment();
+    var agents = (ViewBag.Agents as IReadOnlyList<NetworkCustomerServiceAiAgent>)
+                 ?? Array.Empty<NetworkCustomerServiceAiAgent>();
+    var deptAgents = agents.Count > 0
+        ? CustomerServiceAiOrg.GroupAgents(agents)
+        : null;
+    var todayCurriculum = (ViewBag.TodayCurriculum as IReadOnlyList<(string Code, string TitleArabic, string AudienceArabic)>)
+                          ?? CustomerServiceAiTrainingCatalog.TodayCurriculum;
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+<style>
+    .cs-train { max-width: 1100px; margin: 0 auto; }
+    .cs-train__hero {
+        padding: 1.15rem 1.25rem; border-radius: 16px; margin-bottom: 1.1rem;
+        background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 55%, #f8fafc 100%);
+        border: 1px solid #dbe3ef;
+    }
+    .cs-train__hero h1 { margin: 0; font-size: 1.4rem; }
+    .cs-train__hero p { margin: .4rem 0 0; color: #64748b; max-width: 48rem; }
+    .cs-train__panel {
+        border: 1px solid #dbe3ef; border-radius: 14px; padding: 1rem 1.15rem;
+        background: #fff; margin-bottom: 1rem;
+    }
+    .cs-train__kpi { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: .65rem; margin: .75rem 0 0; }
+    .cs-train__kpi div { border: 1px solid #e2e8f0; border-radius: 12px; padding: .7rem .85rem; background: #f8fafc; }
+    .cs-train__kpi strong { display: block; font-size: 1.25rem; }
+    .cs-train__item { border-top: 1px solid #eef2f7; padding: .75rem 0; }
+    .cs-train__item:first-child { border-top: 0; }
+    .cs-train__meta { color: #64748b; font-size: .86rem; }
+    .cs-train__tag {
+        display: inline-block; font-size: .72rem; padding: .1rem .45rem; border-radius: 999px;
+        background: #CCFBF1; color: #075985; margin-inline-start: .25rem;
+    }
+    .cs-train__hint { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: .75rem .9rem; color: #92400e; }
+    .cs-train__mission { color: #475569; font-size: .9rem; margin: .35rem 0 .75rem; }
+    .cs-train__roles { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .65rem; }
+    .cs-train__role {
+        font-size: .78rem; padding: .2rem .55rem; border-radius: 999px;
+        background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155;
+    }
+    .cs-train__role.is-lead { background: #ecfeff; border-color: #a5f3fc; color: #0e7490; font-weight: 600; }
+</style>
+
+<section class="cs-assist cs-train">
+    <header class="cs-train__hero">
+        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
+            <div>
+                <h1>تدريب فريق AI حسب الأقسام</h1>
+                <p>
+                    كل موظف يُدرَّب ضمن تخصص قسمه فقط. المعرفة والسيناريوهات تُحقن تلقائياً عند كل رد.
+                    نظّم التجربة من مكتب المدير: اختر موظفي القسم ثم أرسل رسالة سيناريو.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-secondary btn-sm" asp-action="AiDesk">مكتب المدير</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-action="AiAgents">موظفو AI</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Settings">المعرفة</a>
+            </div>
+        </div>
+        <div class="cs-train__kpi">
+            <div><span>أقسام بمنهج</span><strong>@byDept.Count</strong></div>
+            <div><span>سيناريوهات</span><strong>@scenarios.Count</strong></div>
+            <div><span>بذور معرفة</span><strong>@CustomerServiceAiTrainingCatalog.KnowledgeSeeds.Count</strong></div>
+            <div><span>معرفة نشطة</span><strong>@knowledge.Count(k => k.IsEnabled)</strong></div>
+        </div>
+    </header>
+
+    <div class="cs-train__hint mb-3">
+        تمرين يومي مقترح: شغّل «تدريب دورات اليوم» أدناه ليُزرع المنهج وتُفتح جلسات مكتب المدير للأدوار المختصة.
+        الحلول التقنية (MikroTik): مسودة → مراجعة → إقرار → نسخ يدوي فقط.
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="cs-train__panel">
+        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-2">
+            <div>
+                <h2 class="h6 mb-1">دورات تدريب اليوم حسب التخصص</h2>
+                <p class="cs-train__meta mb-0">كل قسم له جلساته: MikroTik · شبكات · خدمة عملاء · مالية · مبيعات · مشتريات · تسويق · HR · مستودع · تطوير · أمن · دراسات · إدارة — تُحقن كمعرفة وتُمرَّن عبر مكتب المدير على النموذج الحالي.</p>
+            </div>
+            <form asp-action="AiTrainingRunToday" method="post" class="d-flex flex-wrap gap-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="force" value="false" />
+                <button type="submit" class="btn btn-primary btn-sm">تشغيل تدريب اليوم</button>
+            </form>
+            <form asp-action="AiTrainingRunToday" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="force" value="true" />
+                <button type="submit" class="btn btn-outline-primary btn-sm">إعادة التدريب الآن</button>
+            </form>
+        </div>
+        <ol class="mb-0">
+            @foreach (var course in todayCurriculum)
+            {
+                <li class="mb-1">
+                    <strong>@course.TitleArabic</strong>
+                    <span class="cs-train__meta">— @course.AudienceArabic</span>
+                </li>
+            }
+        </ol>
+    </div>
+
+    @if (deptAgents != null)
+    {
+        <div class="cs-train__panel">
+            <h2 class="h6 mb-2">تنظيم الموظفين الحالي</h2>
+            @foreach (var g in deptAgents)
+            {
+                <div class="mb-3">
+                    <strong>@CustomerServiceAiOrg.DepartmentLabelArabic(g.Key)</strong>
+                    <div class="cs-train__mission">@CustomerServiceAiOrg.DepartmentMissionArabic(g.Key)</div>
+                    <div class="cs-train__roles">
+                        @foreach (var a in CustomerServiceAiOrg.OrderWithinDepartment(g))
+                        {
+                            bool lead = CustomerServiceAiOrg.IsDepartmentLead(a.Role);
+                            <span class="cs-train__role @(lead ? "is-lead" : null)">
+                                @(lead ? "رئيس · " : null)@a.DisplayName
+                                <span class="cs-train__meta">(@CustomerServiceIntentRouter.RoleLabelArabic(a.Role))</span>
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @foreach (var (dept, items) in byDept)
+    {
+        var seeds = CustomerServiceAiTrainingCatalog.KnowledgeForDepartment(dept);
+        <div class="cs-train__panel" id="dept-@dept">
+            <h2 class="h6 mb-1">@CustomerServiceAiOrg.DepartmentLabelArabic(dept)</h2>
+            <p class="cs-train__mission">@CustomerServiceAiOrg.DepartmentMissionArabic(dept)</p>
+            <div class="cs-train__meta mb-2">
+                @items.Count سيناريو · @seeds.Count بند معرفة منهجي
+            </div>
+
+            <h3 class="h6 mt-2 mb-1">سيناريوهات التخصص</h3>
+            @foreach (CustomerServiceAiTrainingScenario s in items)
+            {
+                <article class="cs-train__item">
+                    <strong>@s.Title</strong>
+                    <span class="cs-train__tag">@CustomerServiceIntentRouter.RoleLabelArabic(s.Role)</span>
+                    <span class="cs-train__tag">action=@s.ExpectedAction</span>
+                    @if (!string.IsNullOrWhiteSpace(s.ExpectedReferRole))
+                    {
+                        <span class="cs-train__tag">refer=@s.ExpectedReferRole</span>
+                    }
+                    <div class="mt-1"><span class="cs-train__meta">رسالة الاختبار:</span> @s.UserMessage</div>
+                    <div class="cs-train__meta mt-1">جيد: @s.GoodReplyHints</div>
+                    <div class="cs-train__meta">تجنّب: @s.MustAvoid</div>
+                </article>
+            }
+
+            @if (seeds.Count > 0)
+            {
+                <h3 class="h6 mt-3 mb-1">معرفة القسم (منهج)</h3>
+                @foreach (var k in seeds.Take(8))
+                {
+                    <article class="cs-train__item">
+                        <strong>@k.Title</strong>
+                        <div class="cs-train__meta mt-1">@k.Body</div>
+                    </article>
+                }
+                @if (seeds.Count > 8)
+                {
+                    <p class="cs-train__meta mb-0">… و @(seeds.Count - 8) بنداً إضافياً يُحقن تلقائياً.</p>
+                }
+            }
+        </div>
+    }
+
+    <div class="cs-train__panel">
+        <h2 class="h6 mb-2">معرفة الشركة المحقونة (@knowledge.Count بند)</h2>
+        @if (knowledge.Count == 0)
+        {
+            <p class="text-muted mb-0">لا بنود بعد — افتح موظفي AI أو الإعدادات لتفعيل البذرة.</p>
+        }
+        else
+        {
+            @foreach (NetworkCustomerServiceKnowledgeEntry k in knowledge.OrderBy(x => x.SortOrder).ThenBy(x => x.Id))
+            {
+                <article class="cs-train__item">
+                    <strong>@k.Title</strong>
+                    @if (!string.IsNullOrWhiteSpace(k.Tags))
+                    {
+                        <span class="cs-train__meta"> · @k.Tags</span>
+                    }
+                    <div class="cs-train__meta mt-1">@k.Body</div>
+                </article>
+            }
+        }
+    </div>
+</section>

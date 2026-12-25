@@ -29,18 +29,17 @@ public sealed class ProfileListQueryService(
             .OrderBy(s => s.Name)
             .ToListAsync(ct);
 
-        IQueryable<Profile> profilesQuery = Db.Profiles
+        // نُحمّل كل بروفايلات الشبكة؛ الفلترة حسب البرج/السرعة تتم في الواجهة ليمكن الجمع بينهما.
+        List<Profile> profiles = await Db.Profiles
             .Where(p => p.NetworkId == networkId)
             .Include(p => p.MikroTikServer)
-            .Include(p => p.CompanyProfileCatalog);
-
-        if (serverId.HasValue)
-        {
-            profilesQuery = profilesQuery.Where(p => p.MikroTikServerId == serverId.Value);
-        }
-
-        List<Profile> profiles = await profilesQuery
-            .OrderBy(p => p.MikroTikServerId)
+            .Include(p => p.CompanyProfileCatalog)
+            .OrderBy(p => p.MikroTikServer != null ? p.MikroTikServer.Name : "")
+            .ThenByDescending(p => p.DownloadSpeedUnit == SpeedUnit.Gbps
+                ? p.DownloadSpeed * 1000m
+                : p.DownloadSpeedUnit == SpeedUnit.Kbps
+                    ? p.DownloadSpeed / 1000m
+                    : p.DownloadSpeed)
             .ThenBy(p => p.DisplayOrder)
             .ThenBy(p => p.Name)
             .ToListAsync(ct);

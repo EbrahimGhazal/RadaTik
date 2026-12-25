@@ -1,5 +1,6 @@
 @using RadaTik.Models
 @using RadaTik.Helpers
+@using RadaTik.ViewModels.Approvals
 @using RadaTik.ViewModels.UI
 @model IReadOnlyList<NetworkServiceRequest>
 
@@ -114,6 +115,10 @@
                 }
 
                 var isFocused = focusRequestId.HasValue && item.Id == focusRequestId.Value;
+                var changeMap = ViewBag.ApprovalChanges as IReadOnlyDictionary<int, IReadOnlyList<ApprovalFactRow>>;
+                IReadOnlyList<ApprovalFactRow> requestChanges = changeMap != null && changeMap.TryGetValue(item.Id, out var foundChanges)
+                    ? foundChanges
+                    : Array.Empty<ApprovalFactRow>();
                 <article id="approval-request-@item.Id"
                          class="emp-approval-card emp-approval-card--@kindClass@(isFocused ? " emp-approval-card--focused table-warning" : string.Empty)">
                     <header class="emp-approval-card__head">
@@ -184,7 +189,46 @@
                         }
                     </div>
 
+                    @if (requestChanges.Count > 0)
+                    {
+                        <div class="emp-approval-card__changes">
+                            <p class="emp-approval-change-legend">
+                                <span class="emp-approval-change-mark">★ معدّل</span>
+                                التعديلات المطلوبة
+                                <strong>@requestChanges.Count</strong>
+                            </p>
+                            <dl class="emp-approval-facts emp-approval-facts--compact">
+                                @foreach (var change in requestChanges)
+                                {
+                                    <div class="is-changed">
+                                        <dt>
+                                            @change.Label
+                                            <span class="emp-approval-change-mark" title="هذا الحقل معدّل">★</span>
+                                        </dt>
+                                        <dd>
+                                            <span class="emp-approval-was">
+                                                <span class="emp-approval-change-kicker">كان</span>
+                                                <span class="emp-approval-change-value">@change.PreviousValue</span>
+                                            </span>
+                                            <span class="emp-approval-became">
+                                                <span class="emp-approval-change-kicker">أصبح</span>
+                                                <span class="emp-approval-change-value">@change.Value</span>
+                                            </span>
+                                        </dd>
+                                    </div>
+                                }
+                            </dl>
+                        </div>
+                    }
+
                     <div class="emp-approval-card__actions">
+                        <a asp-area="CompanyAdmin"
+                           asp-controller="EmployeeServiceApprovals"
+                           asp-action="Details"
+                           asp-route-id="@item.Id"
+                           class="btn btn-outline-primary">
+                            <i class="fas fa-file-alt"></i> تفاصيل
+                        </a>
                         <form asp-area="CompanyAdmin" asp-controller="EmployeeServiceApprovals" asp-action="Approve" method="post" class="emp-approval-form emp-approval-form--approve">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@item.Id" />

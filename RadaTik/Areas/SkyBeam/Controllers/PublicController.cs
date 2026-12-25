@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using global::RadaTik.Constants;
+using global::RadaTik.Security;
 using global::RadaTik.Data;
 using global::RadaTik.Models;
 using global::RadaTik.Services;
+using global::RadaTik.Services.JoinRequests;
 using global::RadaTik.ViewModels.Public;
 
 namespace RadaTik.Areas.SkyBeam.Controllers;
@@ -54,8 +57,14 @@ public class PublicController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(AbuseProtectionExtensions.PublicFormPolicy)]
     public IActionResult Contact(ContactViewModel model)
     {
+        if (RejectAutomated(nameof(Contact)) is IActionResult blockedContact)
+        {
+            return blockedContact;
+        }
+
         if (!ModelState.IsValid)
         {
             return View(model);
@@ -74,8 +83,14 @@ public class PublicController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(AbuseProtectionExtensions.PublicFormPolicy)]
     public async Task<IActionResult> JoinAsClient(JoinRequest model)
     {
+        if (RejectAutomated(nameof(JoinSuccess)) is IActionResult blockedClient)
+        {
+            return blockedClient;
+        }
+
         model.RequestType = JoinRequestType.Client;
         ModelState.Remove("Qualification");
         ModelState.Remove("Experience");
@@ -99,6 +114,7 @@ public class PublicController : Controller
 
         model.CreatedDate = DateTime.Now;
         model.Status = JoinRequestStatus.Pending;
+        model.NetworkId = await JoinRequestNetworkResolver.ResolveFromProfileAsync(_context, model.RequestedProfileId);
 
         _context.JoinRequests.Add(model);
         await _context.SaveChangesAsync();
@@ -116,8 +132,14 @@ public class PublicController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(AbuseProtectionExtensions.PublicFormPolicy)]
     public async Task<IActionResult> JoinAsEmployee(JoinRequest model)
     {
+        if (RejectAutomated(nameof(JoinSuccess)) is IActionResult blockedEmployee)
+        {
+            return blockedEmployee;
+        }
+
         model.RequestType = JoinRequestType.Employee;
         ModelState.Remove("NationalId");
         ModelState.Remove("RequestedProfileId");
@@ -138,6 +160,7 @@ public class PublicController : Controller
 
         model.CreatedDate = DateTime.Now;
         model.Status = JoinRequestStatus.Pending;
+        model.NetworkId = await JoinRequestNetworkResolver.ResolvePublicSiteNetworkIdAsync(_context);
 
         _context.JoinRequests.Add(model);
         await _context.SaveChangesAsync();
@@ -150,12 +173,35 @@ public class PublicController : Controller
 
     public IActionResult JoinSuccess() => View();
 
+    private IActionResult? RejectAutomated(string successAction)
+    {
+        if (!PublicFormGuard.IsAutomated(Request, out string reason))
+        {
+            return null;
+        }
+
+        _logger.LogWarning(
+            "تم تجاهل إرسال آلي على {Path} من {Ip}: {Reason}",
+            Request.Path.Value,
+            ClientIp.Resolve(HttpContext),
+            reason);
+        TempData["Success"] = AppMessages.OperationSuccess;
+        return RedirectToAction(successAction);
+    }
+
     private async Task<List<Profile>> GetActiveClientProfilesAsync(int? take = null)
     {
         try
         {
-            IOrderedQueryable<Profile> q = _context.Profiles
-                .Where(p => p.IsActive && p.IsForNewClients)
+            int? publicNetworkId = await JoinRequestNetworkResolver.ResolvePublicSiteNetworkIdAsync(_context);
+            IQueryable<Profile> filtered = _context.Profiles
+                .Where(p => p.IsActive && p.IsForNewClients && p.IsVisibleToSubscriber);
+            if (publicNetworkId.HasValue)
+            {
+                filtered = filtered.Where(p => p.NetworkId == publicNetworkId.Value);
+            }
+
+            IOrderedQueryable<Profile> q = filtered
                 .OrderBy(p => p.DisplayOrder)
                 .ThenBy(p => p.Price);
             return take.HasValue

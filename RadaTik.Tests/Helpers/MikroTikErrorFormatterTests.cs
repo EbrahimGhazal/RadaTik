@@ -47,4 +47,20 @@ public class MikroTikErrorFormatterTests
     {
         Assert.True(MikroTikErrorFormatter.IsAuthFailure("invalid user name or password (6)"));
     }
+
+    [Fact]
+    public void Format_WrappedConnectionTimeout_SurfacesRouterReachability()
+    {
+        var timeout = new TimeoutException("تعذر فتح منفذ TCP إلى sg-11.hostddns.us:58980 خلال 12000ms.");
+        var connect = new InvalidOperationException(
+            "فشل الاتصال بالخادم sg-11.hostddns.us:58980 بعد 2 محاولات (تحقق من API/الجدار الناري).",
+            timeout);
+        var wrapped = new InvalidOperationException("خطأ في تحديث المستخدم في المايكروتك", connect);
+
+        string message = MikroTikErrorFormatter.Format("خطأ في التعديل", wrapped);
+
+        Assert.Contains("sg-11.hostddns.us:58980", message);
+        Assert.Contains("تعذر فتح منفذ TCP", message);
+        Assert.DoesNotContain("خطأ في تحديث المستخدم في المايكروتك", message);
+    }
 }

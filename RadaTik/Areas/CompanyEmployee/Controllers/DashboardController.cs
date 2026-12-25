@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using global::RadaTik.Data;
 using global::RadaTik.Helpers;
 using global::RadaTik.Models;
+using global::RadaTik.Models.Business;
 using global::RadaTik.Security;
 using global::RadaTik.Services;
 
@@ -17,37 +18,44 @@ public class DashboardController : Controller
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IPermissionService _permissionService;
+    private readonly IFeatureAccessService _featureAccess;
 
     public DashboardController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        IPermissionService permissionService)
+        IPermissionService permissionService,
+        IFeatureAccessService featureAccess)
     {
         _context = context;
         _userManager = userManager;
         _permissionService = permissionService;
+        _featureAccess = featureAccess;
     }
 
     /// <summary>
-    /// لوحة تحكم الموظف التابع للشركة (CompanyEmployee).
+    /// لوحة تحكم الموظف: تعرض فقط المهام المسندة إليه شخصياً.
+    /// المهام غير المسندة وتركيبات التجهيز تظهر لمدير الشركة.
     /// </summary>
     public async Task<IActionResult> Index()
     {
         ViewData["Title"] = "لوحة تحكم الموظف";
         ViewData["DashboardType"] = "Employee";
 
-        DateTime today = DateTime.Now;
+        DateTime todayDate = AppClock.Today;
+        DateTime tomorrowDate = todayDate.AddDays(1);
+        DateTime expiringThreshold = todayDate.AddDays(3);
+
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         int? networkId = NetworkHelper.GetCurrentNetworkId(HttpContext, _context, user);
 
-        if (!networkId.HasValue)
+        if (!networkId.HasValue || user == null)
         {
             TempData["Error"] = "لم يتم ربط حسابك بأي شبكة. يرجى التواصل مع مدير الشركة.";
             SetEmptyDashboardViewBags();
             return View();
         }
 
-        HashSet<string> permissionKeys = await _permissionService.GetUserPermissionKeysAsync(user!.Id);
+        HashSet<string> permissionKeys = await _permissionService.GetUserPermissionKeysAsync(user.Id);
         EmployeeDepartment department = user.EmployeeDepartment;
         EmployeeDashboardFocus dashboardFocus = EmployeeDepartmentTemplates.ResolveDashboardFocus(department, permissionKeys);
 
@@ -55,66 +63,37 @@ public class DashboardController : Controller
         ViewBag.EmployeeDepartmentName = EmployeeDepartmentTemplates.GetDisplayName(department);
         ViewBag.DashboardFocus = dashboardFocus;
 
-        DateTime todayDate = today.Date;
-        DateTime tomorrowDate = todayDate.AddDays(1);
-        DateTime expiringThreshold = todayDate.AddDays(3);
+        string userId = user.Id;
 
-        List<MaintenanceRequest> maintenancePendingUntilToday = await _context.MaintenanceRequests
+        // Strict: only maintenance assigned to this employee (never unassigned / never others).
+        IQueryable<MaintenanceRequest> myMaintenance = _context.MaintenanceRequests
             .Include(m => m.Client)
                 .ThenInclude(c => c!.Profile)
+            .Include(m => m.AssignedTo)
             .Where(m => m.Client != null
                 && m.Client.NetworkId == networkId.Value
+                && m.AssignedToId == userId
                 && m.ScheduledVisitDate.HasValue
-                && m.ScheduledVisitDate.Value.Date <= todayDate
                 && m.Status != MaintenanceRequestStatus.Completed
                 && m.Status != MaintenanceRequestStatus.Rejected
-                && m.Status != MaintenanceRequestStatus.Cancelled)
+                && m.Status != MaintenanceRequestStatus.Cancelled);
+
+        List<MaintenanceRequest> maintenancePendingUntilToday = await myMaintenance
+            .Where(m => m.ScheduledVisitDate!.Value.Date <= todayDate)
             .OrderBy(m => m.ScheduledVisitDate)
             .ToListAsync();
 
-        List<Client> installationPendingUntilToday = await _context.Clients
-            .Include(c => c.Profile)
-            .Where(c => c.NetworkId == networkId.Value
-                && c.CreatedDate.Date <= todayDate
-                && _context.SubscriberInstallationInvoices.Any(i =>
-                    i.ClientId == c.Id
-                    && i.Kind == SubscriberInstallationInvoiceKind.InitialSetup
-                    && (i.Status == SubscriberInstallationInvoiceStatus.Draft
-                        || i.Status == SubscriberInstallationInvoiceStatus.PendingWalletPayment
-                        || i.Status == SubscriberInstallationInvoiceStatus.PartiallyPaid)))
-            .OrderBy(c => c.CreatedDate)
-            .ToListAsync();
-
-        List<MaintenanceRequest> maintenanceScheduledTomorrow = await _context.MaintenanceRequests
-            .Include(m => m.Client)
-                .ThenInclude(c => c!.Profile)
-            .Where(m => m.Client != null
-                && m.Client.NetworkId == networkId.Value
-                && m.ScheduledVisitDate.HasValue
-                && m.ScheduledVisitDate.Value.Date == tomorrowDate
-                && m.Status != MaintenanceRequestStatus.Completed
-                && m.Status != MaintenanceRequestStatus.Rejected
-                && m.Status != MaintenanceRequestStatus.Cancelled)
+        List<MaintenanceRequest> maintenanceScheduledTomorrow = await myMaintenance
+            .Where(m => m.ScheduledVisitDate!.Value.Date == tomorrowDate)
             .OrderBy(m => m.ScheduledVisitDate)
             .ToListAsync();
 
-        List<Client> installationScheduledTomorrow = await _context.Clients
-            .Include(c => c.Profile)
-            .Where(c => c.NetworkId == networkId.Value
-                && c.CreatedDate.Date == tomorrowDate
-                && _context.SubscriberInstallationInvoices.Any(i =>
-                    i.ClientId == c.Id
-                    && i.Kind == SubscriberInstallationInvoiceKind.InitialSetup
-                    && (i.Status == SubscriberInstallationInvoiceStatus.Draft
-                        || i.Status == SubscriberInstallationInvoiceStatus.PendingWalletPayment
-                        || i.Status == SubscriberInstallationInvoiceStatus.PartiallyPaid)))
-            .OrderBy(c => c.CreatedDate)
-            .ToListAsync();
-
+        // Installations have no employee assignee — owned by company manager, not the field employee.
         ViewBag.MaintenancePendingUntilToday = maintenancePendingUntilToday;
-        ViewBag.InstallationPendingUntilToday = installationPendingUntilToday;
+        ViewBag.InstallationPendingUntilToday = new List<Client>();
         ViewBag.MaintenanceScheduledTomorrow = maintenanceScheduledTomorrow;
-        ViewBag.InstallationScheduledTomorrow = installationScheduledTomorrow;
+        ViewBag.InstallationScheduledTomorrow = new List<Client>();
+        ViewBag.ShowInstallationsOnEmployeeDashboard = false;
 
         ViewBag.ClientsExpiringIn3Days = await _context.Clients
             .AsNoTracking()
@@ -133,6 +112,7 @@ public class DashboardController : Controller
             .AsNoTracking()
             .CountAsync(m => m.Client != null
                 && m.Client.NetworkId == networkId.Value
+                && m.AssignedToId == userId
                 && m.Status == MaintenanceRequestStatus.Pending);
 
         ViewBag.PendingSpeedChangeRequests = await _context.SpeedChangeRequests
@@ -153,6 +133,8 @@ public class DashboardController : Controller
             .AsNoTracking()
             .CountAsync(c => c.NetworkId == networkId.Value);
 
+        await PopulateErpTaskSummaryAsync(user);
+
         return View();
     }
 
@@ -162,12 +144,45 @@ public class DashboardController : Controller
         return RedirectToAction("Index", "MyPayroll", new { area = "CompanyEmployee" });
     }
 
+    private async Task PopulateErpTaskSummaryAsync(ApplicationUser user)
+    {
+        ViewBag.ShowErpTasks = false;
+        ViewBag.ErpOpenTaskCount = 0;
+        ViewBag.ErpOverdueTaskCount = 0;
+
+        if (!await _featureAccess.HasFeatureAsync(User, HttpContext, FeatureKeys.Erp))
+        {
+            return;
+        }
+
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+            HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            return;
+        }
+
+        DateTime today = AppClock.Today;
+        IQueryable<CompanyEmployeeTask> openQuery = _context.CompanyEmployeeTasks.AsNoTracking()
+            .Where(t =>
+                t.CompanyNetworkId == scope.CompanyNetworkId
+                && t.AssignedToUserId == user.Id
+                && (t.Status == CompanyEmployeeTaskStatus.Pending
+                    || t.Status == CompanyEmployeeTaskStatus.InProgress));
+
+        ViewBag.ShowErpTasks = true;
+        ViewBag.ErpOpenTaskCount = await openQuery.CountAsync();
+        ViewBag.ErpOverdueTaskCount = await openQuery.CountAsync(t =>
+            t.DueDate != null && t.DueDate.Value.Date < today);
+    }
+
     private void SetEmptyDashboardViewBags()
     {
         ViewBag.MaintenancePendingUntilToday = new List<MaintenanceRequest>();
         ViewBag.InstallationPendingUntilToday = new List<Client>();
         ViewBag.MaintenanceScheduledTomorrow = new List<MaintenanceRequest>();
         ViewBag.InstallationScheduledTomorrow = new List<Client>();
+        ViewBag.ShowInstallationsOnEmployeeDashboard = false;
         ViewBag.EmployeeDepartment = EmployeeDepartment.None;
         ViewBag.EmployeeDepartmentName = EmployeeDepartmentTemplates.GetDisplayName(EmployeeDepartment.None);
         ViewBag.DashboardFocus = EmployeeDashboardFocus.Balanced;
@@ -178,5 +193,8 @@ public class DashboardController : Controller
         ViewBag.ActiveSectorsCount = 0;
         ViewBag.ActiveReceiversCount = 0;
         ViewBag.TotalClientsCount = 0;
+        ViewBag.ShowErpTasks = false;
+        ViewBag.ErpOpenTaskCount = 0;
+        ViewBag.ErpOverdueTaskCount = 0;
     }
 }

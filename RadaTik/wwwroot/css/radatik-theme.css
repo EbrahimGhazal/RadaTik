@@ -8,10 +8,10 @@
    ============================================ */
 :root {
     /* Primary Colors - الألوان الرئيسية */
-    --primary: #0066CC;
-    --primary-dark: #004C99;
+    --primary: #0F766E;
+    --primary-dark: #0B5C56;
     --primary-light: #3399FF;
-    --primary-gradient: linear-gradient(135deg, #0066CC 0%, #004C99 100%);
+    --primary-gradient: linear-gradient(135deg, #0F766E 0%, #0B5C56 100%);
     
     /* Secondary Colors - الألوان الثانوية */
     --secondary: #6C757D;
@@ -40,7 +40,7 @@
     --danger-bg: rgba(244, 67, 54, 0.1);
     
     --info: #2196F3;
-    --info-dark: #1976D2;
+    --info-dark: #0F766E;
     --info-light: #64B5F6;
     --info-bg: rgba(33, 150, 243, 0.1);
     
@@ -136,9 +136,9 @@
     --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.6);
     --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
     
-    --primary: #60A5FA;
-    --primary-dark: #3B82F6;
-    --primary-light: #93C5FD;
+    --primary: #2DD4BF;
+    --primary-dark: #14B8A6;
+    --primary-light: #5EEAD4;
 }
 
 /* ============================================
@@ -206,19 +206,25 @@ a:hover {
 .app-container {
     display: flex;
     min-height: 100vh;
+    width: 100%;
 }
 
 .main-content {
-    flex: 1;
-    margin-right: var(--sidebar-width);
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    margin-right: 0;
+    margin-inline-end: 0;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    transition: margin var(--transition);
+    transition: flex-basis var(--transition), width var(--transition);
 }
 
 .main-content.sidebar-collapsed {
-    margin-right: var(--sidebar-collapsed);
+    margin-right: 0;
+    margin-inline-end: 0;
 }
 
 .page-content {
@@ -241,16 +247,21 @@ a:hover {
    5. Sidebar - الشريط الجانبي
    ============================================ */
 .sidebar {
-    position: fixed;
+    position: sticky;
     top: 0;
-    right: 0;
+    right: auto;
+    left: auto;
+    flex: 0 0 var(--sidebar-width);
     width: var(--sidebar-width);
+    max-width: var(--sidebar-width);
     height: 100vh;
+    align-self: flex-start;
     background: linear-gradient(180deg, #1A237E 0%, #0D47A1 50%, #1565C0 100%);
     color: var(--text-white);
     z-index: 1000;
-    transition: width var(--transition);
+    transition: width var(--transition), flex-basis var(--transition);
     overflow-x: hidden;
+    overflow-y: auto;
     box-shadow: var(--shadow-lg);
 }
 
@@ -525,10 +536,11 @@ a:hover {
    6. Header - الشريط العلوي
    ============================================ */
 .header {
-    position: fixed;
+    position: sticky;
     top: 0;
     left: 0;
-    right: var(--sidebar-width);
+    right: 0;
+    width: 100%;
     height: var(--header-height);
     background: var(--bg-header);
     border-bottom: 1px solid var(--border-color);
@@ -536,7 +548,7 @@ a:hover {
     display: flex;
     align-items: center;
     padding: 0 var(--spacing-xl);
-    transition: right var(--transition);
+    transition: none;
     box-shadow: var(--shadow-sm);
 }
 
@@ -622,7 +634,7 @@ a:hover {
 
 [data-theme="dark"] #notificationBtn.has-notifications {
     border-color: rgba(147, 197, 253, 0.38);
-    box-shadow: 0 10px 22px rgba(96, 165, 250, 0.3);
+    box-shadow: 0 10px 22px rgba(45, 212, 191, 0.3);
 }
 
 .header-btn .badge {
@@ -1409,10 +1421,10 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
 }
 
 .alert-close:hover {
-    border-color: #2563eb;
+    border-color: #0F766E;
     background: #ffffff;
-    color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    color: #0F766E;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
 }
 
 .alert-close:active {
@@ -1426,8 +1438,8 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
 
 .alert-close:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28);
-    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.28);
+    border-color: #0F766E;
 }
 
 [data-theme="dark"] .alert-close {
@@ -1437,9 +1449,9 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
 }
 
 [data-theme="dark"] .alert-close:hover {
-    border-color: #60a5fa;
-    color: #93c5fd;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+    border-color: #2DD4BF;
+    color: #5EEAD4;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.22);
 }
 
 /* ============================================
@@ -1860,28 +1872,11 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
     }
 }
 
-/* Tablet Landscape (768px - 1023px) */
+/* Tablet Landscape (768px - 1023px)
+   الشريط الجانبي يُدار عبر App Shell (shell-chrome + layout) — لا transform عائم هنا. */
 @media (min-width: 768px) and (max-width: 1023px) {
-    .sidebar {
-        transform: translateX(100%);
-        z-index: 1001;
-    }
-    
-    .sidebar.open {
-        transform: translateX(0);
-    }
-    
-    .main-content {
-        margin-right: 0;
-    }
-    
-    .header {
-        right: 0;
-    }
-    
     .page-content {
         padding: var(--spacing-lg);
-        padding-top: calc(var(--header-height) + var(--spacing-lg));
     }
     
     .dashboard-grid {
@@ -1919,32 +1914,14 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
     }
 }
 
-/* Tablet Portrait (600px - 767px) */
+/* Tablet Portrait (600px - 767px) — drawer عبر layout.css (.active) */
 @media (min-width: 600px) and (max-width: 767px) {
-    .sidebar {
-        transform: translateX(100%);
-        z-index: 1001;
-    }
-    
-    .sidebar.open {
-        transform: translateX(0);
-    }
-    
-    .main-content {
-        margin-right: 0;
-    }
-    
-    .header {
-        right: 0;
-    }
-    
     .header-search {
         display: none;
     }
     
     .page-content {
         padding: var(--spacing-md);
-        padding-top: calc(var(--header-height) + var(--spacing-md));
     }
     
     .dashboard-grid {
@@ -2002,24 +1979,9 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
     }
 }
 
-/* Mobile Large (480px - 599px) */
+/* Mobile Large (480px - 599px) — drawer عبر layout.css */
 @media (min-width: 480px) and (max-width: 599px) {
-    .sidebar {
-        transform: translateX(100%);
-        width: 100%;
-        z-index: 1001;
-    }
-    
-    .sidebar.open {
-        transform: translateX(0);
-    }
-    
-    .main-content {
-        margin-right: 0;
-    }
-    
     .header {
-        right: 0;
         padding: 0 var(--spacing-md);
     }
     
@@ -2033,7 +1995,6 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
     
     .page-content {
         padding: var(--spacing-md);
-        padding-top: calc(var(--header-height) + var(--spacing-md));
     }
     
     .dashboard-grid {
@@ -2135,16 +2096,6 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
     
     html {
         font-size: 14px;
-    }
-    
-    .sidebar {
-        transform: translateX(100%);
-        width: 100%;
-        z-index: 1001;
-    }
-    
-    .sidebar.open {
-        transform: translateX(0);
     }
     
     .sidebar-header {
@@ -2516,7 +2467,7 @@ html:not([data-theme="dark"]) #notificationBtn #notificationBadge {
 }
 
 [data-theme="dark"] .notifications-page .notification-row.is-unread {
-    background: linear-gradient(90deg, rgba(96, 165, 250, 0.14), transparent 52%);
+    background: linear-gradient(90deg, rgba(45, 212, 191, 0.14), transparent 52%);
 }
 
 [data-theme="dark"] .notifications-page .notification-row.is-unread td:first-child {

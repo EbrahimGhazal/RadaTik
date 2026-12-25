@@ -1,0 +1,365 @@
+@model RadaTik.Services.PriceOffers.PriceOfferCreatePageModel
+@using RadaTik.Models
+@using RadaTik.Services.PriceOffers
+@{
+    ViewData["Title"] = "إنشاء عرض — " + Model.Template.TitleAr;
+    var t = Model.Template;
+    bool multiMode = (t.SupportsVipMode ? 1 : 0) + (t.SupportsTopUpMode ? 1 : 0) + (t.SupportsProfileMode ? 1 : 0) > 1;
+    int modeCount = (t.SupportsVipMode ? 1 : 0) + (t.SupportsTopUpMode ? 1 : 0) + (t.SupportsProfileMode ? 1 : 0);
+}
+
+<link rel="stylesheet" href="~/css/company-price-offers.css" asp-append-version="true" />
+
+<div class="price-offers-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-tags"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@t.TitleAr</h1>
+                <p class="sys-hero-subtitle mb-0">@t.GoalAr · الشبكة: @Model.ScopeNetworkName</p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <a class="sys-hero-chip" asp-route="networkManager-price-offers" asp-route-action="Index">
+                <i class="fas fa-arrow-right"></i> رجوع للقائمة
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 mb-3">@TempData["Error"]</div>
+    }
+
+    <section class="price-offer-form__panel mb-3">
+        <h2>خطوات السيناريو</h2>
+        <ol class="mb-0 pe-3">
+            @foreach (string step in t.StepsAr)
+            {
+                <li class="mb-1">@step</li>
+            }
+        </ol>
+        <p class="small text-muted mb-0 mt-2">معيار النجاح: @t.SuccessMetricAr</p>
+    </section>
+
+    <form asp-route="networkManager-price-offers"
+          asp-route-action="Create"
+          method="post"
+          enctype="multipart/form-data"
+          class="price-offer-form"
+          id="priceOfferCreateForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="scenario" value="@((int)t.Scenario)" />
+
+        <section class="price-offer-form__panel">
+            <h2>بيانات العرض</h2>
+            <div class="price-offer-form__grid">
+                <label class="price-offer-form__wide">
+                    <span>عنوان العرض</span>
+                    <input type="text" name="title" maxlength="120" required value="@t.TitleAr" />
+                </label>
+                <label class="price-offer-form__wide">
+                    <span>صورة توضيحية للمشترك (اختياري)</span>
+                    <input type="file" name="offerImage" accept="image/png,image/jpeg,image/webp,image/gif" />
+                    <span class="small text-muted">تظهر على بطاقة العرض في بوابة المشترك. حتى 3 ميغابايت.</span>
+                </label>
+                <label>
+                    <span>تاريخ البداية</span>
+                    <input type="date" name="startsOn" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                </label>
+                <label>
+                    <span>تاريخ الانتهاء</span>
+                    <input type="date" name="endsOn" value="@DateTime.Today.AddDays(14).ToString("yyyy-MM-dd")" />
+                </label>
+                <label class="price-offer-form__wide">
+                    <span>سبب التغيير / ملاحظة</span>
+                    <input type="text" name="reason" maxlength="200" value="@t.DefaultReason" />
+                </label>
+                @if (t.DefaultExpiryWindowDays.HasValue)
+                {
+                    <label>
+                        <span>@(t.ClientFilter == PriceOfferClientFilterMode.ExpiringSoon ? "نافذة الأيام قبل الانتهاء" : "نافذة الأيام (إنشاء حديث)")</span>
+                        <input type="number" name="expiryWindowDays" min="1" max="90"
+                               value="@(Model.SuggestedExpiryWindowDays ?? t.DefaultExpiryWindowDays)"
+                               onchange="location.href='@Url.RouteUrl("networkManager-price-offers", new { action = "Create", scenario = t.Key })&expiryWindowDays=' + this.value;" />
+                    </label>
+                }
+            </div>
+            <p class="small text-muted mb-0 mt-2">الجمهور: @t.AudienceAr</p>
+        </section>
+
+        @if (multiMode)
+        {
+            <section class="price-offer-form__panel">
+                <h2>آلية التنفيذ</h2>
+                <div class="price-offer-form__grid">
+                    @if (t.SupportsVipMode)
+                    {
+                        <label>
+                            <span>
+                                <input type="radio" name="actionMode" value="@((int)CompanyPriceOfferPrimaryAction.VipDiscount)"
+                                       @(t.PrimaryAction == CompanyPriceOfferPrimaryAction.VipDiscount ? "checked" : null)
+                                       data-mode="vip" />
+                                خصم VIP بنسبة
+                            </span>
+                        </label>
+                    }
+                    @if (t.SupportsTopUpMode)
+                    {
+                        <label>
+                            <span>
+                                <input type="radio" name="actionMode" value="@((int)CompanyPriceOfferPrimaryAction.WalletTopUp)"
+                                       @(t.PrimaryAction == CompanyPriceOfferPrimaryAction.WalletTopUp ? "checked" : null)
+                                       data-mode="topup" />
+                                شحن رصيد ترويجي
+                            </span>
+                        </label>
+                    }
+                    @if (t.SupportsProfileMode)
+                    {
+                        <label>
+                            <span>
+                                <input type="radio" name="actionMode" value="@((int)CompanyPriceOfferPrimaryAction.ProfilePrice)"
+                                       @(t.PrimaryAction == CompanyPriceOfferPrimaryAction.ProfilePrice ? "checked" : null)
+                                       data-mode="profile" />
+                                تعديل أسعار الباقات
+                            </span>
+                        </label>
+                    }
+                </div>
+            </section>
+        }
+        else
+        {
+            <input type="hidden" name="actionMode" value="@((int)t.PrimaryAction)" data-mode="@(t.PrimaryAction == CompanyPriceOfferPrimaryAction.VipDiscount ? "vip" : t.PrimaryAction == CompanyPriceOfferPrimaryAction.WalletTopUp ? "topup" : "profile")" />
+        }
+
+        <section class="price-offer-form__panel" id="valuePanel">
+            <h2>قيمة العرض</h2>
+            <div class="price-offer-form__grid">
+                <label class="js-percent-field">
+                    <span id="percentLabel">النسبة %</span>
+                    <input type="number" name="discountPercent" min="0.01" max="100" step="0.01"
+                           value="@(t.DefaultPercent > 0 ? t.DefaultPercent.ToString(System.Globalization.CultureInfo.InvariantCulture) : "10")" />
+                </label>
+
+                <label class="js-topup-only">
+                    <span>مبلغ ثابت للشحن (ل.س)</span>
+                    <input type="number" name="fixedAmountSyp" min="0" step="1"
+                           value="@(t.DefaultFixedAmountSyp?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")" />
+                </label>
+                <label class="price-offer-form__wide js-topup-only">
+                    <span>
+                        <input type="checkbox" name="usePercentTopUp" value="true" checked />
+                        استخدم النسبة بدل المبلغ الثابت
+                    </span>
+                </label>
+
+                <label class="price-offer-form__wide js-profile-only">
+                    <span>السعر الترويجي الموحّد (ل.س)</span>
+                    <input type="number" name="unifiedPriceSyp" min="0" step="1" placeholder="مثال: 25000" id="unifiedPriceInput" />
+                </label>
+                @if (t.SupportsPercentPriceCut)
+                {
+                    <label class="price-offer-form__wide js-profile-only">
+                        <span>
+                            <input type="checkbox" name="usePercentPriceCut" value="true" id="usePercentPriceCut" />
+                            تخفيض بنسبة من السعر الحالي بدل السعر الموحّد
+                        </span>
+                    </label>
+                }
+            </div>
+        </section>
+
+        <section class="price-offer-form__panel js-clients-panel" style="@((t.NeedsClients || t.SupportsVipMode || t.SupportsTopUpMode) ? null : "display:none")">
+            <h2>المشتركون المستهدفون (@Model.Clients.Count)</h2>
+            <p class="small text-muted">@t.ClientListHintAr</p>
+            @if (t.SupportsApplyToAll)
+            {
+                <label class="mb-2">
+                    <span>
+                        <input type="checkbox" name="applyToAllClients" value="true" id="applyToAllClients" />
+                        تطبيق على جميع مشتركي الشبكة الحالية
+                    </span>
+                </label>
+            }
+            @if (Model.Clients.Count == 0)
+            {
+                <p class="text-muted mb-0">لا يوجد مشتركون مطابقون للفلتر الحالي.</p>
+            }
+            else
+            {
+                <div class="price-offer-checklist" id="clientsChecklist">
+                    @foreach (PriceOfferClientOption c in Model.Clients)
+                    {
+                        <label>
+                            <input type="checkbox" name="clientIds" value="@c.Id" />
+                            <span>
+                                @c.DisplayName
+                                @if (!string.IsNullOrWhiteSpace(c.ProfileName))
+                                {
+                                    <text> · @c.ProfileName</text>
+                                }
+                                @if (c.AccountExpirationDate.HasValue)
+                                {
+                                    <text> · ينتهي @c.AccountExpirationDate.Value.ToString("yyyy-MM-dd")</text>
+                                }
+                                @if (c.CreatedDate.HasValue && t.ClientFilter == PriceOfferClientFilterMode.RecentCreated)
+                                {
+                                    <text> · انضم @c.CreatedDate.Value.ToString("yyyy-MM-dd")</text>
+                                }
+                                @if (c.IsVip)
+                                {
+                                    <text> · VIP</text>
+                                }
+                            </span>
+                        </label>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="price-offer-form__panel js-profiles-panel" style="@((t.NeedsProfiles || t.SupportsProfileMode) ? null : "display:none")">
+            <h2>الباقات المستهدفة (@Model.Profiles.Count)</h2>
+            @if (Model.Profiles.Count == 0)
+            {
+                <p class="text-muted mb-0">لا توجد باقات في الشبكة الحالية.</p>
+            }
+            else
+            {
+                <div class="price-offer-checklist">
+                    @foreach (PriceOfferProfileOption p in Model.Profiles)
+                    {
+                        <label>
+                            <input type="checkbox" name="profileIds" value="@p.Id" />
+                            <span>
+                                @p.Name — @p.Price.ToString("N0") ل.س
+                                @if (!string.IsNullOrWhiteSpace(p.ServerName))
+                                {
+                                    <text> (@p.ServerName)</text>
+                                }
+                            </span>
+                        </label>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="price-offer-form__panel">
+            <h2>الأتمتة والمنشور</h2>
+            <div class="price-offer-form__grid">
+                @if (t.Scenario == CompanyPriceOfferScenario.NewSubscriber)
+                {
+                    <label class="price-offer-form__wide">
+                        <span>
+                            <input type="checkbox" name="autoApplyToNewSubscribers" value="true" checked />
+                            تطبيق تلقائي على كل مشترك جديد يُنشأ أثناء فترة العرض
+                        </span>
+                    </label>
+                }
+                <label class="price-offer-form__wide">
+                    <input type="hidden" name="autoCloseRestorePrices" value="false" />
+                    <span>
+                        <input type="checkbox" name="autoCloseRestorePrices" value="true" checked />
+                        عند انتهاء التاريخ: استرجاع أسعار الباقات تلقائياً
+                    </span>
+                </label>
+                @if (t.SupportsVipMode)
+                {
+                    <label class="price-offer-form__wide">
+                        <span>
+                            <input type="checkbox" name="autoCloseUnsetVip" value="true"
+                                   @(t.Scenario is CompanyPriceOfferScenario.NewSubscriber or CompanyPriceOfferScenario.Retention ? "checked" : null) />
+                            عند انتهاء التاريخ: إلغاء VIP للمستهدفين تلقائياً
+                        </span>
+                    </label>
+                }
+                <label class="price-offer-form__wide">
+                    <span>
+                        <input type="checkbox" name="createSocialPost" value="true" checked />
+                        إنشاء مسودة منشور Offer
+                    </span>
+                </label>
+                <label class="price-offer-form__wide">
+                    <span>موضوع المنشور</span>
+                    <input type="text" name="socialTopic" maxlength="160" value="@t.DefaultSocialTopic" />
+                </label>
+                <label class="price-offer-form__wide">
+                    <span>تفاصيل العرض</span>
+                    <textarea name="socialDetail" rows="2" maxlength="400">@t.DefaultSocialDetail</textarea>
+                </label>
+            </div>
+        </section>
+
+        <div class="price-offer-actions">
+            <button type="submit" name="applyImmediately" value="false" class="btn btn-outline-secondary">
+                حفظ كمسودة
+            </button>
+            <button type="submit" name="applyImmediately" value="true" class="btn btn-primary">
+                حفظ وتطبيق الآن
+            </button>
+            <a asp-route="networkManager-price-offers" asp-route-action="Index" class="btn btn-link">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    var supportsCut = @(t.SupportsPercentPriceCut ? "true" : "false");
+    var supportsFixed = @(t.SupportsFixedAmount ? "true" : "false");
+
+    function selectedMode() {
+        var checked = document.querySelector('input[name="actionMode"]:checked');
+        if (checked) return checked.getAttribute('data-mode') || '';
+        var hidden = document.querySelector('input[type="hidden"][name="actionMode"]');
+        if (hidden && hidden.getAttribute('data-mode')) return hidden.getAttribute('data-mode');
+        return '@(t.PrimaryAction == CompanyPriceOfferPrimaryAction.VipDiscount ? "vip" : t.PrimaryAction == CompanyPriceOfferPrimaryAction.WalletTopUp ? "topup" : "profile")';
+    }
+
+    function sync() {
+        var mode = selectedMode();
+        var cut = document.getElementById('usePercentPriceCut');
+        var cutOn = !!(cut && cut.checked);
+
+        document.querySelectorAll('.js-percent-field').forEach(function (el) {
+            var show = mode === 'vip' || mode === 'topup' || (mode === 'profile' && supportsCut && cutOn);
+            el.style.display = show ? '' : 'none';
+        });
+        document.querySelectorAll('.js-topup-only').forEach(function (el) {
+            el.style.display = mode === 'topup' && supportsFixed ? '' : 'none';
+        });
+        document.querySelectorAll('.js-profile-only').forEach(function (el) {
+            el.style.display = mode === 'profile' ? '' : 'none';
+        });
+
+        var percentLabel = document.getElementById('percentLabel');
+        if (percentLabel) {
+            percentLabel.textContent = mode === 'topup' ? 'نسبة الشحن %'
+                : mode === 'profile' ? 'نسبة تخفيض الأسعار %'
+                : 'نسبة الخصم VIP %';
+        }
+
+        var clients = document.querySelector('.js-clients-panel');
+        var profiles = document.querySelector('.js-profiles-panel');
+        if (clients) clients.style.display = (mode === 'vip' || mode === 'topup') ? '' : 'none';
+        if (profiles) profiles.style.display = mode === 'profile' ? '' : 'none';
+
+        var all = document.getElementById('applyToAllClients');
+        var list = document.getElementById('clientsChecklist');
+        if (all && list) {
+            list.style.opacity = all.checked ? '0.45' : '1';
+        }
+
+        var unified = document.getElementById('unifiedPriceInput');
+        if (unified) {
+            unified.required = mode === 'profile' && !cutOn;
+            unified.disabled = mode === 'profile' && cutOn;
+        }
+    }
+
+    document.querySelectorAll('input[name="actionMode"], #applyToAllClients, #usePercentPriceCut').forEach(function (el) {
+        el.addEventListener('change', sync);
+    });
+    sync();
+})();
+</script>

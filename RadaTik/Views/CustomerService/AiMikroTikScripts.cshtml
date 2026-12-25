@@ -1,0 +1,179 @@
+@model IReadOnlyList<RadaTik.Models.CustomerServiceMikroTikScriptDraft>
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using RadaTik.Models
+@{
+    ViewData["Title"] = "سكربتات MikroTik";
+    ViewData["BodyClass"] = "cs-mt-scripts-page";
+
+    string EnumLabel(Enum value)
+    {
+        var mem = value.GetType().GetMember(value.ToString()).FirstOrDefault();
+        var display = mem?.GetCustomAttribute<DisplayAttribute>();
+        return display?.GetName() ?? value.ToString();
+    }
+}
+
+<link rel="stylesheet" href="~/css/customer-service-assistant.css" asp-append-version="true" />
+
+@if (TempData["Success"] != null)
+{
+    <div class="cs-flash cs-flash--ok" role="status">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="cs-flash cs-flash--warn" role="alert">@TempData["Error"]</div>
+}
+
+<div class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert" style="position:sticky;top:0;z-index:5;">
+    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+    <div>
+        <strong>مخاطر عالية:</strong>
+        لا يُنفَّذ على الجهاز تلقائياً — راجع ثم الصق يدوياً في Winbox Terminal فقط.
+    </div>
+</div>
+
+<section class="cs-social" data-cs-mt-scripts>
+    <header class="cs-social__hero">
+        <div class="cs-social__hero-copy">
+            <a asp-action="Index" class="cs-assist__back"><i class="fas fa-arrow-right" aria-hidden="true"></i> صندوق الوارد</a>
+            <h1 class="cs-assist__title"><i class="fas fa-terminal" aria-hidden="true"></i> سكربتات MikroTik</h1>
+            <p class="cs-assist__subtitle">قسم الحلول التقنية: ريان AI يكتب المسودة، وسام AI يراجع، ثم إقرار المدير قبل النسخ اليدوي.</p>
+        </div>
+        <div class="cs-social__hero-actions">
+            <a class="cs-btn cs-btn--ghost" asp-action="AiDesk">مكتب المدير</a>
+            <a class="cs-btn cs-btn--soft" asp-action="AiTraining">تدريب AI</a>
+        </div>
+    </header>
+
+    <div class="alert alert-info">
+        التوليد الجديد انتقل إلى
+        <a href="/networkManager/MikroTikProgramming">برمجة MikroTik</a>.
+        هذه الصفحة أرشيف للمسودات السابقة فقط.
+    </div>
+
+    <article class="cs-panel cs-social__composer d-none">
+        <header class="cs-panel__head">
+            <div>
+                <h2><i class="fas fa-plus-circle" aria-hidden="true"></i> طلب سكربت جديد</h2>
+                <p>الحقول الإلزامية تُسجَّل ثم يولّد ريان AI السكربت تلقائياً (مراجعة وسام بعدها).</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            <form asp-action="CreateAiMikroTikScriptRequest" method="post" class="row g-3">
+                @Html.AntiForgeryToken()
+                <div class="col-md-6">
+                    <label class="form-label" for="boardModel">موديل اللوحة</label>
+                    <input class="form-control" id="boardModel" name="boardModel" required maxlength="120"
+                           placeholder="مثال: RB4011iGS+RM" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="routerOsMajor">RouterOS</label>
+                    <select class="form-select" id="routerOsMajor" name="routerOsMajor" required>
+                        <option value="7" selected>7</option>
+                        <option value="6">6</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="requestTitle">عنوان مختصر</label>
+                    <input class="form-control" id="requestTitle" name="requestTitle" maxlength="200"
+                           placeholder="NAT خروج / VLAN / Queue…" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="requestDetail">تفاصيل الطلب (≥ 40 حرفاً و≤ 500 كلمة)</label>
+                    <textarea class="form-control" id="requestDetail" name="requestDetail" rows="4" required minlength="40"
+                              data-max-words="500"
+                              placeholder="الهدف، الواجهات، العناوين/VLAN، وما يجب عدم لمسه…"></textarea>
+                    <div class="form-text d-flex justify-content-between gap-2">
+                        <span>الحد الأقصى 500 كلمة.</span>
+                        <span id="requestDetailWordCount">0 / 500 كلمة</span>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="assumptions">افتراضات (اختياري)</label>
+                    <textarea class="form-control" id="assumptions" name="assumptions" rows="2"
+                              placeholder="أسماء واجهات، نطاقات IP، هل الجهاز على الإنتاج…"></textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="cs-btn cs-btn--primary">تسجيل وتوليد السكربت</button>
+                </div>
+            </form>
+        </div>
+    </article>
+
+    <article class="cs-panel">
+        <header class="cs-panel__head">
+            <div>
+                <h2><i class="fas fa-list" aria-hidden="true"></i> المسودات</h2>
+                <p>أحدث @Model.Count مسودة.</p>
+            </div>
+        </header>
+        <div class="cs-panel__body">
+            @if (Model.Count == 0)
+            {
+                <p class="cs-assist__subtitle">لا توجد مسودات بعد — سجّل طلباً أو اطلب من ريان AI في مكتب المدير.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>العنوان</th>
+                                <th>الموديل</th>
+                                <th>ROS</th>
+                                <th>الحالة</th>
+                                <th>التحديث</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var d in Model)
+                        {
+                            <tr>
+                                <td>@d.Id</td>
+                                <td>@d.RequestTitle</td>
+                                <td>@d.BoardModel</td>
+                                <td>@d.RouterOsMajor</td>
+                                <td>@EnumLabel(d.Status)</td>
+                                <td>@d.UpdatedAtUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")</td>
+                                <td><a class="cs-btn cs-btn--soft" asp-action="AiMikroTikScript" asp-route-id="@d.Id">عرض</a></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </article>
+</section>
+
+<script>
+(function () {
+    var ta = document.getElementById('requestDetail');
+    var counter = document.getElementById('requestDetailWordCount');
+    if (!ta || !counter) return;
+    var max = parseInt(ta.getAttribute('data-max-words') || '500', 10);
+    function countWords(v) {
+        var t = (v || '').trim();
+        if (!t) return 0;
+        return t.split(/\s+/).filter(Boolean).length;
+    }
+    function sync() {
+        var n = countWords(ta.value);
+        counter.textContent = n + ' / ' + max + ' كلمة';
+        counter.classList.toggle('text-danger', n > max);
+        ta.setCustomValidity(n > max ? 'تفاصيل الطلب يجب ألا تتجاوز ' + max + ' كلمة.' : '');
+    }
+    ta.addEventListener('input', sync);
+    ta.form && ta.form.addEventListener('submit', function (e) {
+        sync();
+        if (ta.validationMessage) {
+            e.preventDefault();
+            ta.reportValidity();
+        }
+    });
+    sync();
+})();
+</script>

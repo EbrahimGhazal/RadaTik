@@ -36,7 +36,7 @@ public class MaterialPurchaseInvoicesController : Controller
             return RedirectToAction("Index", "Dashboard");
         }
 
-        ViewData["Title"] = "فواتير شراء المواد";
+        ViewData["Title"] = "متابعة فواتير شراء المواد";
         ViewBag.CompanyName = scope.CompanyNetworkName;
         ViewBag.Invoices = await _context.MaterialPurchaseInvoices
             .AsNoTracking()
@@ -47,5 +47,32 @@ public class MaterialPurchaseInvoicesController : Controller
             .ToListAsync();
 
         return View();
+    }
+
+    [HttpGet]
+    [RequirePermission("MaterialPurchase.View")]
+    public async Task<IActionResult> Details(int id)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+            HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            TempData["Error"] = AppMessages.SelectNetworkFirst;
+            return RedirectToAction("Index", "Dashboard");
+        }
+
+        var invoice = await _context.MaterialPurchaseInvoices
+            .AsNoTracking()
+            .Include(i => i.Lines)
+            .FirstOrDefaultAsync(i => i.Id == id && i.CompanyNetworkId == scope.CompanyNetworkId);
+        if (invoice == null)
+        {
+            TempData["Error"] = "فاتورة الشراء غير موجودة.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        ViewData["Title"] = $"فاتورة شراء #{invoice.Id}";
+        ViewBag.CompanyName = scope.CompanyNetworkName;
+        return View(invoice);
     }
 }

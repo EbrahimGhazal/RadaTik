@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using RadaTik.Helpers;
 
 namespace RadaTik.Models
 {
@@ -71,6 +72,15 @@ namespace RadaTik.Models
         [Display(Name = "عملة فواتير المواد")]
         public PricingCurrency DefaultMaterialInvoiceCurrency { get; set; } = PricingCurrency.SYP_New;
 
+        /// <summary>
+        /// نسبة ضريبة سعر البروفايل الخاصة بالشركة (%).
+        /// null = استخدام القيمة الافتراضية من كتالوج الخدمات (مدير النظام).
+        /// </summary>
+        [Display(Name = "ضريبة سعر البروفايل (%)")]
+        [Column(TypeName = "decimal(5,2)")]
+        [Range(0, 100, ErrorMessage = "نسبة الضريبة يجب أن تكون بين 0 و 100")]
+        public decimal? ProfilePriceTaxPercentage { get; set; }
+
         [Display(Name = "خصم باقات المميزين الافتراضي (%)")]
         [Column(TypeName = "decimal(5,2)")]
         [Range(0, 100, ErrorMessage = "نسبة الخصم يجب أن تكون بين 0 و 100")]
@@ -82,6 +92,10 @@ namespace RadaTik.Models
 
         [Display(Name = "عدم فصل المميزين تلقائياً")]
         public bool VipSkipAutoDisable { get; set; }
+
+        /// <summary>دقيقة الفصل اليومية لكل المشتركين (0–1439). الافتراضي 23:59. يحدده مدير الشبكة.</summary>
+        [Display(Name = "وقت فصل الاشتراك")]
+        public int SubscriptionCutoffMinutes { get; set; } = SubscriptionCutoff.DefaultMinutes;
 
         [Display(Name = "معرف مدير الشركة")]
         [StringLength(450)]

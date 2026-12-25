@@ -5,8 +5,12 @@ using RadaTik.Domain.CollectionPoint;
 using RadaTik.Domain.Common;
 using RadaTik.Helpers;
 using RadaTik.Models;
+using RadaTik.Models.Business;
 using RadaTik.Services;
 using RadaTik.Services.Clients;
+using RadaTik.Services.MikroTik;
+using RadaTik.Services.Payments;
+using RadaTik.Services.PriceOffers;
 
 namespace RadaTik.Services.CollectionPoint;
 
@@ -17,7 +21,10 @@ public sealed class CollectionPointRenewalOrchestrator(
     IClientRenewalGuardService clientRenewalGuardService,
     ICurrencyHelper currencyHelper,
     ICompanyFinancialHelper companyFinancial,
-    IClientVipPolicyService vipPolicy)
+    IClientVipPolicyService vipPolicy,
+    IMikroTikPppoeUserService mikroTikPppoe,
+    IClientPriceOfferJoinService priceOfferJoin,
+    ISmartPaySettingsService smartPaySettings)
     : ApplicationServiceBase(context), ICollectionPointRenewalOrchestrator
 {
     private readonly ICollectionPaymentService _collectionPayment = collectionPaymentService;
@@ -25,6 +32,8 @@ public sealed class CollectionPointRenewalOrchestrator(
     private readonly IClientRenewalGuardService _renewalGuard = clientRenewalGuardService;
     private readonly ICurrencyHelper _currency = currencyHelper;
     private readonly ICompanyFinancialHelper _companyFinancial = companyFinancial;
+    private readonly IMikroTikPppoeUserService _mikroTikPppoe = mikroTikPppoe;
+    private readonly IClientPriceOfferJoinService _priceOfferJoin = priceOfferJoin;
 
     public Task<CollectionPointOperationOutcome> PayBillAsync(PayBillCommand command, CancellationToken ct = default) =>
         ExecuteRenewalAsync(
@@ -126,13 +135,73 @@ public sealed class CollectionPointRenewalOrchestrator(
         }
 
         await using IDbContextTransaction tx = await Db.Database.BeginTransactionAsync(ct);
+        string referenceNumber;
+        DateTime? newExpiration;
+        int billedMonths;
+        CollectionRenewalQuote committedQuote;
+        decimal basePricePerMonth;
+        decimal vatPerMonth;
+        decimal vatPercentage;
         try
         {
+            // قفل صفّي المشترك وحساب النقطة لمنع النقر المزدوج/السباق.
+            if (Db.Database.IsRelational())
+            {
+                await Db.Database.ExecuteSqlRawAsync(
+                    "SELECT 1 FROM [Clients] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}",
+                    clientId);
+                await Db.Database.ExecuteSqlRawAsync(
+                    "SELECT 1 FROM [CollectionPointAccounts] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}",
+                    account.Id);
+                await Db.Entry(client).ReloadAsync(ct);
+                await Db.Entry(client).Reference(c => c.Profile).LoadAsync(ct);
+                await Db.Entry(client).Reference(c => c.Network).LoadAsync(ct);
+                await Db.Entry(account).ReloadAsync(ct);
+            }
+
+            DateTime now = DateTime.Now;
+
+            // منع تكرار التجديد خلال نافذة قصيرة (نقر مزدوج / إعادة إرسال النموذج).
+            if (client.LastRenewalDate.HasValue
+                && client.AccountExpirationDate.HasValue
+                && client.AccountExpirationDate.Value > now
+                && now - client.LastRenewalDate.Value < TimeSpan.FromMinutes(2))
+            {
+                await tx.RollbackAsync(ct);
+                return CollectionPointOperationOutcome.Fail(
+                    $"تم تجديد هذا الاشتراك قبل لحظات (حتى {client.AccountExpirationDate:yyyy/MM/dd HH:mm}). لم يُخصم مبلغ إضافي.",
+                    redirectAction,
+                    redirectRouteValues);
+            }
+
+            RenewalPricing? lockedPricing = await TryBuildRenewalPricingAsync(
+                client,
+                useClientNetworkForFinancial,
+                ct);
+            if (lockedPricing == null || !lockedPricing.Quote.Success)
+            {
+                await tx.RollbackAsync(ct);
+                return CollectionPointOperationOutcome.Fail(
+                    lockedPricing?.Quote.ErrorMessage ?? "تعذر احتساب التجديد.",
+                    redirectAction,
+                    redirectRouteValues);
+            }
+
+            pricing = lockedPricing;
+            if (account.Balance < pricing.Quote.PointChargeSyp)
+            {
+                await tx.RollbackAsync(ct);
+                return CollectionPointOperationOutcome.Fail(
+                    $"رصيد نقطة التحصيل غير كافٍ. الرصيد: {SyrianCurrencyHelper.FormatNew(account.Balance)} ل.س.ج",
+                    redirectAction,
+                    redirectRouteValues);
+            }
+
             decimal prevPointBalance = account.Balance;
             account.Balance -= pricing.Quote.PointChargeSyp;
-            account.UpdatedAt = DateTime.Now;
+            account.UpdatedAt = now;
 
-            string referenceNumber = BuildReferenceNumber("REN");
+            referenceNumber = BuildReferenceNumber("REN");
             string paymentNotes = notesFactory?.Invoke(pricing.PendingMonths)
                 ?? notes
                 ?? (pricing.PendingMonths > 1
@@ -143,7 +212,7 @@ public sealed class CollectionPointRenewalOrchestrator(
             {
                 ClientId = client.Id,
                 NetworkId = client.NetworkId,
-                PaymentDate = DateTime.Now,
+                PaymentDate = now,
                 ReceivedByUserId = userId,
                 OperationType = "Renewal",
                 ReferenceNumber = referenceNumber,
@@ -156,12 +225,16 @@ public sealed class CollectionPointRenewalOrchestrator(
             _collectionPayment.FillRenewalPaymentTransaction(payment, pricing.Quote);
             Db.PaymentTransactions.Add(payment);
 
-            DateTime baseDate = client.AccountExpirationDate.HasValue && client.AccountExpirationDate.Value > DateTime.Now
-                ? client.AccountExpirationDate.Value
-                : client.AccountExpirationDate ?? DateTime.Now;
-            client.AccountExpirationDate = baseDate.AddMonths(pricing.PendingMonths);
-            client.LastRenewalDate = DateTime.Now;
-            client.LastUpdated = DateTime.Now;
+            client.AccountExpirationDate = SubscriptionRenewalMath.ResolveNewExpiration(
+                client.AccountExpirationDate,
+                now,
+                pricing.PendingMonths,
+                pricing.Policy,
+                pricing.UnifiedEnd);
+            client.LastRenewalDate = now;
+            client.LastUpdated = now;
+            client.IsActive = true;
+            client.ConnectionStatus = "مفعل";
 
             await Db.SaveChangesAsync(ct);
 
@@ -180,23 +253,68 @@ public sealed class CollectionPointRenewalOrchestrator(
 
             await tx.CommitAsync(ct);
 
-            decimal successBase = pricing.BasePricePerMonth * pricing.PendingMonths;
-            decimal successVat = pricing.VatPerMonth * pricing.PendingMonths;
-            string paidLabel = _currency.RequiresExchangeAtCollection(client.AccountCurrency)
-                ? $"{_currency.FormatAmount(pricing.Quote.AmountDueAccount, client.AccountCurrency)} (خصم {SyrianCurrencyHelper.FormatNew(pricing.Quote.PointChargeSyp)} ل.س.ج من النقطة)"
-                : $"{SyrianCurrencyHelper.FormatNew(pricing.Quote.PointChargeSyp)} ل.س.ج";
-
-            string successMessage = successPrefix.Contains("المباشر", StringComparison.Ordinal)
-                ? $"{successPrefix} ({pricing.PendingMonths} شهر/أشهر) بمبلغ {paidLabel} (الأساسي: {successBase:N0} + الضريبة {pricing.VatPercentage:N2}%: {successVat:N0}). المرجع: {referenceNumber}"
-                : $"{successPrefix} {pricing.PendingMonths} شهر/أشهر بمبلغ {paidLabel} (الأساسي: {successBase:N0} + الضريبة {pricing.VatPercentage:N2}%: {successVat:N0}) وتجديد اشتراك {client.UserName} مباشرة حتى {client.AccountExpirationDate:yyyy/MM/dd}. المرجع: {referenceNumber}";
-
-            return CollectionPointOperationOutcome.Success(successMessage, redirectAction, redirectRouteValues);
+            newExpiration = client.AccountExpirationDate;
+            billedMonths = pricing.PendingMonths;
+            committedQuote = pricing.Quote;
+            basePricePerMonth = pricing.BasePricePerMonth;
+            vatPerMonth = pricing.VatPerMonth;
+            vatPercentage = pricing.VatPercentage;
         }
         catch (Exception)
         {
             await tx.RollbackAsync(ct);
             throw;
         }
+
+        // مايكروتيك بعد الـ commit: لا نلغي الدفع/التاريخ إذا فشل التفعيل على الراوتر.
+        string mikroTikNote = string.Empty;
+        if (!string.IsNullOrWhiteSpace(client.UserName) && newExpiration.HasValue)
+        {
+            try
+            {
+                await ClientServerPresenceHelper.RenewExpirationOnAllServersAsync(
+                    Db,
+                    _mikroTikPppoe,
+                    client,
+                    newExpiration.Value,
+                    ct);
+            }
+            catch (Exception)
+            {
+                mikroTikNote =
+                    " تم تسجيل التسديد وتاريخ الاشتراك، لكن تعذّر تفعيل مايكروتيك حالياً — أعد المزامنة من إدارة المشتركين.";
+            }
+        }
+
+        decimal successBase = basePricePerMonth * billedMonths;
+        decimal successVat = vatPerMonth * billedMonths;
+        string paidLabel = _currency.RequiresExchangeAtCollection(client.AccountCurrency)
+            ? $"{_currency.FormatAmount(committedQuote.AmountDueAccount, client.AccountCurrency)} (خصم {SyrianCurrencyHelper.FormatNew(committedQuote.PointChargeSyp)} ل.س.ج من النقطة)"
+            : $"{SyrianCurrencyHelper.FormatNew(committedQuote.PointChargeSyp)} ل.س.ج";
+
+        string successMessage = successPrefix.Contains("المباشر", StringComparison.Ordinal)
+            ? $"{successPrefix} ({billedMonths} شهر/أشهر) بمبلغ {paidLabel} (الأساسي: {successBase:N0} + الضريبة {vatPercentage:N2}%: {successVat:N0}). المرجع: {referenceNumber}"
+            : $"{successPrefix} {billedMonths} شهر/أشهر بمبلغ {paidLabel} (الأساسي: {successBase:N0} + الضريبة {vatPercentage:N2}%: {successVat:N0}) وتجديد اشتراك {client.UserName} مباشرة حتى {newExpiration:yyyy/MM/dd}. المرجع: {referenceNumber}";
+        successMessage += mikroTikNote;
+
+        try
+        {
+            ClientPriceOfferCollectionPointFulfillResult offerFulfill =
+                await _priceOfferJoin.FulfillViaCollectionPointRenewalAsync(
+                    client.Id,
+                    referenceNumber,
+                    ct);
+            if (!string.IsNullOrWhiteSpace(offerFulfill.NoticeMessageAr))
+            {
+                successMessage = $"{successMessage} — {offerFulfill.NoticeMessageAr}";
+            }
+        }
+        catch
+        {
+            // التجديد نجح؛ إكمال العرض أفضل مجهود ولا يُفشل العملية
+        }
+
+        return CollectionPointOperationOutcome.Success(successMessage, redirectAction, redirectRouteValues);
     }
 
     private async Task<RenewalPricing?> TryBuildRenewalPricingAsync(
@@ -212,9 +330,20 @@ public sealed class CollectionPointRenewalOrchestrator(
             return null;
         }
 
-        int pendingMonths = SubscriptionArrearsCalculator.CalculatePendingMonths(
+        OverdueRenewalPolicy policy = OverdueRenewalPolicy.PayArrears;
+        UnifiedSubscriptionEnd? unifiedEnd = null;
+        if (client.NetworkId.HasValue)
+        {
+            SmartPayCompanyOptions options =
+                await smartPaySettings.GetOptionsForNetworkAsync(client.NetworkId.Value, ct);
+            policy = options.OverdueRenewalPolicy;
+            unifiedEnd = options.EffectiveUnifiedEnd;
+        }
+
+        int pendingMonths = SubscriptionRenewalMath.ResolveBillableMonths(
             client.AccountExpirationDate,
-            DateTime.Now);
+            DateTime.Now,
+            policy);
         decimal amountDueAccount = amountPerMonth * pendingMonths;
 
         int financialNetworkId = useClientNetworkForFinancial
@@ -229,6 +358,8 @@ public sealed class CollectionPointRenewalOrchestrator(
 
         return new RenewalPricing(
             pendingMonths,
+            policy,
+            unifiedEnd,
             basePricePerMonth,
             vatPercentage,
             vatPerMonth,
@@ -241,6 +372,8 @@ public sealed class CollectionPointRenewalOrchestrator(
 
     private sealed record RenewalPricing(
         int PendingMonths,
+        OverdueRenewalPolicy Policy,
+        UnifiedSubscriptionEnd? UnifiedEnd,
         decimal BasePricePerMonth,
         decimal VatPercentage,
         decimal VatPerMonth,

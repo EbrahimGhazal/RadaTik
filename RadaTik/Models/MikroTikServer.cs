@@ -25,6 +25,13 @@ namespace RadaTik.Models
         [Range(1, 65535, ErrorMessage = "يجب أن يكون المنفذ بين 1 و 65535")]
         public int Port { get; set; } = 8728;
 
+        /// <summary>
+        /// عند التفعيل يُفتح اتصال API-SSL. المنفذ الافتراضي لـ API-SSL هو 8729.
+        /// الأجهزة الحالية على 8728 تبقى على API غير المشفّر حتى يفعّل المشغّل هذا الخيار.
+        /// </summary>
+        [Display(Name = "اتصال API-SSL")]
+        public bool UseApiSsl { get; set; }
+
         [Required(ErrorMessage = "اسم المستخدم مطلوب")]
         [Display(Name = "اسم المستخدم")]
         public string User { get; set; } = null!;
@@ -46,6 +53,22 @@ namespace RadaTik.Models
 
         [Display(Name = "نشط")]
         public bool IsActive { get; set; } = true;
+
+        /// <summary>
+        /// When true, aggregate RX/TX on this server is evaluated for traffic threshold alerts.
+        /// </summary>
+        [Display(Name = "تنبيه ترافك للسيرفر")]
+        public bool TrafficAlertEnabled { get; set; } = true;
+
+        /// <summary>Warn threshold for aggregate RX in Mbps. Null = platform default.</summary>
+        [Display(Name = "عتبة RX (Mbps)")]
+        [Range(0.1, 100000, ErrorMessage = "عتبة RX يجب أن تكون بين 0.1 و 100000 Mbps")]
+        public double? TrafficAlertRxWarnMbps { get; set; }
+
+        /// <summary>Warn threshold for aggregate TX in Mbps. Null = platform default.</summary>
+        [Display(Name = "عتبة TX (Mbps)")]
+        [Range(0.1, 100000, ErrorMessage = "عتبة TX يجب أن تكون بين 0.1 و 100000 Mbps")]
+        public double? TrafficAlertTxWarnMbps { get; set; }
 
         [Display(Name = "تاريخ الإنشاء")]
         public DateTime CreatedAt { get; set; } = DateTime.Now;

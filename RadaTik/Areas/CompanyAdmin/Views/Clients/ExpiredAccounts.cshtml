@@ -17,12 +17,19 @@
 
 <partial name="_CrudPageHero" />
 
+@if (User.IsInRole("NetworkAdministrator"))
+{
 <div class="mb-3">
     <a asp-action="CheckExpiredAccounts" class="btn btn-danger btn-sm"
-       onclick="return confirm('هل تريد فحص وإيقاف الحسابات المنتهية؟')">
+       data-radatik-confirm
+       data-confirm-title="فحص الحسابات المنتهية"
+       data-confirm-message="سيتم فحص الحسابات المنتهية وإيقافها على MikroTik."
+       data-confirm-label="فحص وإيقاف"
+       data-confirm-danger="true">
         <i class="fas fa-sync-alt"></i> فحص وإيقاف
     </a>
 </div>
+}
 
 @if (TempData["Success"] != null)
 {
@@ -96,7 +103,7 @@
                     <tbody>
                         @foreach (var client in Model)
                         {
-                            var daysExpired = (DateTime.Now - client.AccountExpirationDate!.Value).Days;
+                            var daysExpired = (AppClock.Now - client.AccountExpirationDate!.Value).Days;
                             <tr class="@(client.IsActive ? "row-danger" : "")">
                                 <td>
                                     <div class="client-info">
@@ -161,19 +168,27 @@
                                         </a>
                                         @if (User.IsInRole("SystemAdministrator"))
                                         {
-                                            <form asp-action="QuickExtend" method="post" style="display: inline;">
+                                            <form asp-action="QuickExtend" method="post" style="display: inline;"
+                                                  data-radatik-confirm
+                                                  data-confirm-title="تمديد 3 أيام"
+                                                  data-confirm-message="سيتم تمديد اشتراك العميل 3 أيام."
+                                                  data-confirm-client="@client.Name"
+                                                  data-confirm-label="تمديد">
                                                 <input type="hidden" name="id" value="@client.Id" />
                                                 <input type="hidden" name="days" value="3" />
-                                                <button type="submit" class="btn btn-sm btn-warning" title="تمديد 3 أيام"
-                                                        onclick="return confirm('تمديد 3 أيام للعميل @client.Name؟')">
+                                                <button type="submit" class="btn btn-sm btn-warning" title="تمديد 3 أيام">
                                                     <i class="fas fa-plus"></i> 3 أيام
                                                 </button>
                                             </form>
-                                            <form asp-action="RenewTo8thNextMonth" method="post" style="display: inline;">
+                                            <form asp-action="RenewTo8thNextMonth" method="post" style="display: inline;"
+                                                  data-radatik-confirm
+                                                  data-confirm-title="تمديد حتى 8 الشهر القادم"
+                                                  data-confirm-message="سيتم تمديد اشتراك العميل حتى يوم 8 من الشهر القادم."
+                                                  data-confirm-client="@client.Name"
+                                                  data-confirm-label="تمديد">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="id" value="@client.Id" />
-                                                <button type="submit" class="btn btn-sm btn-success" title="تمديد لـ 8 الشهر القادم"
-                                                        onclick="return confirm('تمديد للعميل @client.Name حتى 8 الشهر القادم؟')">
+                                                <button type="submit" class="btn btn-sm btn-success" title="تمديد لـ 8 الشهر القادم">
                                                     <i class="fas fa-calendar-check"></i> 8 الشهر
                                                 </button>
                                             </form>

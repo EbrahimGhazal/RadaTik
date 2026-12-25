@@ -34,7 +34,7 @@ public sealed class CompanyMoneyDiaryService(ApplicationDbContext context) : ICo
         }
 
         bool exists = await _context.MoneyDiaryEntries.AnyAsync(
-            e => e.PayrollPaymentId == payrollPaymentId,
+            e => e.PayrollPaymentId == payrollPaymentId && !e.IsVoided,
             cancellationToken);
         if (exists)
         {

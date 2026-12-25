@@ -8,11 +8,16 @@
     ViewBag.PageHeroSubtitle = Model.Name;
     ViewBag.PageHeroBackUrl = Url.Action("Index");
     ViewBag.PageHeroBackText = "رجوع";
-    ViewBag.PageHeroExtraActions = new[]
+    var receiverHeroActions = new List<RadaTik.ViewModels.UI.PageHeroActionViewModel>();
+    if (await PermissionService.HasPermissionAsync(User, "Receivers.Edit"))
     {
-        new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "تعديل", Url = Url.Action("Edit", new { id = Model.Id })!, CssClass = "btn btn-warning btn-sm", IconClass = "fas fa-edit" },
-        new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "حذف", Url = Url.Action("Delete", new { id = Model.Id })!, CssClass = "btn btn-danger btn-sm", IconClass = "fas fa-trash" }
-    };
+        receiverHeroActions.Add(new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "تعديل", Url = Url.Action("Edit", new { id = Model.Id })!, CssClass = "btn btn-warning btn-sm", IconClass = "fas fa-edit" });
+    }
+    if (await PermissionService.HasPermissionAsync(User, "Receivers.Delete"))
+    {
+        receiverHeroActions.Add(new RadaTik.ViewModels.UI.PageHeroActionViewModel { Text = "حذف", Url = Url.Action("Delete", new { id = Model.Id })!, CssClass = "btn btn-danger btn-sm", IconClass = "fas fa-trash" });
+    }
+    ViewBag.PageHeroExtraActions = receiverHeroActions;
     var isPendingApproval = (bool?)ViewBag.IsPendingReceiverApproval == true;
 }
 
@@ -200,7 +205,7 @@
                 @:    .bindPopup('<strong>@Model.Sector.Name</strong><br>القطاع');
                 @:
                 @:L.polyline([[lat, lng], [@Model.Sector.Latitude, @Model.Sector.Longitude]], {
-                @:    color: '#007bff',
+                @:    color: '#0F766E',
                 @:    weight: 2,
                 @:    dashArray: '5, 10'
                 @:}).addTo(map);

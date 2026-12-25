@@ -18,7 +18,7 @@ public sealed class NetworkServiceRequestConfiguration : IEntityTypeConfiguratio
         entity.Property(e => e.AmountUSD).HasColumnType("decimal(18,2)");
         entity.Property(e => e.RequestedByUserId).IsRequired().HasMaxLength(450);
         entity.Property(e => e.DecidedByUserId).HasMaxLength(450);
-        entity.Property(e => e.Notes).HasMaxLength(1000);
+        entity.Property(e => e.Notes).HasMaxLength(4000);
         entity.Property(e => e.RequestedAt).HasDefaultValueSql("GETDATE()");
 
         entity.HasIndex(e => e.NetworkId);

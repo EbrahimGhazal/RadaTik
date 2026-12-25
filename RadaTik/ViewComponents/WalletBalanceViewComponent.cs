@@ -18,12 +18,12 @@ public class WalletBalanceViewComponent : ViewComponent
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly CompanyPayrollService _payrollService;
+    private readonly ICompanyPayrollService _payrollService;
 
     public WalletBalanceViewComponent(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        CompanyPayrollService payrollService)
+        ICompanyPayrollService payrollService)
     {
         _context = context;
         _userManager = userManager;
@@ -134,10 +134,24 @@ public class WalletBalanceViewComponent : ViewComponent
                 .FirstOrDefaultAsync(c => c.Id == user.ClientId.Value);
             if (client != null)
             {
+                bool stacked = string.Equals(layout, "stacked", StringComparison.OrdinalIgnoreCase);
                 model = new HeaderWalletBalanceViewModel
                 {
                     BalanceSyp = client.Balance,
-                    WalletUrl = "/ClientPortal/RequestTopUp"
+                    BalanceLabel = "رصيدك",
+                    WalletUrl = "/clientPortal/RequestTopUp",
+                    Chips =
+                    [
+                        new HeaderBalanceChipViewModel
+                        {
+                            Label = "رصيدك",
+                            IconClass = "fas fa-wallet",
+                            AmountSyp = client.Balance,
+                            Url = "/clientPortal/RequestTopUp",
+                            Tone = "wallet",
+                            Stacked = stacked
+                        }
+                    ]
                 };
             }
         }
@@ -145,6 +159,11 @@ public class WalletBalanceViewComponent : ViewComponent
         if (model != null && string.Equals(layout, "stacked", StringComparison.OrdinalIgnoreCase))
         {
             model.StackCurrencies = true;
+        }
+
+        if (string.Equals(layout, "dock", StringComparison.OrdinalIgnoreCase))
+        {
+            return View("Dock", model);
         }
 
         return View(model);

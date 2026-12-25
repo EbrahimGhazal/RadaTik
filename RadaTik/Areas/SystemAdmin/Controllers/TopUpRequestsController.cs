@@ -13,7 +13,7 @@ using global::RadaTik.Services;
 namespace RadaTik.Areas.SystemAdmin.Controllers
 {
     [Area("SystemAdmin")]
-    [Authorize(Roles = RoleNames.SystemAdministrator)]
+    [Authorize(Roles = RoleNames.SystemAdministratorFamily)]
     public class TopUpRequestsController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -21,19 +21,22 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
         private readonly ILogger<TopUpRequestsController> _logger;
         private readonly IWalletTopUpSubscriptionResumeService _walletTopUpSubscriptionResume;
         private readonly CompanyWalletCashTransferService _companyCashTransferService;
+        private readonly IRequestNotificationService _notifications;
 
         public TopUpRequestsController(
             ApplicationDbContext context,
             UserManager<ApplicationUser> userManager,
             ILogger<TopUpRequestsController> logger,
             IWalletTopUpSubscriptionResumeService walletTopUpSubscriptionResume,
-            CompanyWalletCashTransferService companyCashTransferService)
+            CompanyWalletCashTransferService companyCashTransferService,
+            IRequestNotificationService notifications)
         {
             _context = context;
             _userManager = userManager;
             _logger = logger;
             _walletTopUpSubscriptionResume = walletTopUpSubscriptionResume;
             _companyCashTransferService = companyCashTransferService;
+            _notifications = notifications;
         }
 
         [HttpGet]
@@ -127,14 +130,11 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
                 req.Status = NetworkTopUpRequestStatus.Approved;
                 req.DecidedByUserId = admin.Id;
                 req.DecidedAt = now;
-                if (!string.IsNullOrWhiteSpace(notes))
-                {
-                    req.Notes = notes.Trim();
-                }
+                req.Notes = MergeDecisionNotes(req.Notes, notes, admin, approved: true);
 
                 await _context.SaveChangesAsync();
 
-                string walletNote = $"موافقة تغذية رصيد (طلب #{req.Id})";
+                string walletNote = $"موافقة تغذية رصيد (طلب #{req.Id}) — معتمد: {FormatActor(admin)}";
 
                 NetworkWalletTransaction walletTx = new NetworkWalletTransaction
                 {
@@ -197,6 +197,18 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
                 catch (Exception resumeEx)
                 {
                     _logger.LogWarning(resumeEx, "Resume subscriptions after wallet top-up failed for network {NetworkId}", req.NetworkId);
+                }
+
+                try
+                {
+                    await _notifications.NotifyCompanyWalletTopUpRequestDecidedAsync(
+                        req,
+                        approved: true,
+                        FormatActor(admin));
+                }
+                catch (Exception notifyEx)
+                {
+                    _logger.LogWarning(notifyEx, "Failed to notify company after top-up approval {RequestId}", id);
                 }
 
                 TempData["Success"] = AppMessages.OperationSuccess;
@@ -274,12 +286,22 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
                 req.Status = NetworkTopUpRequestStatus.Rejected;
                 req.DecidedByUserId = admin.Id;
                 req.DecidedAt = DateTime.Now;
-                if (!string.IsNullOrWhiteSpace(notes))
-                {
-                    req.Notes = notes.Trim();
-                }
+                req.Notes = MergeDecisionNotes(req.Notes, notes, admin, approved: false);
 
                 await _context.SaveChangesAsync();
+
+                try
+                {
+                    await _notifications.NotifyCompanyWalletTopUpRequestDecidedAsync(
+                        req,
+                        approved: false,
+                        FormatActor(admin));
+                }
+                catch (Exception notifyEx)
+                {
+                    _logger.LogWarning(notifyEx, "Failed to notify company after top-up rejection {RequestId}", id);
+                }
+
                 TempData["Success"] = AppMessages.OperationSuccess;
             }
             catch (Exception ex)
@@ -289,6 +311,46 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
             }
 
             return RedirectToFundingRequestsIndex("companies", companyStatus: NetworkTopUpRequestStatus.Pending);
+        }
+
+        private static string FormatActor(ApplicationUser actor)
+        {
+            string name = string.IsNullOrWhiteSpace(actor.FullName)
+                ? (actor.UserName ?? actor.Id)
+                : actor.FullName!;
+            return name;
+        }
+
+        private string MergeDecisionNotes(
+            string? existingNotes,
+            string? decisionNotes,
+            ApplicationUser actor,
+            bool approved)
+        {
+            string roleLabel = User.IsInRole(RoleNames.SystemAdministrator)
+                ? "مدير النظام"
+                : "موظف النظام";
+            string stamp =
+                $"[{(approved ? "قبول" : "رفض")} بواسطة {roleLabel}: {FormatActor(actor)} — {DateTime.Now:yyyy/MM/dd HH:mm}]";
+            string? decision = string.IsNullOrWhiteSpace(decisionNotes) ? null : decisionNotes.Trim();
+            string? prior = string.IsNullOrWhiteSpace(existingNotes) ? null : existingNotes.Trim();
+
+            if (prior == null && decision == null)
+            {
+                return stamp;
+            }
+
+            if (prior == null)
+            {
+                return $"{stamp} {decision}";
+            }
+
+            if (decision == null)
+            {
+                return $"{prior}\n{stamp}";
+            }
+
+            return $"{prior}\n{stamp} {decision}";
         }
     }
 }

@@ -45,8 +45,8 @@
             <a asp-action="AiTechnicalReports" class="cs-assist__back"><i class="fas fa-arrow-right" aria-hidden="true"></i> التقارير التقنية</a>
             <h1 class="cs-assist__title"><i class="fas fa-chart-area" aria-hidden="true"></i> @Model.Title</h1>
             <p class="cs-assist__subtitle">
-                @EnumLabel(Model.Period) · من @Model.PeriodFromUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")
-                إلى @Model.PeriodToUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")
+                @EnumLabel(Model.Period) · من @Model.PeriodFromUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")
+                إلى @Model.PeriodToUtc.ToDamascusTime().ToString("yyyy/MM/dd HH:mm")
                 · @Model.SampleCount.ToString("N0") عيّنة
             </p>
         </div>
@@ -156,7 +156,7 @@
     </article>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+<script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
 <script>
 (function () {
     var payload = @Html.Raw(chartJson);

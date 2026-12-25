@@ -23,9 +23,30 @@ public sealed class MikroTikConnectionSupportTests
     }
 
     [Fact]
+    public void ResolveConnectionType_UsesApiSslWhenEnabledOrPort8729()
+    {
+        Assert.Equal(
+            tik4net.TikConnectionType.Api,
+            MikroTikConnectionSupport.ResolveConnectionType(new RadaTik.Models.MikroTikServer { Port = 8728 }));
+        Assert.Equal(
+            tik4net.TikConnectionType.ApiSsl,
+            MikroTikConnectionSupport.ResolveConnectionType(new RadaTik.Models.MikroTikServer { Port = 8728, UseApiSsl = true }));
+        Assert.Equal(
+            tik4net.TikConnectionType.ApiSsl,
+            MikroTikConnectionSupport.ResolveConnectionType(new RadaTik.Models.MikroTikServer { Port = 8729 }));
+    }
+
+    [Fact]
     public void IsHardConnectFailure_IgnoresUnrelatedErrors()
     {
         Exception ex = new InvalidOperationException("profile missing on device");
         Assert.False(MikroTikConnectionSupport.IsHardConnectFailure(ex));
+    }
+
+    [Fact]
+    public void InteractiveEditConnect_AllowsLongerRouterTimeoutThanBackgroundReads()
+    {
+        Assert.True(MikroTikConnectionSupport.InteractiveConnectTimeoutMs > MikroTikConnectionSupport.QuickConnectTimeoutMs);
+        Assert.True(MikroTikConnectionSupport.InteractiveConnectRetries > MikroTikConnectionSupport.DefaultConnectRetries);
     }
 }

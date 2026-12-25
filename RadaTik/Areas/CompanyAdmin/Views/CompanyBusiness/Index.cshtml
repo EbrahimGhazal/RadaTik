@@ -8,7 +8,7 @@
     bool canWarehouse = ViewBag.CanWarehouse == true;
     bool canMoneyDiary = ViewBag.CanMoneyDiary == true;
     bool canPayroll = ViewBag.CanPayroll == true;
-    var monthLabel = DateTime.Now.ToString("yyyy/MM");
+    var monthLabel = AppClock.Now.ToString("yyyy/MM");
 
     ViewBag.FinancialHeroIcon = "fas fa-building";
     ViewBag.FinancialHeroTheme = "default";
@@ -29,11 +29,11 @@
         }
         @if (canMoneyDiary)
         {
-            <a class="btn btn-outline-secondary btn-sm micro-btn" asp-area="CompanyAdmin" asp-controller="MoneyDiary" asp-action="Print" asp-route-year="@DateTime.Now.Year" asp-route-month="@DateTime.Now.Month" target="_blank"><i class="fas fa-print"></i> طباعة الدفتر (@monthLabel)</a>
+            <a class="btn btn-outline-secondary btn-sm micro-btn" asp-area="CompanyAdmin" asp-controller="MoneyDiary" asp-action="Print" asp-route-year="@AppClock.Now.Year" asp-route-month="@AppClock.Now.Month" target="_blank"><i class="fas fa-print"></i> طباعة الدفتر (@monthLabel)</a>
         }
         @if (canPayroll)
         {
-            <a class="btn btn-outline-secondary btn-sm micro-btn" asp-area="CompanyAdmin" asp-controller="Payroll" asp-action="Print" asp-route-year="@DateTime.Now.Year" asp-route-month="@DateTime.Now.Month" target="_blank"><i class="fas fa-print"></i> طباعة الرواتب (@monthLabel)</a>
+            <a class="btn btn-outline-secondary btn-sm micro-btn" asp-area="CompanyAdmin" asp-controller="Payroll" asp-action="Print" asp-route-year="@AppClock.Now.Year" asp-route-month="@AppClock.Now.Month" target="_blank"><i class="fas fa-print"></i> طباعة الرواتب (@monthLabel)</a>
         }
     </div>
 
@@ -96,9 +96,11 @@
                                 <div class="card-body">
                                     <div class="company-module-stat__label"><i class="fas fa-balance-scale text-secondary"></i> جرد مالي</div>
                                     <div class="company-module-stat__meta mb-2">مطابقة الصندوق والدفتر والفواتير</div>
-                                    @if (summary.UnpaidMaterialPurchaseTotal > 0 || summary.UnpaidMaterialSalesTotal > 0)
+                                    @if (summary.UnpaidMaterialPurchaseTotal > 0 || summary.UnpaidMaterialPurchaseTotalUsd > 0
+                                        || summary.UnpaidMaterialSalesTotal > 0 || summary.UnpaidMaterialSalesTotalUsd > 0)
                                     {
-                                        <div class="small text-warning">ذمم شراء/بيع غير مسدّدة</div>
+                                        <div class="small text-warning">ذمم شراء @CurrencyHelper.FormatSplit(summary.UnpaidMaterialPurchaseTotal, summary.UnpaidMaterialPurchaseTotalUsd)</div>
+                                        <div class="small text-warning">ذمم بيع @CurrencyHelper.FormatSplit(summary.UnpaidMaterialSalesTotal, summary.UnpaidMaterialSalesTotalUsd)</div>
                                     }
                                     else
                                     {

@@ -52,6 +52,10 @@ namespace RadaTik.ViewModels.Network
 
         [Display(Name = "عدم فصل المميزين تلقائياً")]
         public bool VipSkipAutoDisable { get; set; }
+
+        [Display(Name = "وقت فصل الاشتراك")]
+        [RegularExpression(@"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$", ErrorMessage = "استخدم صيغة الساعة 23:59")]
+        public string SubscriptionCutoffTime { get; set; } = "23:59";
     }
 }
 

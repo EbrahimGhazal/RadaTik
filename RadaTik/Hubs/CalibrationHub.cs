@@ -20,6 +20,11 @@ public sealed class CalibrationHub(ICalibrationSessionStore sessions) : Hub
 
     public async Task JoinMonitor(string code)
     {
+        if (Context.User?.Identity?.IsAuthenticated != true)
+        {
+            throw new HubException("يلزم تسجيل الدخول لمراقبة جلسة المعايرة.");
+        }
+
         CalibrationSession session = RequireSession(code);
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(session.Code));
         await Clients.Caller.SendAsync(SessionUpdatedMethod, sessions.ToSnapshot(session));

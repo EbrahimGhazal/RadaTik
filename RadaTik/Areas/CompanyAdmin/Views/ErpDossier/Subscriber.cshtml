@@ -1,0 +1,193 @@
+@model RadaTik.Services.ErpSubscriberDossier
+@{
+    ViewData["Title"] = "اضبارة المشترك — " + Model.Name;
+    var companyName = ViewBag.CompanyName as string ?? "";
+
+    ViewBag.FinancialHeroIcon = "fas fa-address-card";
+    ViewBag.FinancialHeroTheme = "default";
+    ViewBag.FinancialHeroSubtitle = companyName;
+    ViewBag.FinancialHeroChips = new[] { ("fas fa-users", "مشترك"), ("fas fa-folder-open", "اضبارة ERP") };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-dossier.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/subscriber-presence.css" asp-append-version="true" />
+}
+
+<div class="financial-page financial-hub-page erp-dossier-page">
+    <partial name="_FinancialSysHero" />
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-erp-dossier"><i class="fas fa-arrow-right"></i> الأضابير</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-route="networkManager-erp">لوحة ERP</a>
+        <a class="btn btn-outline-primary btn-sm"
+           asp-route="networkManager-clients" asp-route-action="Details" asp-route-id="@Model.ClientId">
+            تفاصيل العميل
+        </a>
+        @if (Model.ErpCustomerId.HasValue)
+        {
+            <a class="btn btn-outline-success btn-sm"
+               asp-route="networkManager-erp-customers" asp-route-action="Edit" asp-route-id="@Model.ErpCustomerId">
+                عميل ERP
+            </a>
+        }
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                <div>
+                    <h1 class="h4 mb-1">@Model.Name</h1>
+                    <p class="text-muted mb-0 small">
+                        @(Model.UserName ?? "—")
+                        @if (!string.IsNullOrWhiteSpace(Model.Sid))
+                        {
+                            <span>· هوية @Model.Sid</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.ErpCustomerName))
+                        {
+                            <span>· ERP: @Model.ErpCustomerName</span>
+                        }
+                    </p>
+                </div>
+                <div>
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">نشط</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">موقوف</span>
+                    }
+                </div>
+            </div>
+
+            <div class="dossier-summary">
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">الباقة</div>
+                    <div class="dossier-stat__value">@(Model.ProfileName ?? "—")</div>
+                </div>
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">الرصيد</div>
+                    <div class="dossier-stat__value">@Model.Balance.ToString("N0")</div>
+                </div>
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">انتهاء الصلاحية</div>
+                    <div class="dossier-stat__value">@(Model.AccountExpirationDate?.ToString("yyyy/MM/dd") ?? "—")</div>
+                </div>
+                <div class="dossier-stat">
+                    <div class="dossier-stat__label">آخر تجديد</div>
+                    <div class="dossier-stat__value">@(Model.LastRenewalDate?.ToString("yyyy/MM/dd") ?? "—")</div>
+                </div>
+            </div>
+
+            @{
+                var presence = ViewBag.PresenceWindow as RadaTik.Services.SubscriberPresenceFilter.ResolvedWindow
+                    ?? RadaTik.Services.SubscriberPresenceFilter.Resolve(Model.Activity.FilterMode, null, null, null, null);
+                var presencePanel = new RadaTik.ViewModels.SubscriberPresencePanelModel
+                {
+                    Activity = Model.Activity,
+                    Window = presence,
+                    FormActionUrl = Url.RouteUrl("networkManager-erp-dossier-subscriber", new { id = Model.ClientId }) ?? "#",
+                    Heading = "نشاط الحضور"
+                };
+            }
+            <partial name="~/Views/Shared/_SubscriberPresencePanel.cshtml" model="presencePanel" />
+            @if (Model.LastSeenOnlineUtc.HasValue)
+            {
+                <p class="small text-muted mb-0">آخر ظهور على السيرفر (UTC): @Model.LastSeenOnlineUtc.Value.ToString("yyyy/MM/dd HH:mm")</p>
+            }
+
+            <div class="row g-2 small">
+                <div class="col-md-4"><span class="text-muted">الهاتف:</span> @(Model.Phone ?? "—")</div>
+                <div class="col-md-4"><span class="text-muted">تاريخ الإنشاء:</span> @Model.CreatedDate.ToString("yyyy/MM/dd")</div>
+                <div class="col-md-4"><span class="text-muted">العنوان:</span> @(Model.ResidenceAddress ?? "—")</div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-activity" type="button">الحضور (@Model.Activity.RecentSessions.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-timeline" type="button">الخط الزمني (@Model.Timeline.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-speed" type="button">تغيير السرعة (@Model.SpeedChanges.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-maint" type="button">الصيانة (@Model.MaintenanceRequests.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-maint-inv" type="button">فواتير الصيانة (@Model.MaintenanceInvoices.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-install" type="button">التركيب (@Model.Installations.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-topup" type="button">التغذية (@Model.TopUps.Count)</button></li>
+    </ul>
+
+    <div class="tab-content card border-0 shadow-sm">
+        <div class="tab-pane fade show active p-3" id="tab-activity">
+            @if (Model.Activity.RecentSessions.Count == 0)
+            {
+                <p class="dossier-empty mb-0">لا توجد جلسات حضور مسجّلة بعد. ستظهر جلسات التطبيق عند الدخول/الخروج، وجلسات الإنترنت عند رصد PPPoE.</p>
+            }
+            else
+            {
+                <div class="dossier-table-wrap">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>النوع</th>
+                                <th>البداية (UTC)</th>
+                                <th>النهاية (UTC)</th>
+                                <th>المدة</th>
+                                <th>المصدر</th>
+                                <th>الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var row in Model.Activity.RecentSessions)
+                        {
+                            <tr>
+                                <td>
+                                    @if (row.Channel == RadaTik.Models.SubscriberActivityChannel.App)
+                                    {
+                                        <span class="text-teal"><i class="fas fa-mobile-alt"></i> @row.ChannelLabel</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-primary"><i class="fas fa-wifi"></i> @row.ChannelLabel</span>
+                                    }
+                                </td>
+                                <td>@row.StartedAtUtc.ToString("yyyy/MM/dd HH:mm")</td>
+                                <td>@(row.EndedAtUtc?.ToString("yyyy/MM/dd HH:mm") ?? "—")</td>
+                                <td>@row.DurationLabel</td>
+                                <td>@(row.SourceLabel ?? "—")</td>
+                                <td>
+                                    @if (row.IsOpen)
+                                    {
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">مفتوحة</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">@(row.EndReason ?? "مغلقة")</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+        <div class="tab-pane fade p-3" id="tab-timeline">
+            <partial name="_EventTimeline" model="Model.Timeline" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-speed">
+            <partial name="_EventTable" model="Model.SpeedChanges" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-maint">
+            <partial name="_EventTable" model="Model.MaintenanceRequests" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-maint-inv">
+            <partial name="_EventTable" model="Model.MaintenanceInvoices" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-install">
+            <partial name="_EventTable" model="Model.Installations" />
+        </div>
+        <div class="tab-pane fade p-3" id="tab-topup">
+            <partial name="_EventTable" model="Model.TopUps" />
+        </div>
+    </div>
+</div>

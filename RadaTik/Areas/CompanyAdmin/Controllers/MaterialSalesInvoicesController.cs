@@ -159,8 +159,7 @@ public class MaterialSalesInvoicesController : Controller
           notes,
           normalizedLines,
           currency.Value,
-          erpCustomerId,
-          HttpContext.RequestAborted);
+          erpCustomerId: erpCustomerId, ct: HttpContext.RequestAborted);
 
         if (!result.Success)
         {
@@ -265,8 +264,7 @@ public class MaterialSalesInvoicesController : Controller
           isPaid,
           false,
           notes,
-          erpCustomerId,
-          HttpContext.RequestAborted);
+          erpCustomerId: erpCustomerId, ct: HttpContext.RequestAborted);
 
         TempData[result.Success ? "Success" : "Error"] = result.Success
           ? "تم تحديث بيانات الفاتورة."
@@ -319,6 +317,7 @@ public class MaterialSalesInvoicesController : Controller
 
         ViewBag.CompanyName = scope.CompanyNetworkName;
         ViewBag.PrintDate = DateTime.Today.ToString("yyyy-MM-dd");
+        await PrintStampSignatureHelper.ApplyToViewBagAsync(this, _context, scope.CompanyNetworkId);
         return View(invoice);
     }
 

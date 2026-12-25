@@ -20,6 +20,8 @@ public sealed class CompanyDocumentChrome
     public string? FooterText { get; init; }
     public bool ShowGeneratedAt { get; init; } = true;
     public string? GeneratedAt { get; init; }
+    public string? StampImagePath { get; init; }
+    public string? SignatureImagePath { get; init; }
 }
 
 public sealed class CompanyDocumentAppearanceEditor
@@ -38,6 +40,8 @@ public sealed class CompanyDocumentAppearanceEditor
     public bool StripedRows { get; init; } = true;
     public string? FooterText { get; init; }
     public bool ShowGeneratedAt { get; init; } = true;
+    public string? StampImagePath { get; init; }
+    public string? SignatureImagePath { get; init; }
     public required string CompanyName { get; init; }
 }
 
@@ -57,4 +61,8 @@ public sealed class CompanyDocumentAppearanceSaveCommand
     public string? FooterText { get; init; }
     public bool ShowGeneratedAt { get; init; } = true;
     public IFormFile? LogoFile { get; init; }
+    public IFormFile? StampFile { get; init; }
+    public IFormFile? SignatureFile { get; init; }
+    public bool RemoveStamp { get; init; }
+    public bool RemoveSignature { get; init; }
 }

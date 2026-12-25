@@ -1,0 +1,1 @@
+import{CollectionTransactionsPage as e}from"./CollectionTransactionsPage-_1qzSmT8.js";export{e as CollectionPaymentsPage};

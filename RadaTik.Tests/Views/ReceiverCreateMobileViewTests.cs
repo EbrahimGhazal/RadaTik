@@ -42,7 +42,7 @@ public sealed class ReceiverCreateMobileViewTests
     [Fact]
     public void CompanyEmployeeCreate_IncludesSharedMap()
     {
-        string text = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyEmployee", "Views", "Receiver", "Create.cshtml"));
+        string text = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "Receiver", "Create.cshtml"));
         Assert.Contains("receiver-create-page", text);
         Assert.Contains("<partial name=\"_ReceiverCreateMap\" />", text);
         Assert.Contains("<partial name=\"_ReceiverCreateMapScripts\" />", text);
@@ -50,6 +50,8 @@ public sealed class ReceiverCreateMobileViewTests
         Assert.Contains("id=\"latitudeInput\"", text);
         Assert.Contains("id=\"losFrequencyMhzInput\"", text);
         Assert.Contains("<partial name=\"_ReceiverCreateToolTabs\" />", text);
+        Assert.Contains("TenantAreaRoutes.Calibration", text);
+        Assert.Contains("isEmployeeActor", text);
         Assert.Contains("id=\"map\"", File.ReadAllText(FindFile("RadaTik", "Views", "Shared", "_ReceiverCreateMap.cshtml")));
         Assert.Contains("L.map", File.ReadAllText(FindFile("RadaTik", "Views", "Shared", "_ReceiverCreateMapScripts.cshtml")));
     }

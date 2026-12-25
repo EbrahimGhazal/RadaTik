@@ -9,7 +9,16 @@
             inp.closest(config.choiceLabelSelector)?.classList.toggle('is-selected', inp.checked);
         });
         config.badges.forEach(function (b) {
-            b.el?.toggleAttribute('hidden', b.showWhen !== (selected ? selected.getAttribute(config.dataAttr) : null));
+            var sel = selected ? selected.getAttribute(config.dataAttr) : null;
+            var show;
+            if (b.showWhen === null || b.showWhen === undefined) {
+                show = sel === null;
+            } else if (Array.isArray(b.showWhen)) {
+                show = b.showWhen.indexOf(sel) >= 0;
+            } else {
+                show = b.showWhen === sel;
+            }
+            b.el?.toggleAttribute('hidden', !show);
         });
         if (config.panelStateClass) {
             panel.classList.toggle(config.panelStateClass, !!selected);
@@ -54,8 +63,10 @@
         paymentPanel.querySelectorAll('[data-payment-choice]').forEach(function (inp) {
             inp.addEventListener('change', function () {
                 var val = inp.getAttribute('data-payment-choice');
-                paymentPanel.classList.toggle('is-paid', val === 'paid');
+                paymentPanel.classList.toggle('is-paid', val === 'paid' || val === 'paid_wallet');
                 paymentPanel.classList.toggle('is-unpaid', val === 'unpaid');
+                var paidBadge = paymentPanel.querySelector('[data-payment-badge-paid]');
+                if (paidBadge) paidBadge.textContent = val === 'paid_wallet' ? 'محفظة' : 'مدفوعة';
                 syncChoicePanel(paymentPanel, {
                     inputSelector: '[data-payment-choice]',
                     choiceLabelSelector: '.material-invoice-choice',
@@ -63,7 +74,7 @@
                     badges: [
                         { el: paymentPanel.querySelector('[data-payment-badge-unset]'), showWhen: null },
                         { el: paymentPanel.querySelector('[data-payment-badge-unpaid]'), showWhen: 'unpaid' },
-                        { el: paymentPanel.querySelector('[data-payment-badge-paid]'), showWhen: 'paid' }
+                        { el: paymentPanel.querySelector('[data-payment-badge-paid]'), showWhen: ['paid', 'paid_wallet'] }
                     ]
                 });
             });
@@ -77,7 +88,7 @@
             badges: [
                 { el: paymentPanel.querySelector('[data-payment-badge-unset]'), showWhen: null },
                 { el: paymentPanel.querySelector('[data-payment-badge-unpaid]'), showWhen: 'unpaid' },
-                { el: paymentPanel.querySelector('[data-payment-badge-paid]'), showWhen: 'paid' }
+                { el: paymentPanel.querySelector('[data-payment-badge-paid]'), showWhen: ['paid', 'paid_wallet'] }
             ]
         });
     }

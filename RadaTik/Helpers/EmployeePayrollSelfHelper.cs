@@ -81,7 +81,7 @@ public static class EmployeePayrollSelfHelper
     /// <summary>مستحق الشهر الحالي (للهيدر) — لا يجمع أشهراً افتراضية بدون سجل دفعة.</summary>
     public static async Task<decimal> GetCurrentMonthNetPayableAsync(
         ApplicationDbContext context,
-        CompanyPayrollService payrollService,
+        ICompanyPayrollService payrollService,
         PayrollEmployee employee,
         CancellationToken cancellationToken = default)
     {
@@ -102,7 +102,7 @@ public static class EmployeePayrollSelfHelper
     /// <summary>مجموع المستحق غير المُصروف لدفعات مسجّلة فقط (بدون تكرار الراتب الأساسي لـ 12 شهراً).</summary>
     public static async Task<decimal> GetOutstandingNetPayableAsync(
         ApplicationDbContext context,
-        CompanyPayrollService payrollService,
+        ICompanyPayrollService payrollService,
         PayrollEmployee employee,
         CancellationToken cancellationToken = default)
     {

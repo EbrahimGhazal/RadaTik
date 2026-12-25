@@ -18,6 +18,11 @@ public sealed class ServiceCatalogFormParserTests
             ["Network.RenewalPricePerUnitSyp"] = "250,75",
             ["Network.FreeInitialUnits"] = "2",
             ["Network.FreeRenewalUnits"] = "3",
+            ["Server.InitialPriceSyp"] = "2000",
+            ["Server.RenewalBillingPeriod"] = "1",
+            ["Server.RenewalPricePerUnitSyp"] = "500",
+            ["Server.FreeInitialUnits"] = "0",
+            ["Server.FreeRenewalUnits"] = "0",
             ["ReportInitialPriceSyp"] = "100",
             ["MaintenanceCommissionMode"] = "1",
             ["MaintenanceCommissionValue"] = "5.5",
@@ -31,6 +36,8 @@ public sealed class ServiceCatalogFormParserTests
         Assert.Equal(250.75m, model.Network.RenewalPricePerUnitSyp);
         Assert.Equal(2, model.Network.FreeInitialUnits);
         Assert.Equal(3, model.Network.FreeRenewalUnits);
+        Assert.Equal(2000m, model.Server.InitialPriceSyp);
+        Assert.Equal(500m, model.Server.RenewalPricePerUnitSyp);
         Assert.Equal(100m, model.ReportInitialPriceSyp);
         Assert.Equal(MaintenanceCommissionMode.Percent, model.MaintenanceCommissionMode);
         Assert.Equal(5.5m, model.MaintenanceCommissionValue);

@@ -272,7 +272,7 @@ public static class CompanySidebarCatalog
                         feature: FeatureKeys.Clients,
                         activeControllers: ["CustomerService"],
                         activeActions: ["AiStudyReports", "AiStudyReport"]),
-                    Link("admin-cs-mt-scripts", "سكربتات MikroTik", "fas fa-terminal", NavAudience.Admin,
+                    Link("admin-cs-mt-scripts", "أرشيف سكربتات AI", "fas fa-terminal", NavAudience.Admin,
                         area: "CompanyAdmin", controller: "CustomerService", action: "AiMikroTikScripts",
                         feature: FeatureKeys.Clients,
                         activeControllers: ["CustomerService"],
@@ -345,7 +345,7 @@ public static class CompanySidebarCatalog
                 permission: "CustomerService.StudyReports",
                 activeControllers: ["CustomerService"],
                 activeActions: ["AiStudyReports", "AiStudyReport"])),
-            Entry(Link("emp-cs-mt-scripts", "سكربتات MikroTik", "fas fa-terminal", NavAudience.Employee,
+            Entry(Link("emp-cs-mt-scripts", "أرشيف سكربتات AI", "fas fa-terminal", NavAudience.Employee,
                 area: "CompanyEmployee", controller: "CustomerService", action: "AiMikroTikScripts",
                 feature: FeatureKeys.Clients,
                 permission: "CustomerService.MikroTikScripts",
@@ -507,7 +507,7 @@ public static class CompanySidebarCatalog
         Audience = NavAudience.Admin,
         ExpandControllers =
         [
-            "Network", "Profile", "PriceOffers", "MikroTikServers", "MikroTikTraffic", "NetworkAccess", "Sector", "Receiver", "AntennaCalibration"
+            "Network", "Profile", "PriceOffers", "MikroTikServers", "MikroTikTraffic", "NetworkAccess", "MikroTikProgramming", "Sector", "Receiver", "AntennaCalibration"
         ],
         Entries =
         [
@@ -557,6 +557,11 @@ public static class CompanySidebarCatalog
                         requiresNetworkAdmin: true,
                         activeControllers: ["NetworkAccess"])
                 ]),
+            Entry(Link("admin-mt-programming", "برمجة MikroTik", "fas fa-terminal", NavAudience.Admin,
+                route: "networkManager-mikrotik-programming",
+                routeValues: ActionId("Index"),
+                feature: FeatureKeys.MikroTikProgramming,
+                activeControllers: ["MikroTikProgramming"])),
             Dropdown("المرسلات", "fas fa-broadcast-tower", ["Sector"], NavAudience.Admin,
                 visibleWhen: ctx => ctx.CanSectors,
                 children:
@@ -603,7 +608,7 @@ public static class CompanySidebarCatalog
         Entries =
         [
             Dropdown("البنية التحتية", "fas fa-server",
-                ["MikroTikServers", "Sector", "Receiver", "AntennaCalibration", "Profile", "PriceOffers", "Network"],
+                ["MikroTikServers", "MikroTikProgramming", "Sector", "Receiver", "AntennaCalibration", "Profile", "PriceOffers", "Network"],
                 NavAudience.Employee,
                 children:
                 [
@@ -639,6 +644,11 @@ public static class CompanySidebarCatalog
                         routeValues: ActionId("Index"),
                         feature: FeatureKeys.MikroTikServers, permission: "MikroTikTraffic.View",
                         activeControllers: ["MikroTikTraffic"]),
+                    Link("emp-mt-programming", "برمجة MikroTik", "fas fa-terminal", NavAudience.Employee,
+                        route: "employee-mikrotik-programming",
+                        routeValues: ActionId("Index"),
+                        feature: FeatureKeys.MikroTikProgramming, permission: "MikroTikProgramming.View",
+                        activeControllers: ["MikroTikProgramming"]),
                     Link("emp-sectors", "المرسلات (القطاعات)", "fas fa-broadcast-tower", NavAudience.Employee,
                         area: "CompanyEmployee", controller: "Sector", action: "Index",
                         feature: FeatureKeys.Sectors, permission: "Sectors.View",

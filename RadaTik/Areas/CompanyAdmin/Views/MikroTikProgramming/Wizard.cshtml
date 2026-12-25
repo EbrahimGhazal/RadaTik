@@ -1,0 +1,232 @@
+@model RadaTik.Domain.MikroTikProgramming.MikroTikProgramIntent
+@using RadaTik.Domain.MikroTikProgramming
+@using RadaTik.Services.MikroTikProgramming
+@{
+    ViewData["Title"] = "معالج برمجة MikroTik";
+    var boards = ViewBag.Boards as IReadOnlyList<MikroTikBoardModel> ?? [];
+    var themes = ViewBag.Themes as IReadOnlyList<HotspotThemeDefinition> ?? [];
+    var scenario = ViewBag.Scenario as MikroTikScenarioDefinition;
+    string routeName = ViewBag.ProgramRoute as string ?? "networkManager-mikrotik-programming";
+    int? projectId = ViewBag.ProjectId as int?;
+    bool showPppoe = Model.ScenarioKey is MikroTikScenarioKeys.PppoeServer or MikroTikScenarioKeys.IspEdge or MikroTikScenarioKeys.Custom;
+    bool showHotspot = Model.ScenarioKey is MikroTikScenarioKeys.Hotspot or MikroTikScenarioKeys.IspEdge or MikroTikScenarioKeys.Custom;
+    string lanCsv = string.Join(",", Model.LanPorts);
+    string profileLines = string.Join("\n", Model.Pppoe.Profiles.Select(p => $"{p.Name}|{p.RateLimit}"));
+    var wan = Model.Wans.FirstOrDefault() ?? new WanLinkIntent();
+}
+<link rel="stylesheet" href="~/css/mikrotik-programming.css" asp-append-version="true" />
+<div class="mt-prog-page" data-mt-boards='@Html.Raw(System.Text.Json.JsonSerializer.Serialize(boards.Select(b => new { b.Key, b.DisplayName, b.EtherCount, b.SfpCount, b.SfpPlusCount, b.WifiCount, WifiPackage = (int)b.DefaultWifiPackage })))'>
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-sliders"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@(scenario?.Title ?? "معالج البرمجة")</h1>
+                <p class="sys-hero-subtitle mb-0">أدخل نية الشبكة. السكربت يُولَّد للمراجعة والتنفيذ داخل MikroTik.</p>
+            </div>
+        </div>
+        <a class="btn btn-outline-secondary" asp-route="@routeName" asp-route-action="Index">المكتبة</a>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <form method="post" asp-route="@routeName" asp-route-action="Generate" class="mt-prog-wizard">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="projectId" value="@projectId" />
+        <input type="hidden" asp-for="ScenarioKey" />
+        <input type="hidden" asp-for="WifiPackage" />
+        <input type="hidden" asp-for="TimeZone" />
+        <input type="hidden" asp-for="ImportCompanyProfiles" />
+
+        <div class="card mb-3">
+            <div class="card-header">1) الجهاز والوضع</div>
+            <div class="card-body row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">عنوان المشروع</label>
+                    <input class="form-control" asp-for="Title" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">الموديل</label>
+                    <select class="form-select" asp-for="BoardKey">
+                        @foreach (var board in boards)
+                        {
+                            <option value="@board.Key">@board.DisplayName</option>
+                        }
+                        <option value="manual">إدخال يدوي</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">اسم اللوحة</label>
+                    <input class="form-control" asp-for="BoardModel" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">RouterOS</label>
+                    <select class="form-select" asp-for="RouterOsMajor">
+                        <option value="7">7</option>
+                        <option value="6">6</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">نوع الجهاز</label>
+                    <select class="form-select" asp-for="TargetMode">
+                        <option value="1">جهاز جديد</option>
+                        <option value="2">جهاز قائم</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">وضع التوليد</label>
+                    <select class="form-select" asp-for="WorkMode">
+                        <option value="1">بناء كامل</option>
+                        <option value="2">إضافة محدودة</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">هوية الراوتر</label>
+                    <input class="form-control" asp-for="Identity" />
+                </div>
+                <div class="col-md-2"><label class="form-label">ether</label><input class="form-control" asp-for="EtherCount" /></div>
+                <div class="col-md-2"><label class="form-label">sfp</label><input class="form-control" asp-for="SfpCount" /></div>
+                <div class="col-md-2"><label class="form-label">sfp+</label><input class="form-control" asp-for="SfpPlusCount" /></div>
+                <div class="col-md-2"><label class="form-label">Wi-Fi</label><input class="form-control" asp-for="WifiCount" /></div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">2) WAN والمشتركين</div>
+            <div class="card-body row g-3">
+                <input type="hidden" name="Wans[0].Name" value="WAN1" />
+                <div class="col-md-3">
+                    <label class="form-label">واجهة WAN</label>
+                    <input class="form-control" name="Wans[0].Interface" value="@wan.Interface" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">نوع العنوان</label>
+                    <select class="form-select" name="Wans[0].Mode">
+                        <option value="1" selected="@(wan.Mode == WanAddressingMode.DhcpClient)">DHCP</option>
+                        <option value="2" selected="@(wan.Mode == WanAddressingMode.Static)">ثابت</option>
+                        <option value="3" selected="@(wan.Mode == WanAddressingMode.PppoeClient)">PPPoE client</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">عنوان WAN ثابت</label>
+                    <input class="form-control" name="Wans[0].AddressCidr" value="@wan.AddressCidr" placeholder="203.0.113.2/30" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">بوابة WAN</label>
+                    <input class="form-control" name="Wans[0].Gateway" value="@wan.Gateway" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">مستخدم PPPoE للإنترنت</label>
+                    <input class="form-control" name="Wans[0].PppoeUser" value="@wan.PppoeUser" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">كلمة مرور PPPoE للإنترنت</label>
+                    <input class="form-control" name="Wans[0].PppoePassword" value="@wan.PppoePassword" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">منافذ LAN / المشتركين مفصولة بفاصلة</label>
+                    <input class="form-control" name="lanPortsCsv" value="@lanCsv" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">DNS</label>
+                    <input class="form-control" asp-for="DnsServers" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">شبكة الإدارة</label>
+                    <input class="form-control" asp-for="ManagementCidr" />
+                </div>
+            </div>
+        </div>
+
+        @if (showPppoe)
+        {
+            <div class="card mb-3 mt-prog-card--featured">
+                <div class="card-header">3) خادم PPPoE</div>
+                <div class="card-body row g-3">
+                    <div class="col-md-4"><label class="form-label">واجهة الخادم</label><input class="form-control" asp-for="Pppoe.ServerInterface" /></div>
+                    <div class="col-md-4"><label class="form-label">اسم الخدمة</label><input class="form-control" asp-for="Pppoe.ServiceName" /></div>
+                    <div class="col-md-4"><label class="form-label">العنوان المحلي</label><input class="form-control" asp-for="Pppoe.LocalAddress" /></div>
+                    <div class="col-md-4"><label class="form-label">شبكة المشتركين</label><input class="form-control" asp-for="Pppoe.SubscriberCidr" /></div>
+                    <div class="col-md-4"><label class="form-label">اسم المجمع</label><input class="form-control" asp-for="Pppoe.PoolName" /></div>
+                    <div class="col-md-4"><label class="form-label">مدى المجمع</label><input class="form-control" asp-for="Pppoe.PoolRange" /></div>
+                    <div class="col-md-4">
+                        <label class="form-label">فرض السرعة</label>
+                        <select class="form-select" asp-for="SpeedMode">
+                            <option value="1">rate-limit على البروفايل</option>
+                            <option value="2">طابور بسيط</option>
+                            <option value="3">PCQ عادل</option>
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">البروفايلات: الاسم|السرعة في كل سطر</label>
+                        <textarea class="form-control" name="profileLines" rows="4">@profileLines</textarea>
+                    </div>
+                    <div class="col-12 form-check">
+                        <input class="form-check-input" asp-for="Pppoe.OneSessionPerHost" />
+                        <label class="form-check-label" asp-for="Pppoe.OneSessionPerHost">جلسة واحدة لكل حساب</label>
+                    </div>
+                    <div class="col-12 form-check">
+                        <input class="form-check-input" asp-for="Pppoe.UseRadius" />
+                        <label class="form-check-label" asp-for="Pppoe.UseRadius">استخدام RADIUS</label>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (showHotspot)
+        {
+            <div class="card mb-3 mt-prog-card--featured">
+                <div class="card-header">4) خادم Hotspot</div>
+                <div class="card-body row g-3">
+                    <div class="col-md-4"><label class="form-label">واجهة Hotspot</label><input class="form-control" asp-for="Hotspot.Interface" /></div>
+                    <div class="col-md-4"><label class="form-label">اسم الخادم</label><input class="form-control" asp-for="Hotspot.ServerName" /></div>
+                    <div class="col-md-4"><label class="form-label">بوابة الشبكة</label><input class="form-control" asp-for="Hotspot.GatewayCidr" /></div>
+                    <div class="col-md-4"><label class="form-label">مدى المجمع</label><input class="form-control" asp-for="Hotspot.PoolRange" /></div>
+                    <div class="col-md-4"><label class="form-label">DNS name</label><input class="form-control" asp-for="Hotspot.DnsName" /></div>
+                    <div class="col-md-4"><label class="form-label">حد السرعة</label><input class="form-control" asp-for="Hotspot.RateLimit" /></div>
+                    <div class="col-md-4">
+                        <label class="form-label">قالب صفحة الدخول</label>
+                        <select class="form-select" asp-for="Hotspot.ThemeKey">
+                            @foreach (var theme in themes)
+                            {
+                                <option value="@theme.Key">@theme.Title</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 form-check">
+                        <input class="form-check-input" asp-for="Hotspot.UseRadius" />
+                        <label class="form-check-label" asp-for="Hotspot.UseRadius">استخدام RADIUS</label>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (Model.ScenarioKey == MikroTikScenarioKeys.Custom)
+        {
+            <div class="card mb-3">
+                <div class="card-header">خيارات المسار المخصص</div>
+                <div class="card-body d-flex flex-wrap gap-3">
+                    <div class="form-check"><input class="form-check-input" asp-for="EnablePppoe" /><label class="form-check-label" asp-for="EnablePppoe">PPPoE</label></div>
+                    <div class="form-check"><input class="form-check-input" asp-for="EnableHotspot" /><label class="form-check-label" asp-for="EnableHotspot">Hotspot</label></div>
+                    <div class="form-check"><input class="form-check-input" asp-for="EnableWifi" /><label class="form-check-label" asp-for="EnableWifi">Wi-Fi</label></div>
+                    <div class="form-check"><input class="form-check-input" asp-for="EnableVlans" /><label class="form-check-label" asp-for="EnableVlans">VLAN</label></div>
+                    <div class="form-check"><input class="form-check-input" asp-for="EnableHardening" /><label class="form-check-label" asp-for="EnableHardening">تقوية</label></div>
+                </div>
+            </div>
+        }
+
+        <div class="card mb-3">
+            <div class="card-header">RADIUS عند الحاجة</div>
+            <div class="card-body row g-3">
+                <div class="col-md-4"><label class="form-label">عنوان الخادم</label><input class="form-control" asp-for="Radius.Address" /></div>
+                <div class="col-md-4"><label class="form-label">السر</label><input class="form-control" asp-for="Radius.Secret" /></div>
+                <div class="col-md-4"><label class="form-label">ملاحظات</label><input class="form-control" asp-for="CustomNotes" /></div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">توليد السكربت والتعليمات</button>
+    </form>
+</div>
+<script src="~/js/mikrotik-programming.js" asp-append-version="true"></script>

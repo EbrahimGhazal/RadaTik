@@ -10,7 +10,10 @@ using global::RadaTik.Helpers;
 using global::RadaTik.Models;
 using global::RadaTik.Models.Business;
 using global::RadaTik.Security;
+using global::RadaTik.Domain.Common;
 using global::RadaTik.Services;
+using global::RadaTik.Services.Warehouse;
+using RadaTik.ViewModels.Warehouse;
 
 namespace RadaTik.Areas.CompanyAdmin.Controllers;
 
@@ -22,15 +25,27 @@ public class WarehouseController : Controller
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IWarehouseStockService _warehouseStock;
+    private readonly IWarehouseItemImageService _itemImages;
+    private readonly WarehouseItemCardLoader _itemCards;
+    private readonly AccountingPeriodCloseService _periodCloses;
+    private readonly ICompanyAccountingService _ledger;
 
     public WarehouseController(
       ApplicationDbContext context,
       UserManager<ApplicationUser> userManager,
-      IWarehouseStockService warehouseStock)
+      IWarehouseStockService warehouseStock,
+      IWarehouseItemImageService itemImages,
+      WarehouseItemCardLoader itemCards,
+      AccountingPeriodCloseService periodCloses,
+      ICompanyAccountingService ledger)
     {
         _context = context;
         _userManager = userManager;
         _warehouseStock = warehouseStock;
+        _itemImages = itemImages;
+        _itemCards = itemCards;
+        _periodCloses = periodCloses;
+        _ledger = ledger;
     }
 
     [HttpGet]
@@ -188,13 +203,23 @@ public class WarehouseController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        DateTime moveDate = movementDate?.Date ?? DateTime.Today;
+        (bool periodOk, string periodMsg) = await _periodCloses.EnsurePeriodOpenAsync(
+            scope.CompanyNetworkId, moveDate);
+        if (!periodOk)
+        {
+            TempData["Error"] = periodMsg;
+            return RedirectToAction(nameof(Index));
+        }
+
+        List<WarehouseMovement> existing = await _context.WarehouseMovements
+          .AsNoTracking()
+          .Where(m => m.WarehouseItemId == warehouseItemId)
+          .ToListAsync();
+        decimal onHand = _warehouseStock.ComputeOnHand(existing);
+
         if (movementType == WarehouseMovementType.Out)
         {
-            List<WarehouseMovement> existing = await _context.WarehouseMovements
-              .AsNoTracking()
-              .Where(m => m.WarehouseItemId == warehouseItemId)
-              .ToListAsync();
-            decimal onHand = _warehouseStock.ComputeOnHand(existing);
             if (onHand < quantity)
             {
                 TempData["Error"] = $"الكمية المتوفرة ({WarehouseMaterialQuantityHelper.FormatQuantity(onHand)}) أقل من المطلوب إخراجه.";
@@ -202,18 +227,56 @@ public class WarehouseController : Controller
             }
         }
 
+        if (movementType == WarehouseMovementType.Adjustment && onHand + quantity < 0m)
+        {
+            TempData["Error"] = "التصحيح يؤدي إلى مخزون سالب — غير مسموح.";
+            return RedirectToAction(nameof(Index));
+        }
+
         ApplicationUser? user = await _userManager.GetUserAsync(User);
-        _context.WarehouseMovements.Add(new WarehouseMovement
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        WarehouseMovement movement = new()
         {
             CompanyNetworkId = scope.CompanyNetworkId,
             WarehouseItemId = warehouseItemId,
             MovementType = movementType,
             Quantity = quantity,
-            MovementDate = movementDate?.Date ?? DateTime.Today,
+            MovementDate = moveDate,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             CreatedByUserId = user?.Id
-        });
+        };
+        _context.WarehouseMovements.Add(movement);
         await _context.SaveChangesAsync();
+
+        if (user != null
+            && item.PurchasePrice is decimal unitCost
+            && unitCost > 0m
+            && movementType is WarehouseMovementType.In
+                or WarehouseMovementType.Out
+                or WarehouseMovementType.Adjustment)
+        {
+            decimal signedQty = movementType == WarehouseMovementType.Out ? -quantity : quantity;
+            decimal amount = Math.Round(Math.Abs(signedQty) * unitCost, 2, MidpointRounding.AwayFromZero);
+            PricingCurrency currency = CashBoxHelper.NormalizeOperatingCurrency(
+                item.PurchaseCurrency ?? PricingCurrency.SYP_New);
+            (bool glOk, string glMsg) = await _ledger.SyncWarehouseAdjustmentAsync(
+                scope.CompanyNetworkId,
+                movement.Id,
+                moveDate,
+                $"حركة مخزون يدوية — {item.Name}",
+                currency,
+                amount,
+                inventoryIncrease: signedQty > 0m,
+                user.Id);
+            if (!glOk)
+            {
+                await tx.RollbackAsync();
+                TempData["Error"] = glMsg;
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        await tx.CommitAsync();
         TempData["Success"] = "تم تسجيل الحركة.";
         return RedirectToAction(nameof(Index));
     }
@@ -254,30 +317,65 @@ public class WarehouseController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        WarehouseItem? item = await _context.WarehouseItems
-          .AsNoTracking()
-          .FirstOrDefaultAsync(i => i.Id == id && i.CompanyNetworkId == scope.CompanyNetworkId);
-        if (item == null)
+        WarehouseItemCardViewModel? card = await _itemCards.LoadAsync(scope.CompanyNetworkId, scope.CompanyNetworkName, id);
+        if (card == null)
         {
-            TempData["Error"] = "الصنف غير موجود.";
+            TempData["Error"] = "المادة غير موجودة.";
             return RedirectToAction(nameof(Index));
         }
 
-        List<WarehouseMovement> movements = await _context.WarehouseMovements
-          .AsNoTracking()
-          .Include(m => m.CreatedByUser)
-          .Where(m => m.WarehouseItemId == id)
-          .OrderByDescending(m => m.MovementDate)
-          .ThenByDescending(m => m.Id)
-          .ToListAsync();
-
-        ViewData["Title"] = $"حركات: {item.Name}";
-        ViewBag.Item = item;
-        ViewBag.OnHand = _warehouseStock.ComputeOnHand(movements);
-        ViewBag.Movements = movements;
-        ViewBag.CompanyName = scope.CompanyNetworkName;
+        card.CanEditPrices = true;
+        card.CanManageImages = true;
+        card.LinkSources = true;
+        ViewData["Title"] = $"بطاقة مادة: {card.Name}";
         ViewBag.WarehouseNavCurrent = "warehouse";
-        return View();
+        return View(card);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(28 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 28 * 1024 * 1024)]
+    public async Task<IActionResult> UploadItemImages(int id, List<IFormFile>? images)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+          HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        ApplicationUser? user = await _userManager.GetUserAsync(User);
+        ServiceResult<string> result = await _itemImages.AddAsync(
+            scope.CompanyNetworkId, id, images, user?.Id);
+        if (result.IsSuccess)
+        {
+            TempData["Success"] = result.Value;
+        }
+        else
+        {
+            TempData["Error"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction(nameof(ItemHistory), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteItemImage(int id, int imageId)
+    {
+        CompanyBusinessScopeHelper.CompanyScope? scope = await CompanyBusinessScopeHelper.ResolveAsync(
+          HttpContext, _context, _userManager, User);
+        if (scope == null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        ServiceResult result = await _itemImages.DeleteAsync(scope.CompanyNetworkId, id, imageId);
+        TempData[result.IsSuccess ? "Success" : "Error"] = result.IsSuccess
+            ? "تم حذف الصورة."
+            : result.ErrorMessage;
+        return RedirectToAction(nameof(ItemHistory), new { id });
     }
 
     [HttpGet]
@@ -295,6 +393,7 @@ public class WarehouseController : Controller
         ViewBag.PrintTitle = "جرد المستودع";
         ViewBag.Items = rows;
         ViewBag.PrintDate = DateTime.Today.ToString("yyyy-MM-dd");
+        await PrintStampSignatureHelper.ApplyToViewBagAsync(this, _context, scope.CompanyNetworkId);
         return View("Print");
     }
 
@@ -339,6 +438,7 @@ public class WarehouseController : Controller
     private async Task<List<WarehouseItemRowViewModel>> LoadItemRowsAsync(int companyNetworkId)
     {
         Dictionary<int, decimal> onHandMap = await _warehouseStock.GetOnHandByItemIdAsync(companyNetworkId);
+        IReadOnlyDictionary<int, string> covers = await _itemImages.GetCoverPathsAsync(companyNetworkId);
         List<WarehouseItem> items = await _context.WarehouseItems
           .AsNoTracking()
           .Where(i => i.CompanyNetworkId == companyNetworkId)
@@ -357,7 +457,8 @@ public class WarehouseController : Controller
             WholesalePrice = i.WholesalePrice,
             RetailPrice = i.RetailPrice,
             OnHand = onHandMap.GetValueOrDefault(i.Id, 0m),
-            IsActive = i.IsActive
+            IsActive = i.IsActive,
+            CoverImagePath = covers.GetValueOrDefault(i.Id)
         }).ToList();
     }
 }

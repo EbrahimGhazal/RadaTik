@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using RadaTik.Helpers;
 using RadaTik.Models;
 using RadaTik.Security;
@@ -42,12 +43,22 @@ namespace RadaTik.Controllers
                 id,
                 restrictNetworkId);
 
-            return page.Status switch
+            if (page.Status == ClientContractPageStatus.NotFound)
             {
-                ClientContractPageStatus.NotFound => NotFound(),
-                ClientContractPageStatus.RenewalBlocked => RedirectRenewalBlocked(page.ErrorMessage, id),
-                _ => BindMembershipContractView(page)
-            };
+                return NotFound();
+            }
+
+            if (page.Status == ClientContractPageStatus.RenewalBlocked)
+            {
+                return RedirectRenewalBlocked(page.ErrorMessage, id);
+            }
+
+            IClientMembershipContractAcceptanceService acceptanceSvc =
+                HttpContext.RequestServices.GetRequiredService<IClientMembershipContractAcceptanceService>();
+            ClientMembershipContractAcceptance? acceptance =
+                await acceptanceSvc.GetAcceptanceAsync(id);
+
+            return BindMembershipContractView(page, acceptance);
         }
 
         [HttpGet]
@@ -109,10 +120,10 @@ namespace RadaTik.Controllers
 
             ClientContractSettingsSaveCommand command = new()
             {
-                ContractTitle = contractTitle,
+                ContractTitle = contractTitle ?? string.Empty,
                 RecordNumber = recordNumber,
                 LicenseNumber = licenseNumber,
-                ContractBodyTemplate = contractBodyTemplate
+                ContractBodyTemplate = contractBodyTemplate ?? string.Empty
             };
 
             if (string.IsNullOrWhiteSpace(command.ContractTitle))
@@ -140,9 +151,28 @@ namespace RadaTik.Controllers
                 return View();
             }
 
-            await _app.Contract.SaveSettingsAsync(network.Id, command);
-            TempData["Success"] = "تم حفظ إعدادات عقد الانضمام بنجاح.";
-            return RedirectToAction(nameof(ContractTemplateSettings));
+            try
+            {
+                await _app.Contract.SaveSettingsAsync(network.Id, command);
+                TempData["Success"] = "تم حفظ إعدادات عقد الانضمام بنجاح.";
+                return RedirectToAction(nameof(ContractTemplateSettings));
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "تعذر حفظ القالب. تأكد من اتصال قاعدة البيانات وأعد المحاولة. "
+                    + (ex.InnerException?.Message ?? ex.Message);
+                ApplyContractTemplateSettingsViewData(
+                    _app.Contract.BuildTemplateSettingsView(
+                        network,
+                        new ClientContractMeta
+                        {
+                            ContractTitle = command.ContractTitle,
+                            RecordNumber = command.RecordNumber,
+                            LicenseNumber = command.LicenseNumber
+                        },
+                        command.ContractBodyTemplate));
+                return View();
+            }
         }
 
         [HttpPost]
@@ -168,9 +198,27 @@ namespace RadaTik.Controllers
             return RedirectToAction(nameof(ContractTemplateSettings));
         }
 
-        private IActionResult BindMembershipContractView(ClientMembershipContractPageResult page)
+        private IActionResult BindMembershipContractView(
+            ClientMembershipContractPageResult page,
+            ClientMembershipContractAcceptance? acceptance = null)
         {
             ApplyContractPrintViewData(page.PrintView!);
+            if (acceptance != null)
+            {
+                ViewBag.ContractIsElectronicallySigned = true;
+                ViewBag.ContractSignerFullName = acceptance.SignerFullName;
+                ViewBag.ContractSignatureDataUrl = acceptance.SignatureDataUrl;
+                ViewBag.ContractAcceptedAtUtc = acceptance.AcceptedAtUtc;
+                // Show the signed snapshot body when available.
+                ViewBag.ContractBodyHtml = acceptance.ContractBodyHtmlSnapshot;
+                ViewBag.ContractTitle = acceptance.ContractTitle;
+                ViewBag.ContractDate = acceptance.AcceptedAtUtc;
+            }
+            else
+            {
+                ViewBag.ContractIsElectronicallySigned = false;
+            }
+
             return View(page.Client);
         }
 

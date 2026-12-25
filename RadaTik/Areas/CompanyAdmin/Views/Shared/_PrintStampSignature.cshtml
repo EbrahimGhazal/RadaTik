@@ -1,0 +1,93 @@
+@{
+    var stampPath = ViewBag.StampImagePath as string;
+    var signaturePath = ViewBag.SignatureImagePath as string;
+    if (ViewBag.DocumentChrome is RadaTik.Services.Documents.CompanyDocumentChrome chrome)
+    {
+        stampPath ??= chrome.StampImagePath;
+        signaturePath ??= chrome.SignatureImagePath;
+    }
+    var hasStamp = !string.IsNullOrWhiteSpace(stampPath);
+    var hasSignature = !string.IsNullOrWhiteSpace(signaturePath);
+    var hasAny = hasStamp || hasSignature;
+    var uid = "pss-" + Guid.NewGuid().ToString("N")[..8];
+}
+<style>
+    .print-stamp-sig-toolbar { margin: 12px 0; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-family: Tahoma, sans-serif; font-size: 0.9rem; }
+    .print-stamp-sig-toolbar label { cursor: pointer; user-select: none; }
+    .print-stamp-sig-block { display: none; margin-top: 28px; padding-top: 16px; border-top: 1px dashed #cbd5e1; }
+    .print-stamp-sig-block.is-visible { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+    .print-stamp-sig-item { text-align: center; min-width: 140px; }
+    .print-stamp-sig-item img { max-height: 90px; max-width: 160px; object-fit: contain; display: block; margin: 0 auto 6px; }
+    .print-stamp-sig-item .caption { font-size: 0.8rem; color: #64748b; }
+    @@media print {
+        .print-stamp-sig-toolbar { display: none !important; }
+        .print-stamp-sig-block:not(.is-visible) { display: none !important; }
+        .print-stamp-sig-block.is-visible { display: flex !important; page-break-inside: avoid; }
+    }
+</style>
+<div class="print-stamp-sig-toolbar no-print" id="@(uid)-toolbar">
+    @if (hasAny)
+    {
+        <label>
+            <input type="checkbox" id="@(uid)-toggle" />
+            إضافة ختم وتوقيع؟
+        </label>
+        <span class="text-muted" style="margin-right:8px;font-size:0.8rem;">(اختياري — يظهر في الطباعة فقط عند التفعيل)</span>
+    }
+    else
+    {
+        <span class="text-muted">لا يوجد ختم/توقيع محفوظ. ارفعها من «هوية المستندات» ثم أعد فتح الطباعة.</span>
+    }
+</div>
+@if (hasAny)
+{
+    <div class="print-stamp-sig-block" id="@(uid)-block" aria-hidden="true">
+        @if (hasStamp)
+        {
+            <div class="print-stamp-sig-item">
+                <img src="@stampPath" alt="ختم الشركة" />
+                <div class="caption">ختم الشركة</div>
+            </div>
+        }
+        @if (hasSignature)
+        {
+            <div class="print-stamp-sig-item">
+                <img src="@signaturePath" alt="توقيع الشركة" />
+                <div class="caption">التوقيع</div>
+            </div>
+        }
+    </div>
+    <script>
+        (function () {
+            var toggle = document.getElementById('@(uid)-toggle');
+            var block = document.getElementById('@(uid)-block');
+            function sync() {
+                if (!toggle || !block) return;
+                var on = !!toggle.checked;
+                block.classList.toggle('is-visible', on);
+                block.setAttribute('aria-hidden', on ? 'false' : 'true');
+            }
+            if (toggle) toggle.addEventListener('change', sync);
+            sync();
+            document.querySelectorAll('[data-print-page]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    if (button.getAttribute('data-print-page') === 'close') window.close();
+                    else window.print();
+                });
+            });
+        })();
+    </script>
+}
+@if (!hasAny)
+{
+    <script>
+        (function () {
+            document.querySelectorAll('[data-print-page]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    if (button.getAttribute('data-print-page') === 'close') window.close();
+                    else window.print();
+                });
+            });
+        })();
+    </script>
+}

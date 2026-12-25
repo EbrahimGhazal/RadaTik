@@ -49,6 +49,14 @@
             </div>
 
             <div class="form-group mb-3">
+                <div class="form-check">
+                    <input asp-for="UseApiSsl" class="form-check-input" id="useApiSslEdit" />
+                    <label asp-for="UseApiSsl" class="form-check-label">اتصال API-SSL مشفّر (المنفذ 8729)</label>
+                </div>
+                <small class="text-muted">يشفر قناة الإدارة فقط. كلمات مرور المشتركين تبقى كما هي على الراوتر. فعّل api-ssl ثم احفظ؛ المنفذ 8728 يتحول إلى 8729.</small>
+            </div>
+
+            <div class="form-group mb-3">
                 <label asp-for="User" class="control-label">اسم المستخدم</label>
                 <input asp-for="User" class="form-control" />
                 <span asp-validation-for="User" class="text-danger"></span>
@@ -56,7 +64,7 @@
 
             <div class="form-group mb-3">
                 <label asp-for="Pass" class="control-label">كلمة المرور</label>
-                <input asp-for="Pass" type="password" class="form-control" />
+                <input type="password" name="Pass" id="Pass" class="form-control" value="" autocomplete="new-password" />
                 <small class="text-muted">اتركه فارغًا إذا لم ترد تغيير كلمة المرور</small>
                 <span asp-validation-for="Pass" class="text-danger"></span>
             </div>
@@ -91,7 +99,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">آخر تحديث</label>
-                        <input type="text" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd HH:mm")" readonly />
+                        <input type="text" class="form-control" value="@AppClock.Now.ToString("yyyy-MM-dd HH:mm")" readonly />
                     </div>
                 </div>
             </div>
@@ -124,6 +132,13 @@
         document.addEventListener('DOMContentLoaded', function() {
             const form = document.querySelector('form');
             const passwordInput = document.querySelector('#Pass');
+
+            document.getElementById('useApiSslEdit')?.addEventListener('change', function () {
+                const port = document.getElementById('Port');
+                if (!port) return;
+                if (this.checked && port.value === '8728') port.value = '8729';
+                if (!this.checked && port.value === '8729') port.value = '8728';
+            });
 
             form.addEventListener('submit', function(e) {
                 if (passwordInput.value === '') {

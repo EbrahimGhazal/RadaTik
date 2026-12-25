@@ -3,7 +3,10 @@ namespace RadaTik.Navigation;
 public enum CompanySidebarRole
 {
     Admin,
-    Employee
+    Employee,
+    SystemAdmin,
+    CollectionPoint,
+    Client
 }
 
 [Flags]
@@ -21,7 +24,11 @@ public sealed class SidebarNavViewModel
     public bool ShowEmptyWorkHint { get; init; }
     /// <summary>true إذا لم تكتمل تهيئة إعدادات الشركة بعد.</summary>
     public bool CompanySettingsSetupIncomplete { get; init; }
-    public string CompanySettingsSetupUrl { get; init; } = "/networkManager/companySettings/setup";
+    /// <summary>خطوات أساسية ناقصة في معالج الإطلاق.</summary>
+    public bool LaunchWizardRequiredIncomplete { get; init; }
+    /// <summary>يمكن متابعة خطوات موصى بها/اختيارية بعد اكتمال الأساسي.</summary>
+    public bool LaunchWizardContinueAvailable { get; init; }
+    public string CompanySettingsSetupUrl { get; init; } = "/networkManager/launch";
     public int PendingCompanySettingsApprovalsCount { get; init; }
 }
 
@@ -55,6 +62,7 @@ public sealed class SidebarEntryVm
 
 public sealed class SidebarLinkVm
 {
+    public string? Key { get; init; }
     public required string Title { get; init; }
     public required string Href { get; init; }
     public required string IconClass { get; init; }
@@ -65,6 +73,27 @@ public sealed class SidebarLinkVm
     public int? BadgeCount { get; init; }
     public string? Hint { get; init; }
     public string? ExtraCssClass { get; init; }
+    public IReadOnlyList<string> SearchAliases { get; init; } = [];
+}
+
+/// <summary>عنصر بحث تنقّل داخل دور المستخدم الحالي (قابل لإعادة الاستخدام لكل الأدوار).</summary>
+public sealed class RoleNavSearchItem
+{
+    public required string Id { get; init; }
+    public required string Title { get; init; }
+    public required string Href { get; init; }
+    public required string IconClass { get; init; }
+    public string? Section { get; init; }
+    public string? Hint { get; init; }
+    public IReadOnlyList<string> Keywords { get; init; } = [];
+    /// <summary>nav = قائمة · deep = رابط عميق · page = محتوى صفحة (يُكمَّل من المتصفح).</summary>
+    public string Kind { get; init; } = "nav";
+}
+
+public sealed class RoleNavSearchViewModel
+{
+    public required CompanySidebarRole Role { get; init; }
+    public required IReadOnlyList<RoleNavSearchItem> Items { get; init; }
 }
 
 /// <summary>تعريف ثابت في الكتالوج قبل التصفية وحل الروابط.</summary>
@@ -125,6 +154,7 @@ public sealed class NavLinkDef
     public string? BadgeDomId { get; init; }
     public bool UsePendingApprovalsBadge { get; init; }
     public bool UseCompanySettingsApprovalsBadge { get; init; }
+    public bool UseJoinRequestsBadge { get; init; }
     public string? Hint { get; init; }
     public string? ExtraCssClass { get; init; }
 
@@ -152,11 +182,18 @@ public sealed class NavBuildContext
     public bool CanMoneyDiary { get; init; }
     public bool CanPayroll { get; init; }
     public bool CanErp { get; init; }
+    public bool CanMikroTikProgramming { get; init; }
 
     public bool IsNetworkAdmin { get; init; }
     public int PendingEmployeeApprovalsCount { get; init; }
     public int PendingCompanySettingsApprovalsCount { get; init; }
     public bool CompanySettingsSetupIncomplete { get; init; }
+    public bool LaunchWizardRequiredIncomplete { get; init; }
+    public bool LaunchWizardContinueAvailable { get; init; }
+
+    public int PendingJoinRequestsCount { get; init; }
+    public bool HasComplaintContacts { get; init; }
+    public bool HasSocialLinks { get; init; }
 
     public bool HasCompanyBooks => CanWarehouse || CanMoneyDiary || CanPayroll;
     public bool HasInfrastructure => CanNetworks || CanProfiles || CanMikroTik || CanSectors || CanReceivers;

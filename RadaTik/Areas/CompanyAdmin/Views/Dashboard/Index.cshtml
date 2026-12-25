@@ -19,113 +19,695 @@
 
     int expiredSubscriptions = ViewBag.ExpiredSubscriptions ?? 0;
     int expiringInWeek = ViewBag.ExpiringInWeek ?? 0;
+    int overdueMaintenanceCount = ViewBag.OverdueMaintenanceCount ?? 0;
+    int unassignedMaintenanceCount = ViewBag.UnassignedMaintenanceCount ?? 0;
+    int overdueInstallationCount = ViewBag.OverdueInstallationCount ?? 0;
+    int pendingRequests = ViewBag.PendingRequests ?? 0;
+    int pendingEmployeeApprovals = ViewBag.PendingEmployeeApprovals ?? 0;
+    int pendingRenewalRequests = ViewBag.PendingRenewalRequests ?? 0;
+    int pendingClientTopUps = ViewBag.PendingClientTopUps ?? 0;
+    int fieldOpsAttention = overdueMaintenanceCount + unassignedMaintenanceCount + overdueInstallationCount
+        + pendingRequests + pendingEmployeeApprovals + pendingRenewalRequests + pendingClientTopUps;
 
-    var recentClients = ViewBag.RecentClients as IEnumerable<CompanyAdminDashboardRecentClient> ?? Enumerable.Empty<CompanyAdminDashboardRecentClient>();
-    var profileStats = ViewBag.ProfileStats as IEnumerable<CompanyAdminDashboardProfileStat> ?? Enumerable.Empty<CompanyAdminDashboardProfileStat>();
+    var recentClients = (ViewBag.RecentClients as IEnumerable<CompanyAdminDashboardRecentClient> ?? Enumerable.Empty<CompanyAdminDashboardRecentClient>()).ToList();
+    var planUsage = ViewBag.PlanUsage as RadaTik.Domain.Dashboard.PlanUsageFlow;
     int newClientsThisMonth = ViewBag.NewClientsThisMonth ?? 0;
     double clientsChangePercent = ViewBag.ClientsChangePercent ?? 0.0;
     var activeRate = totalClients > 0 ? (int)Math.Round(activeClients * 100.0 / totalClients) : 0;
+    bool hasNowItems = fieldOpsAttention > 0 || expiredSubscriptions > 0 || expiringInWeek > 0;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/dashboard-live-connection.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/nm-dashboard-org.css" asp-append-version="true" />
 }
 
 <div class="operational-page company-dashboard-page">
     @{
         ViewBag.OperationalHeroIcon = "fas fa-gauge-high";
-        ViewBag.OperationalHeroSubtitle = "نظرة عامة على الشبكة والمشتركين والبنية التحتية";
+        ViewBag.OperationalHeroSubtitle = "ما يحتاج تدخلاً الآن، ثم الشبكة والتحليل";
         ViewBag.OperationalHeroTheme = "dashboard";
     }
     <partial name="_OperationalSysHero" />
 
-    <nav class="nm-quick-actions" aria-label="إجراءات سريعة">
-        <a class="nm-quick-action nm-quick-action--primary" asp-route="networkManager-operations-hub">
-            <i class="fas fa-bolt" aria-hidden="true"></i>
-            <span>مركز العمليات</span>
-        </a>
-        <a class="nm-quick-action" asp-route="networkManager-new-subscriber-wizard" asp-route-action="Index" asp-route-id="">
-            <i class="fas fa-user-plus" aria-hidden="true"></i>
-            <span>مشترك جديد</span>
-        </a>
-        <a class="nm-quick-action" asp-route="networkManager-wallet-index">
-            <i class="fas fa-wallet" aria-hidden="true"></i>
-            <span>المحفظة</span>
-        </a>
-        <a class="nm-quick-action" asp-route="networkManager-reports" asp-route-action="Index" asp-route-id="">
-            <i class="fas fa-chart-pie" aria-hidden="true"></i>
-            <span>التقارير</span>
-        </a>
-        <a class="nm-quick-action" asp-route="networkManager-clients" asp-route-action="Index" asp-route-id="">
-            <i class="fas fa-users" aria-hidden="true"></i>
-            <span>العملاء</span>
-        </a>
+    <nav class="nm-layer-nav" aria-label="أقسام اللوحة">
+        <a href="#nm-layer-now">الآن</a>
+        <a href="#nm-layer-network">الشبكة</a>
+        <a href="#nm-layer-analysis">التحليل</a>
     </nav>
 
-@if (ViewBag.OnboardingChecklist is OnboardingChecklistViewModel onboardingChecklist)
-{
-    <partial name="_OnboardingChecklist" model="onboardingChecklist" />
-}
-
-<section class="nm-kpi-bento" aria-label="مؤشرات الشبكة">
-    <article class="nm-kpi-card nm-kpi-card--featured">
-        <div class="nm-kpi-card__head">
-            <span class="nm-kpi-card__icon"><i class="fas fa-users" aria-hidden="true"></i></span>
-            <span class="nm-kpi-card__badge">@activeRate% نشط</span>
+    <section class="nm-layer" id="nm-layer-now" aria-label="ما يحتاج تدخلاً الآن">
+        <header class="nm-layer__head">
+            <div>
+                <span class="nm-layer__kicker">الآن</span>
+                <h2 class="nm-layer__title">ما يحتاج تدخلاً الآن</h2>
+            </div>
+            <p class="nm-layer__hint">الأرقام الحمراء والصفراء تفتح القائمة مباشرة.</p>
+        </header>
+        <div class="nm-now-strip">
+            <button type="button" class="nm-now-card nm-now-card--ok" data-live-filter="connected" title="عرض المشتركين المتصلين">
+                <i class="fas fa-wifi" aria-hidden="true"></i>
+                <strong id="nmNowConnected">—</strong>
+                <span>متصل الآن</span>
+            </button>
+            <button type="button" class="nm-now-card nm-now-card--warn" data-live-filter="disconnected" title="عرض المشتركين غير المتصلين">
+                <i class="fas fa-unlink" aria-hidden="true"></i>
+                <strong id="nmNowDisconnected">—</strong>
+                <span>غير متصل</span>
+            </button>
+            @if (expiredSubscriptions > 0)
+            {
+                <a class="nm-now-card nm-now-card--alert nm-sub-pill--link"
+                   asp-route="networkManager-clients" asp-route-action="ExpiredAccounts" asp-route-id=""
+                   title="عرض الاشتراكات المنتهية">
+                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+                    <strong>@expiredSubscriptions</strong>
+                    <span>اشتراكات منتهية</span>
+                </a>
+            }
+            @if (expiringInWeek > 0)
+            {
+                <a class="nm-now-card nm-now-card--warn nm-sub-pill--link"
+                   asp-route="networkManager-clients" asp-route-action="ExpiringIn7Days" asp-route-id=""
+                   title="عرض الاشتراكات التي تنتهي خلال 7 أيام">
+                    <i class="fas fa-hourglass-half" aria-hidden="true"></i>
+                    <strong>@expiringInWeek</strong>
+                    <span>تنتهي خلال 7 أيام</span>
+                </a>
+            }
+            @if (overdueInstallationCount > 0)
+            {
+                <a class="nm-now-card nm-now-card--alert"
+                   asp-route="networkManager-clients" asp-route-action="Index" asp-route-id="" asp-route-status="overdueInstallation"
+                   title="عرض التركيبات المتأخرة">
+                    <i class="fas fa-tools" aria-hidden="true"></i>
+                    <strong>@overdueInstallationCount</strong>
+                    <span>تركيبات متأخرة</span>
+                </a>
+            }
+            @if (unassignedMaintenanceCount > 0)
+            {
+                <a class="nm-now-card nm-now-card--alert"
+                   asp-route="networkManager-requestsManagement" asp-route-action="MaintenanceRequests" asp-route-queue="unassigned"
+                   title="صيانة بلا موظف مسند">
+                    <i class="fas fa-user-slash" aria-hidden="true"></i>
+                    <strong>@unassignedMaintenanceCount</strong>
+                    <span>صيانة غير مسندة</span>
+                </a>
+            }
+            @if (overdueMaintenanceCount > 0)
+            {
+                <a class="nm-now-card nm-now-card--alert"
+                   asp-route="networkManager-requestsManagement" asp-route-action="MaintenanceRequests" asp-route-queue="overdue"
+                   title="صيانة متأخرة على الشبكة">
+                    <i class="fas fa-clock" aria-hidden="true"></i>
+                    <strong>@overdueMaintenanceCount</strong>
+                    <span>صيانة متأخرة</span>
+                </a>
+            }
+            @if (pendingRequests > 0)
+            {
+                <a class="nm-now-card nm-now-card--warn"
+                   asp-route="networkManager-requestsManagement" asp-route-action="Index" asp-route-id=""
+                   title="عرض الطلبات المعلقة">
+                    <i class="fas fa-inbox" aria-hidden="true"></i>
+                    <strong>@pendingRequests</strong>
+                    <span>طلبات معلّقة</span>
+                </a>
+            }
+            @if (pendingEmployeeApprovals > 0)
+            {
+                <a class="nm-now-card nm-now-card--warn"
+                   asp-route="networkManager-employee-approvals" asp-route-action="Index" asp-route-id=""
+                   title="عرض موافقات الموظفين">
+                    <i class="fas fa-user-check" aria-hidden="true"></i>
+                    <strong>@pendingEmployeeApprovals</strong>
+                    <span>موافقات موظفين</span>
+                </a>
+            }
+            @if (pendingRenewalRequests > 0)
+            {
+                <a class="nm-now-card nm-now-card--warn"
+                   asp-route="networkManager-renewalRequests" asp-route-action="Index" asp-route-id=""
+                   title="عرض طلبات تجديد نقاط التحصيل">
+                    <i class="fas fa-cash-register" aria-hidden="true"></i>
+                    <strong>@pendingRenewalRequests</strong>
+                    <span>تجديد نقاط</span>
+                </a>
+            }
+            @if (pendingClientTopUps > 0)
+            {
+                <a class="nm-now-card nm-now-card--warn"
+                   asp-route="networkManager-client-wallet-topups" asp-route-action="Index" asp-route-id=""
+                   title="عرض طلبات تغذية الرصيد">
+                    <i class="fas fa-wallet" aria-hidden="true"></i>
+                    <strong>@pendingClientTopUps</strong>
+                    <span>تغذية رصيد</span>
+                </a>
+            }
         </div>
-        <div class="nm-kpi-card__value">@totalClients</div>
-        <div class="nm-kpi-card__label">إجمالي العملاء</div>
-        <div class="nm-kpi-card__meta">@activeClients نشط · @inactiveClients غير نشط</div>
-    </article>
+        @if (!hasNowItems)
+        {
+            <p class="nm-now-empty mt-2 mb-0">لا توجد اشتراكات أو مهام ميدانية معلّقة. راقب الاتصال الحي أدناه.</p>
+        }
+        <nav class="nm-quick-actions nm-now-actions" aria-label="إجراءات الآن">
+            <a class="nm-quick-action nm-quick-action--primary" asp-route="networkManager-new-subscriber-wizard" asp-route-action="Index" asp-route-id="">
+                <i class="fas fa-user-plus" aria-hidden="true"></i>
+                <span>مشترك جديد</span>
+            </a>
+            <a class="nm-quick-action" asp-route="networkManager-operations-hub">
+                <i class="fas fa-bolt" aria-hidden="true"></i>
+                <span>مركز العمليات</span>
+            </a>
+        </nav>
+        @if (ViewBag.OnboardingChecklist is OnboardingChecklistViewModel onboardingChecklist)
+        {
+            <partial name="_OnboardingChecklist" model="onboardingChecklist" />
+        }
+    </section>
 
-    <div class="nm-kpi-cluster">
-        <article class="nm-kpi-card">
-            <span class="nm-kpi-card__icon tone-success"><i class="fas fa-server" aria-hidden="true"></i></span>
-            <div class="nm-kpi-card__value">@totalServers</div>
-            <div class="nm-kpi-card__label">الخوادم</div>
-            <div class="nm-kpi-card__meta">@activeServers نشطة</div>
-        </article>
-        <article class="nm-kpi-card">
-            <span class="nm-kpi-card__icon tone-accent"><i class="fas fa-broadcast-tower" aria-hidden="true"></i></span>
-            <div class="nm-kpi-card__value">@totalSectors</div>
-            <div class="nm-kpi-card__label">المرسلات</div>
-            <div class="nm-kpi-card__meta">@activeSectors نشطة</div>
-        </article>
-        <article class="nm-kpi-card">
-            <span class="nm-kpi-card__icon tone-violet"><i class="fas fa-satellite-dish" aria-hidden="true"></i></span>
-            <div class="nm-kpi-card__value">@totalReceivers</div>
-            <div class="nm-kpi-card__label">المستقبلات</div>
-            <div class="nm-kpi-card__meta">@activeReceivers نشطة</div>
-        </article>
+    <section class="nm-layer" id="nm-layer-network" aria-label="الشبكة">
+        <header class="nm-layer__head">
+            <div>
+                <span class="nm-layer__kicker">الشبكة</span>
+                <h2 class="nm-layer__title">البنية والاتصال</h2>
+            </div>
+        </header>
+        <section class="nm-kpi-bento" aria-label="مؤشرات الشبكة">
+            <a class="nm-kpi-card nm-kpi-card--featured nm-kpi-card--link"
+               asp-route="networkManager-clients" asp-route-action="Index" asp-route-id=""
+               title="عرض جميع العملاء">
+                <div class="nm-kpi-card__head">
+                    <span class="nm-kpi-card__icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+                    <span class="nm-kpi-card__badge">@activeRate% نشط</span>
+                </div>
+                <div class="nm-kpi-card__value">@totalClients</div>
+                <div class="nm-kpi-card__label">إجمالي العملاء</div>
+                <div class="nm-kpi-card__meta">@activeClients نشط · @inactiveClients غير نشط</div>
+            </a>
+
+            <div class="nm-kpi-cluster">
+                <a class="nm-kpi-card nm-kpi-card--link"
+                   asp-route="networkManager-mikrotikservers" asp-route-action="Index" asp-route-id=""
+                   title="عرض الخوادم">
+                    <span class="nm-kpi-card__icon tone-success"><i class="fas fa-server" aria-hidden="true"></i></span>
+                    <div class="nm-kpi-card__value">@totalServers</div>
+                    <div class="nm-kpi-card__label">الخوادم</div>
+                    <div class="nm-kpi-card__meta">@activeServers نشطة</div>
+                </a>
+                <a class="nm-kpi-card nm-kpi-card--link"
+                   asp-route="networkManager-sector" asp-route-action="Index" asp-route-id=""
+                   title="عرض المرسلات">
+                    <span class="nm-kpi-card__icon tone-accent"><i class="fas fa-broadcast-tower" aria-hidden="true"></i></span>
+                    <div class="nm-kpi-card__value">@totalSectors</div>
+                    <div class="nm-kpi-card__label">المرسلات</div>
+                    <div class="nm-kpi-card__meta">@activeSectors نشطة</div>
+                </a>
+                <a class="nm-kpi-card nm-kpi-card--link"
+                   asp-route="networkManager-receiver" asp-route-action="Index" asp-route-id=""
+                   title="عرض المستقبلات">
+                    <span class="nm-kpi-card__icon tone-violet"><i class="fas fa-satellite-dish" aria-hidden="true"></i></span>
+                    <div class="nm-kpi-card__value">@totalReceivers</div>
+                    <div class="nm-kpi-card__label">المستقبلات</div>
+                    <div class="nm-kpi-card__meta">@activeReceivers نشطة</div>
+                </a>
+            </div>
+        </section>
+
+<section class="nm-live-conn" aria-label="حالة الاتصال الحية" id="nmLiveConnectionSection">
+    <header class="nm-live-conn__head">
+        <div>
+            <h2 class="nm-section__title mb-0">
+                <i class="fas fa-wifi" aria-hidden="true"></i>
+                حالة الاتصال الحية
+            </h2>
+        </div>
+        <div class="nm-live-conn__head-actions">
+            <span class="nm-live-conn__badge" id="nmLiveConnBadge">
+                <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
+                جاري التحديث…
+            </span>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="nmLiveConnRefreshBtn" title="تحديث الآن">
+                <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                تحديث
+            </button>
+        </div>
+    </header>
+
+    <div class="nm-live-conn__kpis" id="nmLiveConnKpis">
+        <button type="button" class="nm-live-kpi nm-live-kpi--total nm-live-kpi--link" data-live-filter="all" title="عرض كل المشتركين">
+            <span class="nm-live-kpi__label">الإجمالي</span>
+            <strong class="nm-live-kpi__value" id="nmLiveKpiTotal">—</strong>
+        </button>
+        <button type="button" class="nm-live-kpi nm-live-kpi--off nm-live-kpi--link" data-live-filter="inactive" title="عرض المشتركين المعطّلين (انتهى الاشتراك ولم يُجدَّد)">
+            <span class="nm-live-kpi__label">معطل</span>
+            <strong class="nm-live-kpi__value" id="nmLiveKpiInactive">—</strong>
+            <span class="nm-live-kpi__meta" id="nmLiveKpiInactivePct"></span>
+        </button>
     </div>
-</section>
 
-<section class="nm-subscription-strip" aria-label="حالة الاشتراكات">
-    <article class="nm-sub-pill @(expiredSubscriptions > 0 ? "nm-sub-pill--alert" : "")">
-        <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
-        <div>
-            <strong>@expiredSubscriptions</strong>
-            <span>اشتراكات منتهية</span>
+    <details class="nm-live-charts-fold nm-live-details-fold" id="nmLiveDetailsFold">
+        <summary>عرض مدة الانقطاع وتحديث السيرفرات</summary>
+        <div class="nm-offline-duration" id="nmOfflineDuration" aria-label="مدة الانقطاع">
+            <div class="nm-offline-duration__head">
+                <div>
+                    <h3 class="nm-offline-duration__title">
+                        <i class="fas fa-hourglass-half" aria-hidden="true"></i>
+                        غير متصل منذ
+                    </h3>
+                    <p class="nm-offline-duration__hint">حسب آخر ظهور حيّ على الراوتر — انقر لفتح القائمة</p>
+                </div>
+                <div class="nm-offline-duration__custom" title="مدة مخصصة بالأيام">
+                    <label class="visually-hidden" for="nmOfflineCustomDays">أيام مخصصة</label>
+                    <input type="number" id="nmOfflineCustomDays" min="1" max="365" step="1" value="5" inputmode="numeric" />
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="nmOfflineCustomBtn">
+                        مخصص
+                    </button>
+                </div>
+            </div>
+            <div class="nm-offline-duration__kpis">
+                <button type="button" class="nm-offline-chip nm-offline-chip--d1" data-live-filter="offline1" title="غير متصل أكثر من يوم">
+                    <span class="nm-offline-chip__label">أكثر من يوم</span>
+                    <strong class="nm-offline-chip__value" id="nmOfflineOver1">—</strong>
+                </button>
+                <button type="button" class="nm-offline-chip nm-offline-chip--d2" data-live-filter="offline2" title="غير متصل أكثر من يومين">
+                    <span class="nm-offline-chip__label">أكثر من يومين</span>
+                    <strong class="nm-offline-chip__value" id="nmOfflineOver2">—</strong>
+                </button>
+                <button type="button" class="nm-offline-chip nm-offline-chip--d3" data-live-filter="offline3" title="غير متصل أكثر من 3 أيام">
+                    <span class="nm-offline-chip__label">أكثر من 3 أيام</span>
+                    <strong class="nm-offline-chip__value" id="nmOfflineOver3">—</strong>
+                </button>
+                <button type="button" class="nm-offline-chip nm-offline-chip--unk" data-live-filter="offlineUnknown" title="غير متصل ولم يُرصد آخر ظهور بعد">
+                    <span class="nm-offline-chip__label">لم يُرصد بعد</span>
+                    <strong class="nm-offline-chip__value" id="nmOfflineUnknown">—</strong>
+                </button>
+            </div>
         </div>
-    </article>
-    <article class="nm-sub-pill @(expiringInWeek > 0 ? "nm-sub-pill--warn" : "")">
-        <i class="fas fa-hourglass-half" aria-hidden="true"></i>
-        <div>
-            <strong>@expiringInWeek</strong>
-            <span>تنتهي خلال 7 أيام</span>
-        </div>
-    </article>
-    <article class="nm-sub-pill nm-sub-pill--growth">
-        <i class="fas fa-chart-line" aria-hidden="true"></i>
-        <div>
-            <strong>@newClientsThisMonth</strong>
-            <span>عملاء جدد هذا الشهر (@clientsChangePercent%)</span>
-        </div>
-    </article>
-</section>
 
-<partial name="_CompanyBusinessSummary" />
+        <form id="nmLiveServerRefreshForm" hidden>
+            @Html.AntiForgeryToken()
+        </form>
+        <div class="nm-live-server-list" id="nmLiveServerList" aria-live="polite"></div>
+    </details>
+
+    <details class="nm-live-charts-fold" id="nmLiveChartsFold">
+        <summary>عرض مخططات الاتصال حسب الشبكة والسيرفر</summary>
+        <div class="nm-live-conn__charts">
+            <div class="card nm-panel nm-live-conn__panel">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i class="fas fa-chart-pie nm-panel__icon" aria-hidden="true"></i>
+                        توزيع الاتصال الكلي
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="nm-live-donut-wrap">
+                        <canvas id="nmChartLiveDonut" aria-label="مخطط دائرة للاتصال الكلي"></canvas>
+                        <div class="nm-live-donut-center" id="nmLiveDonutCenter">
+                            <strong id="nmLiveDonutTotal">—</strong>
+                            <span>مشترك</span>
+                        </div>
+                    </div>
+                    <div class="nm-live-legend" id="nmLiveDonutLegend"></div>
+                </div>
+            </div>
+
+            <div class="card nm-panel nm-live-conn__panel">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i class="fas fa-chart-bar nm-panel__icon nm-panel__icon--success" aria-hidden="true"></i>
+                        الاتصال حسب السيرفر
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="nm-live-bar-wrap" id="nmLiveBarWrap">
+                        <canvas id="nmChartLiveServers" aria-label="مخطط أعمدة للاتصال حسب السيرفر"></canvas>
+                    </div>
+                    <div class="empty-mini d-none" id="nmLiveServersEmpty">
+                        <i class="fas fa-info-circle text-muted"></i>
+                        <span>لا توجد سيرفرات نشطة لعرضها</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </details>
+</section>
+    </section>
+
+    <section class="nm-layer" id="nm-layer-analysis" aria-label="التحليل">
+        <header class="nm-layer__head">
+            <div>
+                <span class="nm-layer__kicker">التحليل</span>
+                <h2 class="nm-layer__title">الباقات والنمو والتغطية</h2>
+            </div>
+        </header>
+
+        <section class="nm-subscription-strip" aria-label="نمو الاشتراكات">
+            <a class="nm-sub-pill nm-sub-pill--link nm-sub-pill--growth"
+               asp-route="networkManager-clients" asp-route-action="Index" asp-route-id="" asp-route-status="newThisMonth"
+               title="عرض العملاء الجدد هذا الشهر">
+                <i class="fas fa-chart-line" aria-hidden="true"></i>
+                <div>
+                    <strong>@newClientsThisMonth</strong>
+                    <span>عملاء جدد هذا الشهر (@clientsChangePercent%)</span>
+                </div>
+            </a>
+        </section>
 
 <section class="nm-section">
-    <header class="nm-section__head">
-        <h2 class="nm-section__title"><i class="fas fa-chart-area" aria-hidden="true"></i> التحليلات</h2>
-    </header>
+<div class="content-grid nm-analysis-plans">
+    <div class="card nm-panel nm-plan-flow-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fas fa-project-diagram nm-panel__icon nm-panel__icon--success" aria-hidden="true"></i>
+                أكثر الباقات استخداماً
+            </h3>
+            <div class="nm-flow__tools">
+                <details class="nm-flow__views-more">
+                    <summary>طرق عرض أخرى</summary>
+                    <div class="nm-flow__views-switch" role="group" aria-label="طريقة العرض">
+                        <button type="button" class="is-active" data-plan-view-mode="list" aria-pressed="true" title="قائمة مضغوطة">قائمة</button>
+                        <button type="button" data-plan-view-mode="chart" aria-pressed="false" title="نظرة واحدة: الإجماليات + كل الحزم">نظرة</button>
+                        <button type="button" data-plan-view-mode="orbit" aria-pressed="false" title="دائرة تفاعلية">دائرة</button>
+                    </div>
+                </details>
+                <div class="nm-flow__sort" role="group" aria-label="ترتيب الباقات">
+                    <button type="button" class="is-active" data-plan-sort="share" aria-pressed="true" title="حسب النسب">نسب</button>
+                    <button type="button" data-plan-sort="speed" aria-pressed="false" title="حسب السرعة">سرعة</button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            @if (planUsage?.Nodes.Count > 0)
+            {
+                var planNodes = planUsage.Nodes;
+                int planCount = planNodes.Count;
+                int planRadius = planCount <= 1
+                    ? 168
+                    : (int)Math.Max(168, Math.Min(230, Math.Ceiling(planCount * 172 / (2 * Math.PI))));
+                int planStage = planRadius * 2 + 168;
+                decimal totalSpeedMbps = planUsage.TotalSpeedMbps;
+                bool speedInGbps = totalSpeedMbps >= 1000m;
+                decimal speedDisplay = speedInGbps
+                    ? Math.Round(totalSpeedMbps / 1000m, totalSpeedMbps >= 10000m ? 1 : 2, MidpointRounding.AwayFromZero)
+                    : Math.Round(totalSpeedMbps, totalSpeedMbps >= 100m ? 0 : 1, MidpointRounding.AwayFromZero);
+                string speedValue = speedDisplay % 1 == 0
+                    ? speedDisplay.ToString("N0")
+                    : speedDisplay.ToString("0.##");
+                string speedUnit = speedInGbps ? "Gbps" : "Mbps";
+                string[] planColors = ["#0F766E", "#0d9488", "#d97706", "#7c3aed", "#e11d48", "#0D9488", "#65a30d", "#ea580c", "#4f46e5", "#db2777", "#0f766e", "#b45309"];
+                <div class="nm-flow is-view-list" style="--nm-count:@planCount; --nm-radius:@(planRadius)px; --nm-stage:@(planStage)px;" data-plan-view-root data-active-view="list">
+                    <div class="nm-flow__summary" title="المشتركون · مجموع (سرعة الباقة × عدد مشتركيها)">
+                        <div class="nm-flow__chip">
+                            <strong>@planUsage.TotalSubscribers.ToString("N0")</strong>
+                            <span>مشترك</span>
+                        </div>
+                        <div class="nm-flow__chip nm-flow__chip--speed">
+                            <strong>@speedValue <em>@speedUnit</em></strong>
+                            <span>مجموع السرعات</span>
+                        </div>
+                    </div>
+
+                    <div class="nm-flow__view nm-flow__view--chart" data-plan-view="chart" hidden>
+                        <div class="nm-flow__glance">
+                            <div class="nm-flow__chart-stage">
+                                <div class="nm-flow__chart-wrap">
+                                    <canvas id="nmPlanDoughnut" aria-label="توزيع الباقات"></canvas>
+                                </div>
+                                <div class="nm-flow__chart-center" aria-hidden="true">
+                                    <strong>@planUsage.TotalSubscribers.ToString("N0")</strong>
+                                    <span>مشترك</span>
+                                    <em dir="ltr">@speedValue @speedUnit</em>
+                                </div>
+                            </div>
+                            <div class="nm-flow__legend-board">
+                                <div class="nm-flow__legend-head" aria-hidden="true">
+                                    <span></span>
+                                    <span>الحزمة</span>
+                                    <span>مشترك</span>
+                                    <span>%</span>
+                                    <span>استهلاك</span>
+                                </div>
+                                <div class="nm-flow__legend" data-plan-rank="chart" role="list">
+                                    @for (var i = 0; i < planCount; i++)
+                                    {
+                                        var node = planNodes[i];
+                                        string color = planColors[i % planColors.Length];
+                                        string pct = node.PercentOfTotal % 1 == 0
+                                            ? node.PercentOfTotal.ToString("0")
+                                            : node.PercentOfTotal.ToString("0.#");
+                                        string fill = Math.Clamp(node.PercentOfTotal, 0m, 100m).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                        string shareAttr = node.PercentOfTotal.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                        string speedAttr = node.SpeedMbps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                        decimal nodeTotalMbps = node.SpeedMbps * node.Subscribers;
+                                        string consumeAttr = nodeTotalMbps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                        bool nodeSpeedGbps = nodeTotalMbps >= 1000m;
+                                        decimal nodeSpeedDisplay = nodeSpeedGbps
+                                            ? Math.Round(nodeTotalMbps / 1000m, nodeTotalMbps >= 10000m ? 1 : 2, MidpointRounding.AwayFromZero)
+                                            : Math.Round(nodeTotalMbps, nodeTotalMbps >= 100m ? 0 : 1, MidpointRounding.AwayFromZero);
+                                        string nodeSpeedValue = nodeSpeedDisplay % 1 == 0
+                                            ? nodeSpeedDisplay.ToString("N0")
+                                            : nodeSpeedDisplay.ToString("0.##");
+                                        string nodeSpeedUnit = nodeSpeedGbps ? "Gbps" : "Mbps";
+                                        <button type="button"
+                                                class="nm-flow__legend-item"
+                                                role="listitem"
+                                                style="--nm-color:@color; --nm-pct:@(fill)%;"
+                                                data-plan-key="@node.Key"
+                                                data-plan-color="@color"
+                                                data-share="@shareAttr"
+                                                data-speed="@speedAttr"
+                                                data-consume="@consumeAttr"
+                                                data-name="@node.Name"
+                                                data-subs="@node.Subscribers"
+                                                aria-expanded="false">
+                                            <span class="nm-flow__bar-fill" aria-hidden="true"></span>
+                                            <span class="nm-flow__swatch" aria-hidden="true"></span>
+                                            <span class="nm-flow__name">@node.Name</span>
+                                            <span class="nm-flow__count">@node.Subscribers.ToString("N0")</span>
+                                            <span class="nm-flow__pct">@pct%</span>
+                                            <span class="nm-flow__speed" dir="ltr">@nodeSpeedValue @nodeSpeedUnit</span>
+                                        </button>
+                                    }
+                                </div>
+                                @if (planCount > 5)
+                                {
+                                    <button type="button" class="nm-plans-more" data-plans-more aria-expanded="false">عرض كل الباقات (@planCount)</button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="nm-flow__view nm-flow__view--list" data-plan-view="list">
+                        <div class="nm-flow__rank" role="list" data-plan-rank="list">
+                            @for (var i = 0; i < planCount; i++)
+                            {
+                                var node = planNodes[i];
+                                string color = planColors[i % planColors.Length];
+                                string pct = node.PercentOfTotal % 1 == 0
+                                    ? node.PercentOfTotal.ToString("0")
+                                    : node.PercentOfTotal.ToString("0.#");
+                                string fill = Math.Clamp(node.PercentOfTotal, 0m, 100m).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                string shareAttr = node.PercentOfTotal.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                string speedAttr = node.SpeedMbps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                decimal nodeTotalMbps = node.SpeedMbps * node.Subscribers;
+                                string consumeAttr = nodeTotalMbps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                bool nodeSpeedGbps = nodeTotalMbps >= 1000m;
+                                decimal nodeSpeedDisplay = nodeSpeedGbps
+                                    ? Math.Round(nodeTotalMbps / 1000m, nodeTotalMbps >= 10000m ? 1 : 2, MidpointRounding.AwayFromZero)
+                                    : Math.Round(nodeTotalMbps, nodeTotalMbps >= 100m ? 0 : 1, MidpointRounding.AwayFromZero);
+                                string nodeSpeedValue = nodeSpeedDisplay % 1 == 0
+                                    ? nodeSpeedDisplay.ToString("N0")
+                                    : nodeSpeedDisplay.ToString("0.##");
+                                string nodeSpeedUnit = nodeSpeedGbps ? "Gbps" : "Mbps";
+                                <div class="nm-flow__branch" role="listitem" style="--nm-color:@color; --nm-pct:@(fill)%;" data-share="@shareAttr" data-speed="@speedAttr" data-consume="@consumeAttr" data-name="@node.Name">
+                                    <button type="button" class="nm-flow__node nm-flow__node--list" data-plan-key="@node.Key" data-plan-color="@color" aria-expanded="false" title="عرض أبراج الباقة">
+                                        <span class="nm-flow__bar-fill" aria-hidden="true"></span>
+                                        <span class="nm-flow__swatch" aria-hidden="true"></span>
+                                        <span class="nm-flow__name">@node.Name</span>
+                                        <span class="nm-flow__count">@node.Subscribers.ToString("N0")</span>
+                                        <span class="nm-flow__pct">@pct%</span>
+                                        <span class="nm-flow__speed" dir="ltr">@nodeSpeedValue @nodeSpeedUnit</span>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                        @if (planCount > 5)
+                        {
+                            <button type="button" class="nm-plans-more" data-plans-more aria-expanded="false">عرض كل الباقات (@planCount)</button>
+                        }
+                    </div>
+
+                    <div class="nm-flow__view nm-flow__view--orbit" data-plan-view="orbit" hidden>
+                        <div class="nm-flow__orbit-scroller">
+                            <div class="nm-flow__fit">
+                                <div class="nm-flow__stage" data-plan-rank="orbit">
+                                    <div class="nm-flow__ring" aria-hidden="true"></div>
+                                    <div class="nm-flow__root" aria-hidden="true">
+                                        <strong>@planUsage.TotalSubscribers.ToString("N0")</strong>
+                                        <span>مشترك</span>
+                                        <em dir="ltr">@speedValue @speedUnit</em>
+                                    </div>
+                                    @for (var i = 0; i < planCount; i++)
+                                    {
+                                        var node = planNodes[i];
+                                        string color = planColors[i % planColors.Length];
+                                        string pct = node.PercentOfTotal % 1 == 0
+                                            ? node.PercentOfTotal.ToString("0")
+                                            : node.PercentOfTotal.ToString("0.#");
+                                        string shareAttr = node.PercentOfTotal.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                        string speedAttr = node.SpeedMbps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                        decimal nodeTotalMbps = node.SpeedMbps * node.Subscribers;
+                                        string consumeAttr = nodeTotalMbps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                                        bool nodeSpeedGbps = nodeTotalMbps >= 1000m;
+                                        decimal nodeSpeedDisplay = nodeSpeedGbps
+                                            ? Math.Round(nodeTotalMbps / 1000m, nodeTotalMbps >= 10000m ? 1 : 2, MidpointRounding.AwayFromZero)
+                                            : Math.Round(nodeTotalMbps, nodeTotalMbps >= 100m ? 0 : 1, MidpointRounding.AwayFromZero);
+                                        string nodeSpeedValue = nodeSpeedDisplay % 1 == 0
+                                            ? nodeSpeedDisplay.ToString("N0")
+                                            : nodeSpeedDisplay.ToString("0.##");
+                                        string nodeSpeedUnit = nodeSpeedGbps ? "Gbps" : "Mbps";
+                                        <div class="nm-flow__branch nm-flow__branch--orbit" style="--nm-i:@i; --nm-color:@color;" data-share="@shareAttr" data-speed="@speedAttr" data-consume="@consumeAttr" data-name="@node.Name">
+                                            <button type="button" class="nm-flow__node nm-flow__node--orbit" data-plan-key="@node.Key" data-plan-color="@color" aria-expanded="false" title="@node.Name — @node.Subscribers مشترك">
+                                                <span class="nm-flow__name">@node.Name</span>
+                                                <span class="nm-flow__orbit-meta">
+                                                    <span class="nm-flow__count">@node.Subscribers.ToString("N0")</span>
+                                                    <span class="nm-flow__pct">@pct%</span>
+                                                </span>
+                                                <span class="nm-flow__speed" dir="ltr">@nodeSpeedValue @nodeSpeedUnit</span>
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="nm-flow__panel" id="nmPlanDetail" hidden>
+                    @foreach (var node in planUsage.Nodes)
+                    {
+                        int inactive = node.Subscribers - node.ActiveSubscribers;
+                        <article class="nm-flow__detail" data-plan-detail="@node.Key" hidden>
+                            <header class="nm-flow__detail-head">
+                                <h4>@node.Name</h4>
+                                <span>@node.PercentOfTotal.ToString("0.#")% من إجمالي المشتركين</span>
+                            </header>
+                            <dl class="nm-flow__facts">
+                                <div><dt>المشتركون</dt><dd>@node.Subscribers.ToString("N0")</dd></div>
+                                <div><dt>نشط</dt><dd>@node.ActiveSubscribers.ToString("N0")</dd></div>
+                                <div><dt>غير نشط</dt><dd>@inactive.ToString("N0")</dd></div>
+                                <div><dt>السرعة</dt><dd>@node.SpeedLabel</dd></div>
+                                <div><dt>السعر</dt><dd>@node.PriceLabel</dd></div>
+                                <div><dt>الفوترة</dt><dd>@node.BillingLabel</dd></div>
+                                @if (node.MergedProfileCount > 1)
+                                {
+                                    <div><dt>نسخ مدمجة</dt><dd>@node.MergedProfileCount</dd></div>
+                                }
+                            </dl>
+                            <h5>المشتركون على الأبراج</h5>
+                            <ul class="nm-flow__towers">
+                                @foreach (var tower in node.Towers)
+                                {
+                                    int towerShare = node.Subscribers > 0
+                                        ? (int)Math.Round(tower.Subscribers * 100.0 / node.Subscribers)
+                                        : 0;
+                                    <li>
+                                        @if (tower.SectorId is int sectorId)
+                                        {
+                                            <a asp-route="networkManager-sector" asp-route-action="Details" asp-route-id="@sectorId">@tower.Name</a>
+                                        }
+                                        else
+                                        {
+                                            <span>@tower.Name</span>
+                                        }
+                                        <span>@tower.Subscribers.ToString("N0") مشترك · @tower.ActiveSubscribers.ToString("N0") نشط · @towerShare%</span>
+                                    </li>
+                                }
+                            </ul>
+                        </article>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty-mini">
+                    <i class="fas fa-info-circle text-muted"></i>
+                    <span>لا توجد بيانات للباقات حالياً</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card nm-panel nm-recent-clients-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fas fa-user-clock nm-panel__icon" aria-hidden="true"></i>
+                آخر العملاء المضافين
+            </h3>
+        </div>
+        <div class="card-body">
+                @if (recentClients.Count > 0)
+            {
+                <div class="requests-list">
+                    @foreach (var c in recentClients)
+                    {
+                        var avatarSource = (c.Name ?? c.UserName)?.Trim();
+                        var avatarLetter = string.IsNullOrWhiteSpace(avatarSource) ? "?" : avatarSource[..1].ToUpperInvariant();
+                        <a class="request-item request-item--link"
+                           asp-route="networkManager-clients" asp-route-action="Details" asp-route-id="@c.Id"
+                           title="تفاصيل العميل">
+                            <div class="request-avatar">
+                                @avatarLetter
+                            </div>
+                            <div class="request-info">
+                                <div class="request-client">@c.Name (@c.UserName)</div>
+                                <div class="request-type text-muted">
+                                    أضيف في @c.CreatedDate.ToString("yyyy/MM/dd HH:mm")
+                                </div>
+                            </div>
+                            <div class="request-time">
+                                @(c.IsActive ? "نشط" : "غير نشط")
+                            </div>
+                        </a>
+                    }
+                </div>
+                @if (recentClients.Count > 3)
+                {
+                    <button type="button" class="nm-recent-more" data-recent-more aria-expanded="false">عرض بقية العملاء</button>
+                }
+            }
+            else
+            {
+                <div class="empty-mini">
+                    <i class="fas fa-info-circle text-muted"></i>
+                    <span>لا يوجد عملاء مضافون مؤخراً</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+</section>
+
+<section class="nm-section">
+    <details class="nm-live-charts-fold nm-map-fold" id="nmMapFold">
+        <summary>
+            عرض خريطة الأبراج واللواقط
+            <span class="nm-map-fold__count" id="nmMapLegend">اللاذقية — الأبراج واللواقط</span>
+        </summary>
+<div class="nm-dash-map-only mb-4">
+    <div class="card nm-panel nm-map-card">
+        <div class="card-body p-0">
+            <div id="nmCoverageMap" class="nm-dash-map" role="region" aria-label="خريطة الشبكة"></div>
+        </div>
+    </div>
+</div>
+    </details>
+</section>
+
+<section class="nm-section">
+    <details class="nm-live-charts-fold nm-growth-charts-fold" id="nmGrowthChartsFold">
+        <summary>عرض مخططات الإضافات اليومية والنمو الشهري</summary>
 <div class="dashboard-viz-grid mb-4">
     <div class="card nm-panel">
         <div class="card-header">
@@ -158,132 +740,286 @@
         </div>
     </div>
 </div>
+</details>
 </section>
 
-<section class="nm-section">
-    <header class="nm-section__head">
-        <h2 class="nm-section__title"><i class="fas fa-map-marked-alt" aria-hidden="true"></i> التغطية والنشاط</h2>
-    </header>
-<div class="dashboard-map-row mb-4">
-    <div class="card nm-panel nm-map-card">
-        <div class="card-header">
-            <h3 class="card-title">
-                <i class="fas fa-map-marked-alt nm-panel__icon nm-panel__icon--success" aria-hidden="true"></i>
-                خريطة التغطية
-            </h3>
-            <span class="nm-panel__hint" id="nmMapLegend">المرسلات، المستقبلات، العملاء</span>
-        </div>
-        <div class="card-body p-0">
-            <div id="nmCoverageMap" class="nm-dash-map" role="region" aria-label="خريطة الشبكة"></div>
-        </div>
-    </div>
-    <div class="card nm-panel">
-        <div class="card-header">
-            <h3 class="card-title">
-                <i class="fas fa-bolt nm-panel__icon nm-panel__icon--accent" aria-hidden="true"></i>
-                النشاط الأخير
-            </h3>
-        </div>
-        <div class="card-body">
-            <ul class="nm-activity-feed list-unstyled mb-0" id="nmActivityFeed">
-                <li class="text-muted small">جاري التحميل…</li>
-            </ul>
-        </div>
-    </div>
-</div>
-</section>
-
-<section class="nm-section">
-    <header class="nm-section__head">
-        <h2 class="nm-section__title"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> آخر التحديثات</h2>
-    </header>
-<div class="content-grid">
-    <div class="card nm-panel">
-        <div class="card-header">
-            <h3 class="card-title">
-                <i class="fas fa-user-clock nm-panel__icon" aria-hidden="true"></i>
-                آخر العملاء المضافين
-            </h3>
-        </div>
-        <div class="card-body">
-            @if (recentClients.Any())
-            {
-                <div class="requests-list">
-                    @foreach (var c in recentClients)
-                    {
-                        var avatarSource = (c.Name ?? c.UserName)?.Trim();
-                        var avatarLetter = string.IsNullOrWhiteSpace(avatarSource) ? "?" : avatarSource[..1].ToUpperInvariant();
-                        <div class="request-item">
-                            <div class="request-avatar">
-                                @avatarLetter
-                            </div>
-                            <div class="request-info">
-                                <div class="request-client">@c.Name (@c.UserName)</div>
-                                <div class="request-type text-muted">
-                                    أضيف في @c.CreatedDate.ToString("yyyy/MM/dd HH:mm")
-                                </div>
-                            </div>
-                            <div class="request-time">
-                                @(c.IsActive ? "نشط" : "غير نشط")
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="empty-mini">
-                    <i class="fas fa-info-circle text-muted"></i>
-                    <span>لا يوجد عملاء مضافون مؤخراً</span>
-                </div>
-            }
-        </div>
-    </div>
-
-    <div class="card nm-panel">
-        <div class="card-header">
-            <h3 class="card-title">
-                <i class="fas fa-tags nm-panel__icon nm-panel__icon--success" aria-hidden="true"></i>
-                أكثر الباقات استخداماً
-            </h3>
-        </div>
-        <div class="card-body">
-            @if (profileStats.Any())
-            {
-                <div class="requests-list">
-                    @foreach (var p in profileStats)
-                    {
-                        <div class="request-item">
-                            <div class="request-avatar speed">
-                                <i class="fas fa-tachometer-alt"></i>
-                            </div>
-                            <div class="request-info">
-                                <div class="request-client">@p.Name</div>
-                                <div class="request-type text-muted">
-                                    عدد العملاء: @p.ClientCount
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="empty-mini">
-                    <i class="fas fa-info-circle text-muted"></i>
-                    <span>لا توجد بيانات للباقات حالياً</span>
-                </div>
-            }
-        </div>
-    </div>
-</div>
-</section>
+        <partial name="_CompanyBusinessSummary" />
+    </section>
 
 </div>
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+    @* Production CSP script-src is 'self' only — Chart.js must be same-origin. *@
+    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            var root = document.querySelector('.nm-plan-flow-card');
+            if (!root) return;
+            var flow = root.querySelector('[data-plan-view-root]');
+            var panel = document.getElementById('nmPlanDetail');
+            var details = root.querySelectorAll('[data-plan-detail]');
+            var sortButtons = root.querySelectorAll('[data-plan-sort]');
+            var viewButtons = root.querySelectorAll('[data-plan-view-mode]');
+            var views = root.querySelectorAll('[data-plan-view]');
+            var stage = root.querySelector('.nm-flow__stage');
+            var fit = root.querySelector('.nm-flow__fit');
+            var orbitScroller = root.querySelector('.nm-flow__orbit-scroller');
+            var STORAGE_KEY = 'radatik.nm.planViewMode.v2';
+            var chart = null;
+            var chartReady = false;
+
+            function openPlan(key, color, trigger) {
+                var alreadyOpen = trigger && trigger.getAttribute('aria-expanded') === 'true';
+                root.querySelectorAll('[data-plan-key]').forEach(function (item) {
+                    item.setAttribute('aria-expanded', 'false');
+                    item.classList.remove('is-open');
+                });
+                details.forEach(function (item) { item.hidden = true; });
+                if (alreadyOpen || !panel) {
+                    if (panel) panel.hidden = true;
+                    return;
+                }
+                var match = null;
+                details.forEach(function (item) {
+                    if ((item.getAttribute('data-plan-detail') || '') === key) match = item;
+                });
+                if (!match) return;
+                match.hidden = false;
+                panel.hidden = false;
+                if (color) panel.style.setProperty('--nm-color', color);
+                if (trigger) {
+                    trigger.setAttribute('aria-expanded', 'true');
+                    trigger.classList.add('is-open');
+                }
+            }
+
+            function sortContainer(container, mode) {
+                if (!container) return;
+                var items = Array.prototype.slice.call(container.children).filter(function (el) {
+                    return el.classList.contains('nm-flow__branch') || el.classList.contains('nm-flow__legend-item');
+                });
+                var key = mode === 'speed' ? 'data-consume' : 'data-share';
+                items.sort(function (a, b) {
+                    var av = parseFloat(a.getAttribute(key) || a.getAttribute('data-speed') || '0') || 0;
+                    var bv = parseFloat(b.getAttribute(key) || b.getAttribute('data-speed') || '0') || 0;
+                    if (bv !== av) return bv - av;
+                    return (a.getAttribute('data-name') || '').localeCompare(b.getAttribute('data-name') || '', 'ar');
+                });
+                items.forEach(function (item, index) {
+                    if (item.classList.contains('nm-flow__branch--orbit')) {
+                        item.style.setProperty('--nm-i', String(index));
+                    }
+                    container.appendChild(item);
+                });
+            }
+
+            function currentSortMode() {
+                var active = root.querySelector('[data-plan-sort].is-active');
+                return (active && active.getAttribute('data-plan-sort')) || 'share';
+            }
+
+            function applySort(mode) {
+                sortContainer(root.querySelector('[data-plan-rank="list"]'), mode);
+                sortContainer(root.querySelector('[data-plan-rank="orbit"]'), mode);
+                sortContainer(root.querySelector('[data-plan-rank="chart"]'), mode);
+                if (chartReady) rebuildChart();
+                if ((flow.getAttribute('data-active-view') || 'list') === 'orbit') {
+                    window.requestAnimationFrame(fitOrbit);
+                }
+            }
+
+            function fitOrbit() {
+                if (!stage || !fit || !orbitScroller) return;
+                stage.style.transform = '';
+                fit.style.width = '';
+                fit.style.height = '';
+                orbitScroller.scrollLeft = 0;
+                var stageSize = stage.offsetWidth;
+                if (!stageSize) return;
+                var available = Math.max(0, orbitScroller.clientWidth - 12);
+                if (available <= 0 || available >= stageSize - 1) return;
+                var scale = Math.max(0.42, Math.min(1, available / stageSize));
+                stage.style.transformOrigin = 'top center';
+                stage.style.transform = 'scale(' + scale.toFixed(4) + ')';
+                fit.style.width = Math.ceil(stageSize * scale) + 'px';
+                fit.style.height = Math.ceil(stageSize * scale) + 'px';
+                window.requestAnimationFrame(function () {
+                    var hub = root.querySelector('.nm-flow__root');
+                    if (!hub) return;
+                    var hubRect = hub.getBoundingClientRect();
+                    var scrollRect = orbitScroller.getBoundingClientRect();
+                    orbitScroller.scrollLeft += (hubRect.left + hubRect.width / 2) - (scrollRect.left + scrollRect.width / 2);
+                });
+            }
+
+            function chartMetric() {
+                return currentSortMode() === 'speed' ? 'consume' : 'share';
+            }
+
+            function rebuildChart() {
+                var canvas = document.getElementById('nmPlanDoughnut');
+                if (!canvas || typeof Chart === 'undefined') return;
+                var items = Array.prototype.slice.call(root.querySelectorAll('[data-plan-rank="chart"] [data-plan-key]'));
+                var metric = chartMetric();
+                var labels = [];
+                var values = [];
+                var colors = [];
+                var keys = [];
+                var tipMeta = [];
+                items.forEach(function (item) {
+                    labels.push(item.getAttribute('data-name') || '');
+                    keys.push(item.getAttribute('data-plan-key') || '');
+                    colors.push(item.getAttribute('data-plan-color') || '#0F766E');
+                    var share = parseFloat(item.getAttribute('data-share') || '0') || 0;
+                    var consume = parseFloat(item.getAttribute('data-consume') || item.getAttribute('data-speed') || '0') || 0;
+                    values.push(metric === 'consume' ? consume : share);
+                    var countEl = item.querySelector('.nm-flow__count');
+                    var pctEl = item.querySelector('.nm-flow__pct');
+                    var speedEl = item.querySelector('.nm-flow__speed');
+                    tipMeta.push({
+                        subs: item.getAttribute('data-subs') || (countEl ? countEl.textContent : '') || '',
+                        pct: (pctEl ? pctEl.textContent : '') || (share + '%'),
+                        consume: (speedEl ? speedEl.textContent : '') || (consume + ' Mbps')
+                    });
+                });
+                if (chart) chart.destroy();
+                chart = new Chart(canvas.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: colors,
+                            borderWidth: 2,
+                            borderColor: '#fff',
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '68%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) {
+                                        var meta = tipMeta[ctx.dataIndex] || {};
+                                        return [
+                                            (ctx.label || '') + ' — ' + (meta.pct || ''),
+                                            'مشترك: ' + (meta.subs || '—'),
+                                            'استهلاك: ' + (meta.consume || '—')
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        onClick: function (_evt, elements) {
+                            if (!elements.length) return;
+                            var idx = elements[0].index;
+                            var key = keys[idx];
+                            var color = colors[idx];
+                            var trigger = null;
+                            root.querySelectorAll('[data-plan-rank="chart"] [data-plan-key]').forEach(function (el) {
+                                if ((el.getAttribute('data-plan-key') || '') === key) trigger = el;
+                            });
+                            if (trigger && trigger.offsetParent === null) setPlansExpanded(true);
+                            openPlan(key, color, trigger);
+                        }
+                    }
+                });
+                chartReady = true;
+            }
+
+            function setPlansExpanded(expanded) {
+                root.classList.toggle('is-plans-expanded', !!expanded);
+                root.querySelectorAll('[data-plans-more]').forEach(function (button) {
+                    button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                    button.textContent = expanded ? 'إخفاء الباقات الإضافية' : ('عرض كل الباقات (' + root.querySelectorAll('[data-plan-rank="chart"] [data-plan-key]').length + ')');
+                });
+            }
+
+            function setViewMode(mode) {
+                if (mode !== 'list' && mode !== 'orbit' && mode !== 'chart') mode = 'list';
+                root.classList.toggle('is-orbit-mode', mode === 'orbit');
+                root.classList.toggle('is-glance-mode', mode === 'chart');
+                if (flow) {
+                    flow.classList.remove('is-view-list', 'is-view-orbit', 'is-view-chart');
+                    flow.classList.add('is-view-' + mode);
+                    flow.setAttribute('data-active-view', mode);
+                }
+                views.forEach(function (view) {
+                    var active = (view.getAttribute('data-plan-view') || '') === mode;
+                    view.hidden = !active;
+                });
+                viewButtons.forEach(function (button) {
+                    var active = (button.getAttribute('data-plan-view-mode') || '') === mode;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+                try { localStorage.setItem(STORAGE_KEY, mode); } catch (e) { /* ignore */ }
+                if (mode === 'orbit') window.requestAnimationFrame(fitOrbit);
+                if (mode === 'chart') rebuildChart();
+            }
+
+            sortButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var mode = button.getAttribute('data-plan-sort') || 'share';
+                    sortButtons.forEach(function (item) {
+                        var active = item === button;
+                        item.classList.toggle('is-active', active);
+                        item.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    });
+                    applySort(mode);
+                });
+            });
+
+            viewButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    setViewMode(button.getAttribute('data-plan-view-mode') || 'list');
+                });
+            });
+
+            root.querySelectorAll('[data-plans-more]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    setPlansExpanded(!root.classList.contains('is-plans-expanded'));
+                });
+            });
+
+            root.querySelectorAll('[data-plan-key]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    openPlan(
+                        button.getAttribute('data-plan-key') || '',
+                        button.getAttribute('data-plan-color') || '',
+                        button);
+                });
+            });
+
+            window.addEventListener('resize', function () {
+                if ((flow && flow.getAttribute('data-active-view')) === 'orbit') fitOrbit();
+            });
+
+            var saved = 'list';
+            try { saved = localStorage.getItem(STORAGE_KEY) || 'list'; } catch (e) { saved = 'list'; }
+            setViewMode(saved);
+            var viewsMore = root.querySelector('.nm-flow__views-more');
+            if (viewsMore && saved !== 'list') viewsMore.open = true;
+        })();
+    </script>
+    <script>
+        (function () {
+            var recentCard = document.querySelector('.nm-recent-clients-card');
+            var recentMore = recentCard && recentCard.querySelector('[data-recent-more]');
+            if (!recentCard || !recentMore) return;
+            recentMore.addEventListener('click', function () {
+                var expanded = !recentCard.classList.contains('is-recent-expanded');
+                recentCard.classList.toggle('is-recent-expanded', expanded);
+                recentMore.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                recentMore.textContent = expanded ? 'إخفاء العملاء الإضافيين' : 'عرض بقية العملاء';
+            });
+        })();
+    </script>
     <script>
         (function () {
             var insightsUrl = @Html.Raw(Json.Serialize(Url.Action("InsightsData", "Dashboard", new { area = "CompanyAdmin" })));
@@ -301,21 +1037,21 @@
                     text: (st.getPropertyValue('--rtk-neutral-mid').trim() || '#64748b'),
                     textStrong: (st.getPropertyValue('--rtk-neutral-text').trim() || '#334155'),
                     grid: (st.getPropertyValue('--rtk-card-border').trim() || 'rgba(148, 163, 184, 0.35)'),
-                    primary: (st.getPropertyValue('--rtk-primary').trim() || '#2563eb'),
-                    secondary: (st.getPropertyValue('--rtk-secondary').trim() || '#06b6d4'),
+                    primary: (st.getPropertyValue('--rtk-primary').trim() || '#0F766E'),
+                    secondary: (st.getPropertyValue('--rtk-secondary').trim() || '#14B8A6'),
                     surface: (st.getPropertyValue('--rtk-card').trim() || '#ffffff')
                 };
             }
 
             function cssColorToRgba(color, alpha) {
-                if (!color) return 'rgba(59, 130, 246,' + alpha + ')';
+                if (!color) return 'rgba(15, 118, 110,' + alpha + ')';
                 color = String(color).trim();
                 if (color.charAt(0) === '#') {
                     var h = color.slice(1);
                     if (h.length === 3) {
                         h = h.split('').map(function (ch) { return ch + ch; }).join('');
                     }
-                    if (h.length !== 6) return 'rgba(59, 130, 246,' + alpha + ')';
+                    if (h.length !== 6) return 'rgba(15, 118, 110,' + alpha + ')';
                     var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
                     return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
                 }
@@ -332,6 +1068,8 @@
             }
 
             function buildCharts(payload) {
+                var growthFold = document.getElementById('nmGrowthChartsFold');
+                if (growthFold && !growthFold.open) return;
                 if (typeof Chart === 'undefined') return;
                 var c = chartColors();
                 var daily = payload.dailySignups || [];
@@ -413,14 +1151,6 @@
             }
 
             function tileLayerForTheme() {
-                var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-                if (dark) {
-                    return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-                        attribution: '&copy; OSM &copy; CARTO',
-                        subdomains: 'abcd',
-                        maxZoom: 20
-                    });
-                }
                 return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 19,
                     attribution: '&copy; OpenStreetMap'
@@ -460,17 +1190,39 @@
                 return ring;
             }
 
+            function nmEsc(value) {
+                return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+                    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+                });
+            }
+
             function nmSectorTooltipHtml(s) {
-                var name = (s.name || 'مرسل').replace(/</g, '&lt;');
+                var name = nmEsc(s.name || 'برج');
                 var pr = (s.packagesTotal != null) ? Number(s.packagesTotal) : 0;
                 var dir = (s.direction != null) ? Math.round(Number(s.direction) * 10) / 10 : '—';
                 var ang = (s.coverageAngle != null) ? Math.round(Number(s.coverageAngle) * 10) / 10 : '—';
                 var rng = (s.coverageRange != null) ? Math.round(Number(s.coverageRange) * 100) / 100 : '—';
+                var ip = nmEsc(s.ipAddress || '—');
+                var status = s.isActive === false ? 'موقوف' : 'نشط';
                 return '<div class="nm-map-tip text-end" dir="rtl">' +
-                    '<strong>' + name + '</strong><br/>' +
-                    'الاتجاه: ' + dir + '° — زاوية التغطية: ' + ang + '° — مدى الانتشار: ' + rng + ' كم<br/>' +
-                    'المستقبلات: ' + (s.receiverCount || 0) + ' — المشتركون: ' + (s.subscriberCount || 0) + '<br/>' +
+                    '<strong>برج: ' + name + '</strong><br/>' +
+                    'الحالة: ' + status + ' — IP: ' + ip + '<br/>' +
+                    'الاتجاه: ' + dir + '° — زاوية التغطية: ' + ang + '° — المدى: ' + rng + ' كم<br/>' +
+                    'اللواقط: ' + (s.receiverCount || 0) + ' — المشتركون: ' + (s.subscriberCount || 0) + '<br/>' +
                     'مجموع قيمة الباقات (مع الضريبة): ' + pr.toLocaleString('ar-SY', { maximumFractionDigits: 0 }) + ' ل.س' +
+                    '</div>';
+            }
+
+            function nmReceiverTooltipHtml(r) {
+                var name = nmEsc(r.name || 'لاقط');
+                var sector = nmEsc(r.sectorName || '—');
+                var ip = nmEsc(r.ipAddress || '—');
+                var status = r.isActive === false ? 'موقوف' : 'نشط';
+                return '<div class="nm-map-tip text-end" dir="rtl">' +
+                    '<strong>لاقط: ' + name + '</strong><br/>' +
+                    'البرج: ' + sector + '<br/>' +
+                    'الحالة: ' + status + ' — IP: ' + ip + '<br/>' +
+                    'المشتركون: ' + (r.clients || 0) +
                     '</div>';
             }
 
@@ -484,30 +1236,33 @@
                 });
             }
 
+            function nmHasCoord(lat, lng) {
+                return isFinite(lat) && isFinite(lng) && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001);
+            }
+
+            function mapFoldOpen() {
+                var fold = document.getElementById('nmMapFold');
+                return !fold || fold.open;
+            }
+
             function buildMap(payload) {
+                if (!mapFoldOpen()) return;
                 var sectors = payload.sectors || [];
                 var receivers = payload.receivers || [];
-                var clients = payload.clients || [];
                 var wrap = document.getElementById('nmCoverageMap');
                 if (!wrap || typeof L === 'undefined') return;
 
+                var latakia = [35.52, 35.78];
                 var latlngs = [];
                 sectors.forEach(function (s) {
-                    latlngs.push([s.lat, s.lng]);
+                    if (nmHasCoord(s.lat, s.lng)) latlngs.push([s.lat, s.lng]);
                 });
                 receivers.forEach(function (r) {
-                    latlngs.push([r.latitude, r.longitude]);
-                });
-                clients.forEach(function (c) {
-                    latlngs.push([c.lat, c.lng]);
+                    if (nmHasCoord(r.latitude, r.longitude)) latlngs.push([r.latitude, r.longitude]);
                 });
 
-                var center = [33.5138, 36.2765];
-                var zoom = 10;
-                if (latlngs.length) {
-                    center = latlngs[0];
-                    zoom = 12;
-                }
+                var center = latakia;
+                var zoom = 12;
 
                 if (!nmMap) {
                     nmMap = L.map('nmCoverageMap', { scrollWheelZoom: true });
@@ -526,9 +1281,9 @@
                 nmMap.setView(center, zoom);
 
                 var sectorOrange = '#f97316';
-                var cc = chartColors();
 
                 sectors.forEach(function (s) {
+                    if (!nmHasCoord(s.lat, s.lng)) return;
                     var url = s.detailsUrl || '';
                     var span = s.coverageAngle;
                     var rangeKm = s.coverageRange;
@@ -561,26 +1316,26 @@
                 });
 
                 receivers.forEach(function (r) {
+                    if (!nmHasCoord(r.latitude, r.longitude)) return;
+                    var url = r.detailsUrl || '';
+                    var divIcon = L.divIcon({
+                        className: 'nm-receiver-marker-wrap',
+                        html: '<div class="nm-receiver-marker-dot" title="لاقط"></div>',
+                        iconSize: [18, 18],
+                        iconAnchor: [9, 9]
+                    });
                     var marker = L.marker([r.latitude, r.longitude], {
-                        title: r.name
+                        icon: divIcon,
+                        title: r.name || 'لاقط',
+                        zIndexOffset: 400
                     });
-                    marker.bindPopup('<strong>مستقبل</strong><br>' + (r.name || '') + '<br>العملاء: ' + (r.clients || 0));
-                    nmMarkersLayer.addLayer(marker);
-                });
-
-                clients.forEach(function (c) {
-                    var marker = L.circleMarker([c.lat, c.lng], {
-                        radius: 5,
-                        color: cc.primary,
-                        fillColor: cc.secondary,
-                        fillOpacity: 0.65,
-                        weight: 1
-                    });
-                    marker.bindPopup((c.name || '') + '');
+                    marker.bindTooltip(nmReceiverTooltipHtml(r), { sticky: true, direction: 'top', opacity: 0.98, className: 'nm-sector-tooltip' });
+                    nmBindSectorNavigate(marker, url);
                     nmMarkersLayer.addLayer(marker);
                 });
 
                 sectors.forEach(function (s) {
+                    if (!nmHasCoord(s.lat, s.lng)) return;
                     var url = s.detailsUrl || '';
                     var divIcon = L.divIcon({
                         className: 'nm-sector-marker-wrap',
@@ -588,7 +1343,7 @@
                         iconSize: [26, 26],
                         iconAnchor: [13, 13]
                     });
-                    var marker = L.marker([s.lat, s.lng], { icon: divIcon, title: s.name || '', zIndexOffset: 600 });
+                    var marker = L.marker([s.lat, s.lng], { icon: divIcon, title: s.name || 'برج', zIndexOffset: 600 });
                     marker.bindTooltip(nmSectorTooltipHtml(s), { sticky: true, direction: 'top', opacity: 0.98, className: 'nm-sector-tooltip' });
                     nmBindSectorNavigate(marker, url);
                     nmMarkersLayer.addLayer(marker);
@@ -598,6 +1353,8 @@
                     try {
                         nmMap.fitBounds(L.latLngBounds(latlngs), { padding: [28, 28], maxZoom: 14 });
                     } catch (e) { /* ignore */ }
+                } else if (latlngs.length === 1) {
+                    nmMap.setView(latlngs[0], 14);
                 }
 
                 setTimeout(function () { nmMap.invalidateSize(); }, 200);
@@ -628,6 +1385,442 @@
                     buildCharts(lastPayload);
                     buildMap(lastPayload);
                 }
+                if (lastLivePayload) {
+                    renderLiveConnectionCharts(lastLivePayload);
+                }
+            }
+
+            var liveUrl = @Html.Raw(Json.Serialize(Url.Action("LiveConnectionInsights", "Dashboard", new { area = "CompanyAdmin" })));
+            var liveServerRefreshUrl = @Html.Raw(Json.Serialize(Url.Action("RefreshServerLiveConnection", "Dashboard", new { area = "CompanyAdmin" })));
+            var clientsListUrl = @Html.Raw(Json.Serialize(Url.RouteUrl("networkManager-clients", new { action = "Index", id = "" }) ?? Url.Action("Index", "Clients")));
+            var liveDonutChart = null;
+            var liveBarChart = null;
+            var lastLivePayload = null;
+
+            function openClientsFilter(serverId, status, offlineDays) {
+                try {
+                    var url = new URL(clientsListUrl, window.location.origin);
+                    if (serverId) {
+                        url.searchParams.set('serverId', String(serverId));
+                    } else {
+                        url.searchParams.delete('serverId');
+                    }
+                    if (status && status !== 'all') {
+                        url.searchParams.set('status', status);
+                    } else {
+                        url.searchParams.delete('status');
+                    }
+                    if (offlineDays && Number(offlineDays) > 0) {
+                        url.searchParams.set('offlineDays', String(offlineDays));
+                    } else {
+                        url.searchParams.delete('offlineDays');
+                    }
+                    window.location.href = url.pathname + url.search;
+                } catch (e) {
+                    var q = [];
+                    if (serverId) q.push('serverId=' + encodeURIComponent(serverId));
+                    if (status && status !== 'all') q.push('status=' + encodeURIComponent(status));
+                    if (offlineDays && Number(offlineDays) > 0) q.push('offlineDays=' + encodeURIComponent(offlineDays));
+                    window.location.href = clientsListUrl + (q.length ? ('?' + q.join('&')) : '');
+                }
+            }
+
+            var liveStatusByDonutIndex = ['connected', 'disconnected', 'inactive'];
+
+            function liveColors() {
+                var c = chartColors();
+                return {
+                    connected: '#10b981',
+                    disconnected: '#f59e0b',
+                    inactive: '#94a3b8',
+                    total: c.primary,
+                    text: c.text,
+                    textStrong: c.textStrong,
+                    grid: c.grid,
+                    surface: c.surface
+                };
+            }
+
+            function setLiveBadge(ready, capturedAt) {
+                var badge = document.getElementById('nmLiveConnBadge');
+                if (!badge) return;
+                if (!ready) {
+                    badge.className = 'nm-live-conn__badge nm-live-conn__badge--wait';
+                    badge.innerHTML = '<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> جاري جلب الجلسات…';
+                    return;
+                }
+                badge.className = 'nm-live-conn__badge nm-live-conn__badge--ok';
+                var when = capturedAt ? new Date(capturedAt).toLocaleTimeString('ar-SY') : '';
+                badge.innerHTML = '<i class="fas fa-signal" aria-hidden="true"></i> محدّث' + (when ? ' · ' + when : '');
+            }
+
+            function renderLiveKpis(data) {
+                var total = data.total || 0;
+                var connected = data.connected || 0;
+                var disconnected = data.disconnected || 0;
+                var inactive = data.inactive || 0;
+                var pct = function (n) { return total > 0 ? Math.round(n * 1000 / total) / 10 : 0; };
+
+                var el = function (id) { return document.getElementById(id); };
+                if (el('nmLiveKpiTotal')) el('nmLiveKpiTotal').textContent = total;
+                if (el('nmLiveKpiConnected')) el('nmLiveKpiConnected').textContent = connected;
+                if (el('nmLiveKpiDisconnected')) el('nmLiveKpiDisconnected').textContent = disconnected;
+                if (el('nmLiveKpiInactive')) el('nmLiveKpiInactive').textContent = inactive;
+                if (el('nmNowConnected')) el('nmNowConnected').textContent = connected;
+                if (el('nmNowDisconnected')) el('nmNowDisconnected').textContent = disconnected;
+                if (el('nmLiveKpiConnectedPct')) el('nmLiveKpiConnectedPct').textContent = pct(connected) + '%';
+                if (el('nmLiveKpiDisconnectedPct')) el('nmLiveKpiDisconnectedPct').textContent = pct(disconnected) + '%';
+                if (el('nmLiveKpiInactivePct')) el('nmLiveKpiInactivePct').textContent = pct(inactive) + '%';
+                if (el('nmLiveDonutTotal')) el('nmLiveDonutTotal').textContent = total;
+
+                if (el('nmOfflineOver1')) el('nmOfflineOver1').textContent = data.offlineOver1Day != null ? data.offlineOver1Day : '—';
+                if (el('nmOfflineOver2')) el('nmOfflineOver2').textContent = data.offlineOver2Days != null ? data.offlineOver2Days : '—';
+                if (el('nmOfflineOver3')) el('nmOfflineOver3').textContent = data.offlineOver3Days != null ? data.offlineOver3Days : '—';
+                if (el('nmOfflineUnknown')) el('nmOfflineUnknown').textContent = data.offlineUnknownDuration != null ? data.offlineUnknownDuration : '—';
+
+                var legend = document.getElementById('nmLiveDonutLegend');
+                if (legend) {
+                    legend.innerHTML =
+                        '<button type="button" class="nm-live-legend__item nm-live-legend__item--btn" data-live-filter="connected"><i style="background:#10b981"></i> متصل (' + connected + ')</button>' +
+                        '<button type="button" class="nm-live-legend__item nm-live-legend__item--btn" data-live-filter="disconnected"><i style="background:#f59e0b"></i> غير متصل (' + disconnected + ')</button>' +
+                        '<button type="button" class="nm-live-legend__item nm-live-legend__item--btn" data-live-filter="inactive"><i style="background:#94a3b8"></i> معطل (' + inactive + ')</button>';
+                }
+            }
+
+            function formatLiveClock(value) {
+                if (!value) return 'لم يُقرأ من الراوتر بعد';
+                var parsed = new Date(value);
+                if (isNaN(parsed.getTime())) return '';
+                return parsed.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' });
+            }
+
+            function serverRefreshTooltip(server, noticeText) {
+                var name = server.name || ('سيرفر ' + server.id);
+                var when = server.reachable === false
+                    ? 'السيرفر خارج الخدمة حالياً'
+                    : ('آخر قراءة ' + formatLiveClock(server.capturedAt));
+                var lines = [
+                    name,
+                    'متصل: ' + (server.connected || 0),
+                    'غير متصل: ' + (server.disconnected || 0),
+                    'معطل: ' + (server.inactive || 0),
+                    when,
+                    'انقر لقراءة جلسات هذا الراوتر الآن'
+                ];
+                if (noticeText) {
+                    lines.push(noticeText);
+                }
+                return lines.join('\n');
+            }
+
+            function renderServerRefreshList(servers, notice) {
+                var list = document.getElementById('nmLiveServerList');
+                if (!list) return;
+                list.innerHTML = '';
+                if (!servers || !servers.length) return;
+
+                servers.forEach(function (server) {
+                    var chip = document.createElement('div');
+                    chip.className = 'nm-live-server-chip';
+                    if (server.reachable === false) {
+                        chip.classList.add('is-unreachable');
+                    }
+                    chip.setAttribute('data-server-row', String(server.id));
+
+                    var name = document.createElement('span');
+                    name.className = 'nm-live-server-chip__name';
+                    name.textContent = server.name || ('سيرفر ' + server.id);
+
+                    var noticeText = notice && String(notice.serverId) === String(server.id) ? notice.text : '';
+                    var button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'nm-live-server-chip__btn';
+                    button.setAttribute('data-server-refresh', String(server.id));
+                    button.setAttribute('aria-label', 'قراءة جلسات ' + (server.name || ('سيرفر ' + server.id)));
+                    button.title = serverRefreshTooltip(server, noticeText || null);
+                    button.innerHTML = '<i class="fas fa-sync-alt" aria-hidden="true"></i>';
+
+                    chip.appendChild(name);
+                    chip.appendChild(button);
+                    list.appendChild(chip);
+                });
+            }
+
+            function refreshOneServer(serverId, button) {
+                var tokenInput = document.querySelector('#nmLiveServerRefreshForm input[name="__RequestVerificationToken"]');
+                var token = tokenInput ? tokenInput.value : '';
+                if (button) {
+                    button.disabled = true;
+                    button.classList.add('is-loading');
+                }
+                var body = new URLSearchParams();
+                body.set('serverId', String(serverId));
+                fetch(liveServerRefreshUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                        'RequestVerificationToken': token
+                    },
+                    body: body.toString()
+                })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('live_server_http_' + r.status);
+                        return r.json();
+                    })
+                    .then(function (data) {
+                        if (!data || data.error === 'unavailable' || data.error === 'server_not_found' || data.error === 'network_required') {
+                            renderServerRefreshList((lastLivePayload && lastLivePayload.servers) || [], {
+                                serverId: serverId,
+                                text: 'تعذر تحديث هذا السيرفر. الأرقام الظاهرة ما زالت من آخر قراءة.'
+                            });
+                            return;
+                        }
+                        var notice = null;
+                        if (data.error === 'refresh_busy') {
+                            notice = { serverId: serverId, text: 'هناك قراءة جارية. انتظر قليلاً ثم أعد تحديث هذا السيرفر.' };
+                        } else if (data.error === 'server_unreachable') {
+                            notice = { serverId: serverId, text: 'الراوتر لم يستجب. المتصلون عليه لا يُحسبون من جلسة قديمة.' };
+                        }
+                        lastLivePayload = data;
+                        try {
+                            renderLiveConnectionCharts(data, notice);
+                        } catch (renderErr) {
+                            renderLiveKpis(data);
+                            setLiveBadge(!!data.ready, data.capturedAt);
+                            renderServerRefreshList(data.servers || [], notice);
+                        }
+                    })
+                    .catch(function () {
+                        renderServerRefreshList((lastLivePayload && lastLivePayload.servers) || [], {
+                            serverId: serverId,
+                            text: 'تعذر تحديث هذا السيرفر. الأرقام الظاهرة ما زالت من آخر قراءة.'
+                        });
+                    })
+                    .finally(function () {
+                        if (button) {
+                            button.disabled = false;
+                            button.classList.remove('is-loading');
+                        }
+                    });
+            }
+
+            function renderLiveConnectionCharts(data, notice) {
+                var lc = liveColors();
+                renderLiveKpis(data);
+                setLiveBadge(!!data.ready, data.capturedAt);
+                renderServerRefreshList(data.servers || [], notice || null);
+                var chartsFold = document.getElementById('nmLiveChartsFold');
+                if (chartsFold && !chartsFold.open) return;
+                if (typeof Chart === 'undefined') return;
+
+                var ctxD = document.getElementById('nmChartLiveDonut');
+                if (ctxD) {
+                    if (liveDonutChart) { liveDonutChart.destroy(); liveDonutChart = null; }
+                    liveDonutChart = new Chart(ctxD, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['متصل', 'غير متصل', 'معطل'],
+                            datasets: [{
+                                data: [data.connected || 0, data.disconnected || 0, data.inactive || 0],
+                                backgroundColor: [lc.connected, lc.disconnected, lc.inactive],
+                                borderWidth: 0,
+                                hoverOffset: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '68%',
+                            onHover: function (evt, elements) {
+                                if (evt && evt.native && evt.native.target) {
+                                    evt.native.target.style.cursor = elements && elements.length ? 'pointer' : 'default';
+                                }
+                            },
+                            onClick: function (_evt, elements) {
+                                if (!elements || !elements.length) return;
+                                var status = liveStatusByDonutIndex[elements[0].index] || 'all';
+                                openClientsFilter(null, status);
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: lc.surface,
+                                    titleColor: lc.textStrong,
+                                    bodyColor: lc.textStrong,
+                                    borderColor: lc.grid,
+                                    borderWidth: 1,
+                                    callbacks: {
+                                        afterBody: function () {
+                                            return 'انقر لعرض قائمة المشتركين';
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                var servers = data.servers || [];
+                var empty = document.getElementById('nmLiveServersEmpty');
+                var wrap = document.getElementById('nmLiveBarWrap');
+                if (empty && wrap) {
+                    if (!servers.length) {
+                        empty.classList.remove('d-none');
+                        wrap.classList.add('d-none');
+                    } else {
+                        empty.classList.add('d-none');
+                        wrap.classList.remove('d-none');
+                    }
+                }
+
+                var ctxB = document.getElementById('nmChartLiveServers');
+                if (ctxB && servers.length) {
+                    if (liveBarChart) { liveBarChart.destroy(); liveBarChart = null; }
+                    var horizontal = servers.length > 6;
+                    var serverLabels = servers.map(function (s) {
+                        return (s.reachable === false ? '⚠ ' : '') + s.name;
+                    });
+                    liveBarChart = new Chart(ctxB, {
+                        type: 'bar',
+                        data: {
+                            labels: serverLabels,
+                            datasets: [
+                                {
+                                    label: 'الكلي',
+                                    data: servers.map(function (s) { return s.total; }),
+                                    backgroundColor: cssColorToRgba(lc.total, 0.85),
+                                    borderRadius: 6,
+                                    maxBarThickness: 28
+                                },
+                                {
+                                    label: 'متصل',
+                                    data: servers.map(function (s) { return s.connected; }),
+                                    backgroundColor: cssColorToRgba(lc.connected, 0.9),
+                                    borderRadius: 6,
+                                    maxBarThickness: 28
+                                },
+                                {
+                                    label: 'غير متصل',
+                                    data: servers.map(function (s) { return s.disconnected; }),
+                                    backgroundColor: cssColorToRgba(lc.disconnected, 0.9),
+                                    borderRadius: 6,
+                                    maxBarThickness: 28
+                                },
+                                {
+                                    label: 'معطل',
+                                    data: servers.map(function (s) { return s.inactive || 0; }),
+                                    backgroundColor: cssColorToRgba(lc.inactive, 0.95),
+                                    borderRadius: 6,
+                                    maxBarThickness: 28
+                                }
+                            ]
+                        },
+                        options: {
+                            indexAxis: horizontal ? 'y' : 'x',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'nearest', intersect: true },
+                            onHover: function (evt, elements) {
+                                if (evt && evt.native && evt.native.target) {
+                                    evt.native.target.style.cursor = elements && elements.length ? 'pointer' : 'default';
+                                }
+                            },
+                            onClick: function (evt, elements) {
+                                if (!elements || !elements.length) return;
+                                var hit = elements[0];
+                                var server = servers[hit.index];
+                                if (!server || !server.id) return;
+                                var status = 'all';
+                                if (hit.datasetIndex === 1) status = 'connected';
+                                else if (hit.datasetIndex === 2) status = 'disconnected';
+                                else if (hit.datasetIndex === 3) status = 'inactive';
+                                openClientsFilter(server.id, status);
+                            },
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: { color: lc.textStrong, boxWidth: 12, usePointStyle: true }
+                                },
+                                tooltip: {
+                                    backgroundColor: lc.surface,
+                                    titleColor: lc.textStrong,
+                                    bodyColor: lc.textStrong,
+                                    borderColor: lc.grid,
+                                    borderWidth: 1,
+                                    callbacks: {
+                                        afterBody: function (items) {
+                                            if (!items || !items.length) return '';
+                                            var server = servers[items[0].dataIndex];
+                                            var lines = ['انقر للفلترة حسب السيرفر والحالة'];
+                                            if (server && server.reachable === false) {
+                                                lines.unshift('السيرفر خارج الخدمة حالياً');
+                                            }
+                                            return lines;
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    beginAtZero: true,
+                                    ticks: { color: lc.text, precision: 0 },
+                                    grid: { color: lc.grid }
+                                },
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { color: lc.text, precision: 0 },
+                                    grid: { color: horizontal ? lc.grid : 'transparent' }
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+
+            function loadLiveConnectionInsights() {
+                var btn = document.getElementById('nmLiveConnRefreshBtn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('is-loading');
+                }
+                setLiveBadge(false, null);
+                fetch(liveUrl, { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('live_http_' + r.status);
+                        return r.json();
+                    })
+                    .then(function (data) {
+                        if (!data || data.error) {
+                            setLiveBadge(false, null);
+                            var badge = document.getElementById('nmLiveConnBadge');
+                            if (badge) {
+                                badge.className = 'nm-live-conn__badge nm-live-conn__badge--err';
+                                badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> تعذر التحميل';
+                            }
+                            return;
+                        }
+                        lastLivePayload = data;
+                        try {
+                            renderLiveConnectionCharts(data);
+                        } catch (renderErr) {
+                            renderLiveKpis(data);
+                            setLiveBadge(!!data.ready, data.capturedAt);
+                        }
+                    })
+                    .catch(function () {
+                        var badge = document.getElementById('nmLiveConnBadge');
+                        if (badge) {
+                            badge.className = 'nm-live-conn__badge nm-live-conn__badge--err';
+                            badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> تعذر التحميل';
+                        }
+                    })
+                    .finally(function () {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.classList.remove('is-loading');
+                        }
+                    });
             }
 
             function loadInsights() {
@@ -643,8 +1836,9 @@
                         if (leg) {
                             var ns = (data.sectors && data.sectors.length) ? data.sectors.length : 0;
                             var nr = (data.receivers && data.receivers.length) ? data.receivers.length : 0;
-                            var nc = (data.clients && data.clients.length) ? data.clients.length : 0;
-                            leg.textContent = 'على الخريطة: ' + ns + ' مرسل، ' + nr + ' مستقبل، ' + nc + ' عميل';
+                            leg.textContent = ns || nr
+                                ? ('على الخريطة: ' + ns + ' برج، ' + nr + ' لاقط')
+                                : 'اللاذقية — لا توجد أبراج أو لواقط بعد';
                         }
                     })
                     .catch(function () {
@@ -655,6 +1849,88 @@
 
             document.addEventListener('DOMContentLoaded', function () {
                 loadInsights();
+                loadLiveConnectionInsights();
+                var refreshBtn = document.getElementById('nmLiveConnRefreshBtn');
+                if (refreshBtn) {
+                    refreshBtn.addEventListener('click', function () { loadLiveConnectionInsights(); });
+                }
+                var chartsFold = document.getElementById('nmLiveChartsFold');
+                if (chartsFold) {
+                    chartsFold.addEventListener('toggle', function () {
+                        if (!chartsFold.open || !lastLivePayload) return;
+                        window.requestAnimationFrame(function () {
+                            try { renderLiveConnectionCharts(lastLivePayload); } catch (e) { /* ignore */ }
+                        });
+                    });
+                }
+                var growthFold = document.getElementById('nmGrowthChartsFold');
+                if (growthFold) {
+                    growthFold.addEventListener('toggle', function () {
+                        if (!growthFold.open || !lastPayload) return;
+                        window.requestAnimationFrame(function () {
+                            try { buildCharts(lastPayload); } catch (e) { /* ignore */ }
+                        });
+                    });
+                }
+                var mapFold = document.getElementById('nmMapFold');
+                if (mapFold) {
+                    mapFold.addEventListener('toggle', function () {
+                        if (!mapFold.open || !lastPayload) return;
+                        window.requestAnimationFrame(function () {
+                            try {
+                                buildMap(lastPayload);
+                                if (nmMap) nmMap.invalidateSize();
+                            } catch (e) { /* ignore */ }
+                        });
+                    });
+                }
+                var serverList = document.getElementById('nmLiveServerList');
+                if (serverList) {
+                    serverList.addEventListener('click', function (evt) {
+                        var button = evt.target && evt.target.closest
+                            ? evt.target.closest('[data-server-refresh]')
+                            : null;
+                        if (!button || button.disabled) return;
+                        evt.preventDefault();
+                        refreshOneServer(button.getAttribute('data-server-refresh'), button);
+                    });
+                }
+                var liveSection = document.getElementById('nmLiveConnectionSection');
+                var nowLayer = document.getElementById('nm-layer-now');
+                function bindLiveFilterClicks(root) {
+                    if (!root) return;
+                    root.addEventListener('click', function (evt) {
+                        var target = evt.target && evt.target.closest
+                            ? evt.target.closest('[data-live-filter]')
+                            : null;
+                        if (!target || !root.contains(target)) return;
+                        var status = target.getAttribute('data-live-filter') || 'all';
+                        openClientsFilter(null, status);
+                    });
+                }
+                bindLiveFilterClicks(liveSection);
+                bindLiveFilterClicks(nowLayer);
+                var customBtn = document.getElementById('nmOfflineCustomBtn');
+                var customDays = document.getElementById('nmOfflineCustomDays');
+                if (customBtn && customDays) {
+                    customBtn.addEventListener('click', function () {
+                        var days = parseInt(customDays.value, 10);
+                        if (!isFinite(days) || days < 1) {
+                            days = 1;
+                        }
+                        if (days > 365) {
+                            days = 365;
+                        }
+                        customDays.value = String(days);
+                        openClientsFilter(null, 'offlineN', days);
+                    });
+                    customDays.addEventListener('keydown', function (evt) {
+                        if (evt.key === 'Enter') {
+                            evt.preventDefault();
+                            customBtn.click();
+                        }
+                    });
+                }
                 var obs = new MutationObserver(function () {
                     refreshFromTheme();
                 });

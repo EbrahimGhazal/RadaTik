@@ -1,0 +1,117 @@
+@model RadaTik.Services.Payments.ShamCash.ShamCashApiRenewalPreview
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "تأكيد فاتورة التجديد";
+}
+<div class="container py-4" style="max-width:560px">
+  <h1 class="h3 mb-3">تأكيد الفاتورة</h1>
+
+  @if (ViewData["LookupOk"] is string info)
+  {
+    <div class="alert alert-success" role="alert">@info</div>
+  }
+  @if (TempData["Error"] is string err)
+  {
+    <div class="alert alert-danger" role="alert">
+      <strong>فشلت العملية:</strong> @err
+    </div>
+  }
+  <div id="startError" class="alert alert-danger d-none" role="alert"></div>
+  <div id="startProgress" class="alert alert-info d-none" role="alert"></div>
+
+  <dl class="row mb-3">
+    <dt class="col-5">المشترك</dt>
+    <dd class="col-7">@MaskSubscriberName(Model.ClientName)</dd>
+    <dt class="col-5">الكود</dt>
+    <dd class="col-7 font-monospace">@Model.SubscriberCode</dd>
+    @if (!string.IsNullOrWhiteSpace(Model.ProfileName))
+    {
+      <dt class="col-5">الباقة</dt>
+      <dd class="col-7">@Model.ProfileName</dd>
+    }
+    <dt class="col-5">الأشهر المستحقة</dt>
+    <dd class="col-7">
+      @Model.BillableMonths
+      @if (Model.MonthNames.Count > 0)
+      {
+        <span class="text-muted">(@string.Join("، ", Model.MonthNames))</span>
+      }
+    </dd>
+    <dt class="col-5">سياسة الشركة</dt>
+    <dd class="col-7 small">@Model.Invoice.PolicySummaryArabic</dd>
+  </dl>
+  <ul class="list-group mb-3">
+    @foreach (var line in Model.Invoice.Items)
+    {
+      <li class="list-group-item d-flex justify-content-between">
+        <span>@line.LabelArabic</span>
+        <strong>@line.Amount.ToString("N0") ل.س</strong>
+      </li>
+    }
+  </ul>
+  <p class="small text-muted">@Model.Invoice.DisclosureArabic</p>
+  <form method="post" asp-action="Start" asp-controller="ShamCashApiPay" id="startPayForm">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="subscriberCode" value="@Model.SubscriberCode" />
+    <button type="submit" class="btn btn-primary" id="startPayBtn">ادفع @Model.Invoice.Total.ToString("N0") ل.س عبر شام كاش</button>
+    <a class="btn btn-link" asp-action="Renew">رجوع</a>
+  </form>
+</div>
+<script>
+  (function () {
+    const form = document.getElementById('startPayForm');
+    const btn = document.getElementById('startPayBtn');
+    const errEl = document.getElementById('startError');
+    const progEl = document.getElementById('startProgress');
+    if (!form || !btn) return;
+
+    async function onSubmit(e) {
+      e.preventDefault();
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = 'جاري إنشاء فاتورة الدفع…';
+      errEl.classList.add('d-none');
+      progEl.classList.remove('d-none');
+      progEl.textContent = 'الاتصال بشام كاش لإنشاء الفاتورة…';
+
+      try {
+        const res = await fetch('@Url.Action("StartJson", "ShamCashApiPay")', {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { 'Accept': 'application/json' }
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          errEl.textContent = (data && data.message) ? data.message : 'فشل بدء الدفع.';
+          errEl.classList.remove('d-none');
+          progEl.classList.add('d-none');
+          btn.disabled = false;
+          btn.textContent = original;
+          return;
+        }
+
+        progEl.className = 'alert alert-success';
+        progEl.textContent = data.message || 'تم إنشاء الفاتورة. جاري فتح شام كاش…';
+        btn.textContent = 'تم — جاري فتح شام كاش…';
+        window.location.href = data.openingUrl || data.paymentUrl;
+      } catch (_) {
+        form.removeEventListener('submit', onSubmit);
+        form.submit();
+      }
+    }
+
+    form.addEventListener('submit', onSubmit);
+  })();
+</script>
+@functions {
+    private static string MaskSubscriberName(string? name)
+    {
+        string value = (name ?? string.Empty).Trim();
+        if (value.Length == 0)
+        {
+            return "مشترك";
+        }
+
+        return value[0] + new string('*', Math.Min(6, Math.Max(2, value.Length - 1)));
+    }
+}

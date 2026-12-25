@@ -33,14 +33,16 @@ public sealed class ClientPortalBeginnerHomeTests
     public void Sidebar_ShowsTasksWithoutNestedMenus()
     {
         string view = File.ReadAllText(FindFile("RadaTik", "Areas", "ClientPortal", "Views", "Shared", "_Sidebar.cshtml"));
-        Assert.Contains("ماذا تريد؟", view);
-        Assert.Contains("جدّد اشتراكي", view);
-        Assert.Contains("الإنترنت لا يعمل", view);
-        Assert.Contains("MaintenanceRequests", view);
-        Assert.Contains("SpeedChangeRequests", view);
-        Assert.DoesNotContain("إدارة الاشتراك", view);
-        Assert.DoesNotContain("nav-sublist", view);
-        Assert.DoesNotContain("معدلي المباشر", view);
+        string catalog = File.ReadAllText(FindFile("RadaTik", "Navigation", "ClientPortalSidebarCatalog.cs"));
+        Assert.Contains("CompanySidebarRole.Client", view);
+        Assert.Contains("ماذا تريد؟", catalog);
+        Assert.Contains("جدّد اشتراكي", catalog);
+        Assert.Contains("الإنترنت لا يعمل", catalog);
+        Assert.Contains("MaintenanceRequests", catalog);
+        Assert.Contains("SpeedChangeRequests", catalog);
+        Assert.DoesNotContain("إدارة الاشتراك", catalog);
+        Assert.DoesNotContain("nav-sublist", catalog);
+        Assert.DoesNotContain("معدلي المباشر", catalog);
     }
 
     [Fact]
@@ -61,7 +63,9 @@ public sealed class ClientPortalBeginnerHomeTests
     public void Layout_ExposesMobileDockShortcuts()
     {
         string layout = File.ReadAllText(FindFile("RadaTik", "Areas", "ClientPortal", "Views", "Shared", "_Layout.cshtml"));
-        Assert.Contains("_MobileDock", layout);
+        string shell = File.ReadAllText(FindFile("RadaTik", "Views", "Shared", "_Shell.cshtml"));
+        Assert.Contains("_AreaChromeLayout", layout);
+        Assert.Contains("_MobileDock", shell);
 
         string dock = File.ReadAllText(FindFile("RadaTik", "Areas", "ClientPortal", "Views", "Shared", "_MobileDock.cshtml"));
         Assert.Contains("client-portal-dock", dock);

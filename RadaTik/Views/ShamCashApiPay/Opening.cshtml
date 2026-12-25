@@ -1,0 +1,111 @@
+@model RadaTik.Controllers.ShamCashApiOpeningModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "فتح صفحة الدفع";
+}
+<div class="container py-4" style="max-width:560px">
+  <div class="alert alert-success" role="status">
+    <strong>تم إنشاء فاتورة الدفع بنجاح.</strong>
+    المبلغ المطلوب: <strong>@Model.ExpectedAmount.ToString("N0") ل.س</strong>
+  </div>
+
+  @if (Model.RenewalNet.HasValue || Model.PlatformFee.HasValue || Model.BillableMonths.HasValue)
+  {
+    <ul class="list-unstyled small text-muted mb-3">
+      @if (Model.BillableMonths is int months)
+      {
+        <li>عدد الأشهر في الفاتورة: <strong>@months</strong></li>
+      }
+      @if (Model.RenewalNet is decimal net)
+      {
+        <li>صافي التجديد للشركة: <strong>@net.ToString("N0") ل.س</strong></li>
+      }
+      @if (Model.PlatformFee is decimal fee && fee > 0m)
+      {
+        <li>عمولة منصة رادتك: <strong>@fee.ToString("N0") ل.س</strong></li>
+      }
+    </ul>
+  }
+
+  <div class="mb-3 p-3 border rounded">
+    <div class="text-muted small mb-1">رقم فاتورة شام كاش (للصق في التطبيق عند الحاجة)</div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <code class="fs-5 user-select-all" id="billNoText">@Model.BillNo</code>
+      <button type="button" class="btn btn-outline-primary btn-sm" id="copyBillBtn">نسخ الرقم</button>
+    </div>
+    <div class="small text-success d-none mt-2" id="copyOk" role="status">تم النسخ إلى الحافظة.</div>
+    <div class="small text-danger d-none mt-2" id="copyFail" role="alert">تعذر النسخ تلقائياً — انسخ الرقم يدوياً.</div>
+  </div>
+
+  <p class="mb-2" id="deviceHint">جاري تجهيز فتح صفحة شام كاش…</p>
+  <p class="small text-muted mb-3">
+    على الموبايل: يُنسخ رقم الفاتورة ثم يُفتح رابط الدفع الرسمي. إن فُتح تطبيق شام كاش يمكنك لصق الرقم عند الطلب.
+    رمز التأكيد (OTP) من شام كاش ولا يمكن تخطيه من رادتك.
+  </p>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-primary btn-lg" id="openPayBtn" rel="noopener" href="@Model.PaymentUrl" target="_blank">
+      فتح صفحة شام كاش
+    </a>
+    <a class="btn btn-outline-secondary" asp-action="Renew">عملية جديدة</a>
+  </div>
+</div>
+<script>
+  (function () {
+    const paymentUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PaymentUrl));
+    const billNo = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BillNo));
+    const hint = document.getElementById('deviceHint');
+    const copyBtn = document.getElementById('copyBillBtn');
+    const copyOk = document.getElementById('copyOk');
+    const copyFail = document.getElementById('copyFail');
+
+    function isMobile() {
+      const ua = navigator.userAgent || '';
+      return /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)
+        || (navigator.maxTouchPoints > 1 && /Mac/.test(ua));
+    }
+
+    async function copyBillNo() {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(billNo);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = billNo;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        copyOk.classList.remove('d-none');
+        copyFail.classList.add('d-none');
+        return true;
+      } catch (_) {
+        copyOk.classList.add('d-none');
+        copyFail.classList.remove('d-none');
+        return false;
+      }
+    }
+
+    function openPayment() {
+      // نفس رابط createBill الرسمي — بدون deep link مخمّن
+      window.location.href = paymentUrl;
+    }
+
+    copyBtn?.addEventListener('click', function () { copyBillNo(); });
+
+    const mobile = isMobile();
+    if (mobile) {
+      hint.textContent = 'جهاز موبايل: ننسخ رقم الفاتورة ثم نفتح رابط الدفع…';
+      copyBillNo().finally(function () {
+        setTimeout(openPayment, 400);
+      });
+    } else {
+      hint.textContent = 'جهاز كمبيوتر/لابتوب: فتح موقع شام كاش…';
+      setTimeout(openPayment, 250);
+    }
+  })();
+</script>

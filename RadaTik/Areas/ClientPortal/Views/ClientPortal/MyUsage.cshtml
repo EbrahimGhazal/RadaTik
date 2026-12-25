@@ -1,0 +1,155 @@
+@model RadaTik.ViewModels.ClientPortal.ClientPortalMyUsageViewModel
+@using RadaTik.Helpers
+@using RadaTik.Services.Traffic
+@{
+    ViewData["Title"] = "استهلاكي";
+    var history = Model.History;
+    var nextReset = !string.IsNullOrWhiteSpace(history.NextResetUtcIso)
+        && DateTime.TryParse(history.NextResetUtcIso, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime resetUtc)
+        ? AppClock.Format(resetUtc.ToUniversalTime(), "yyyy/MM/dd HH:mm")
+        : "1 من الشهر التالي";
+    var peakLabel = string.IsNullOrWhiteSpace(history.PeakMonthKey)
+        ? "—"
+        : ClientMonthlyDownloadPolicy.FormatMonthLabelAr(history.PeakMonthKey);
+}
+
+<div class="client-portal client-portal-usage-page">
+    <div class="support-page-head">
+        <div>
+            <h2><i class="fas fa-database"></i> استهلاكي</h2>
+            <p class="text-muted mb-0">إجمالي التحميل لكل شهر تقويمي بتوقيت دمشق — يُصفَّر تلقائياً في بداية كل شهر.</p>
+        </div>
+        <a asp-route="clientPortal-actions" asp-route-action="MyTraffic" class="btn btn-outline-secondary support-page-head__action">
+            <i class="fas fa-chart-line"></i> سرعتي
+        </a>
+    </div>
+
+    <div class="support-summary">
+        <article class="support-summary__item">
+            <span>هذا الشهر</span>
+            <strong>@ClientMonthlyDownloadPolicy.FormatBytes(history.CurrentMonthBytes)</strong>
+        </article>
+        <article class="support-summary__item">
+            <span>إجمالي المسجّل</span>
+            <strong>@ClientMonthlyDownloadPolicy.FormatBytes(history.LifetimeBytes)</strong>
+        </article>
+        <article class="support-summary__item">
+            <span>أعلى شهر</span>
+            <strong>@ClientMonthlyDownloadPolicy.FormatBytes(history.PeakMonthBytes)</strong>
+            <small class="d-block text-muted mt-1">@peakLabel</small>
+        </article>
+        <article class="support-summary__item">
+            <span>التصفير التالي</span>
+            <strong style="font-size:1rem;">@nextReset</strong>
+        </article>
+        <article class="support-summary__item">
+            <span>السرعة الحالية</span>
+            <strong>@history.CurrentSpeedDisplay</strong>
+            @if (!string.IsNullOrWhiteSpace(Model.ProfileName))
+            {
+                <small class="d-block text-muted mt-1">@Model.ProfileName</small>
+            }
+        </article>
+        <article class="support-summary__item @(history.NeedsUpgrade ? "is-due" : "")">
+            <span>السرعة التي تحتاجها</span>
+            <strong>@history.NeededSpeedDisplay</strong>
+            @if (!string.IsNullOrWhiteSpace(history.NeededSpeedNote))
+            {
+                <small class="d-block text-muted mt-1">@history.NeededSpeedNote</small>
+            }
+        </article>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 client-usage-table">
+                    <thead>
+                        <tr>
+                            <th>الشهر</th>
+                            <th>الحالة</th>
+                            <th>إجمالي التحميل</th>
+                            <th>ج.ب</th>
+                            <th>متوسط يومي</th>
+                            <th>السرعة الحالية</th>
+                            <th>السرعة التي تحتاجها</th>
+                            <th>مقارنة بالشهر السابق</th>
+                            <th>أيام القياس</th>
+                            <th>آخر تحديث</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @if (history.Months.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="10" class="text-center text-muted py-4">لا توجد بيانات استهلاك بعد.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var m in history.Months)
+                        {
+                            <tr class="@(m.IsCurrentMonth ? "table-primary" : null)">
+                                <td>
+                                    <div class="fw-semibold">@m.MonthLabelAr</div>
+                                    <div class="small text-muted">@m.MonthKey</div>
+                                </td>
+                                <td>
+                                    @if (m.IsCurrentMonth)
+                                    {
+                                        <span class="badge bg-primary">@m.StatusLabelAr</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">@m.StatusLabelAr</span>
+                                    }
+                                </td>
+                                <td class="fw-semibold">@m.DownloadFormatted</td>
+                                <td>@m.DownloadGigabytes.ToString("0.##")</td>
+                                <td>@m.AverageFormatted</td>
+                                <td>@m.CurrentSpeedDisplay</td>
+                                <td>
+                                    <span class="@(m.NeedsUpgrade ? "text-danger fw-semibold" : "")">@m.NeededSpeedDisplay</span>
+                                </td>
+                                <td>
+                                    @if (m.ChangePercentVsPrevious is double pct)
+                                    {
+                                        var cls = pct > 0 ? "text-danger" : (pct < 0 ? "text-success" : "text-muted");
+                                        var sign = pct > 0 ? "+" : "";
+                                        <span class="@cls">@sign@pct.ToString("0.#")%</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td>@m.MeasuredDays / @m.DaysInMonth</td>
+                                <td>@(m.LastUpdatedDamascusText ?? "—")</td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <p class="small text-muted mt-3 mb-0">
+        يُحتسب الاستهلاك من عيّنات جلسة الاشتراك أثناء تواجدك متصلاً (ومن صفحة سرعتي). الأشهر الأقدم تظهر تلقائياً بعد تراكم البيانات.
+    </p>
+</div>
+
+<style>
+    .client-portal-usage-page .client-usage-table thead th {
+        white-space: nowrap;
+        font-size: 0.85rem;
+        background: rgba(15, 23, 42, 0.04);
+    }
+    .client-portal-usage-page .client-usage-table td {
+        white-space: nowrap;
+        font-size: 0.92rem;
+    }
+    [data-theme="dark"] .client-portal-usage-page .client-usage-table thead th {
+        background: rgba(255, 255, 255, 0.06);
+    }
+</style>

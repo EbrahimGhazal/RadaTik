@@ -12,15 +12,18 @@ public sealed class CollectionCommissionChargeService : ICollectionCommissionCha
     private readonly ApplicationDbContext _db;
     private readonly ILogger<CollectionCommissionChargeService> _logger;
     private readonly ICollectionCommissionPricingResolver _pricingResolver;
+    private readonly IFinancialPostingService _posting;
 
     public CollectionCommissionChargeService(
         ApplicationDbContext db,
         ILogger<CollectionCommissionChargeService> logger,
-        ICollectionCommissionPricingResolver pricingResolver)
+        ICollectionCommissionPricingResolver pricingResolver,
+        IFinancialPostingService posting)
     {
         _db = db;
         _logger = logger;
         _pricingResolver = pricingResolver;
+        _posting = posting;
     }
 
     public async Task<CollectionCommissionChargeResult> ChargeAfterPaymentRecordedAsync(
@@ -112,6 +115,9 @@ public sealed class CollectionCommissionChargeService : ICollectionCommissionCha
             };
         }
 
+        // احفظ العمولة على عملية الدفع نفسها حتى لا تضيع عند تغيير النسبة أو تصفير سجل المحفظة.
+        payment.CommissionAmount = fee;
+
         string actorId = payment.ReceivedByUserId;
         if (string.IsNullOrWhiteSpace(actorId))
         {
@@ -162,6 +168,42 @@ public sealed class CollectionCommissionChargeService : ICollectionCommissionCha
         }
 
         await _db.SaveChangesAsync(ct);
+
+        DateTime entryDate = payment.PaymentDate == default ? DateTime.Now : payment.PaymentDate;
+        (bool grossPosted, string grossMsg) = await _posting.PostSubscriptionCollectedAsync(
+            companyNetworkId,
+            paymentTransactionId,
+            entryDate,
+            walletCurrency,
+            gross,
+            actorId,
+            ct);
+        if (!grossPosted)
+        {
+            _logger.LogWarning(
+                "Subscription GL post failed for payment #{PaymentId}: {Message}",
+                paymentTransactionId,
+                grossMsg);
+        }
+
+        if (fee > 0m)
+        {
+            (bool feePosted, string feeMsg) = await _posting.PostCollectionCommissionAsync(
+                companyNetworkId,
+                paymentTransactionId,
+                entryDate,
+                walletCurrency,
+                fee,
+                actorId,
+                ct);
+            if (!feePosted)
+            {
+                _logger.LogWarning(
+                    "Commission GL post failed for payment #{PaymentId}: {Message}",
+                    paymentTransactionId,
+                    feeMsg);
+            }
+        }
 
         _logger.LogInformation(
             "Company wallet settled for payment #{PaymentId}, company {CompanyId}, gross {Gross}, fee {Fee}, net {Net}",

@@ -16,7 +16,10 @@ public enum ClientTopUpSource
     CollectionPoint = 3,
 
     [Display(Name = "طلب من بوابة المشترك")]
-    ClientPortalRequest = 4
+    ClientPortalRequest = 4,
+
+    [Display(Name = "شام كاش الذكي")]
+    SmartPay = 5
 }
 
 /// <summary>

@@ -18,6 +18,8 @@ public sealed class ClientExpiringSoonPageModel
     public int ExpiringTomorrow { get; init; }
     public int ExpiringIn2Days { get; init; }
     public int ExpiringIn3Days { get; init; }
+    public int ExpiringIn4To7Days { get; init; }
+    public int HorizonDays { get; init; } = 3;
 }
 
 public sealed class ClientRenewSubscriptionPageModel

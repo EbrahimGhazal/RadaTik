@@ -14,6 +14,7 @@
     var isAllNetworksSelection = (ViewBag.IsAllNetworksSelection as bool?) ?? false;
     var selectedNetworkId = (ViewBag.SelectedNetworkId as int?) ?? 0;
     var networks = ViewBag.Networks as IEnumerable<Network> ?? Enumerable.Empty<Network>();
+    var canCreateServers = await PermissionService.HasPermissionAsync(User, "MikroTikServers.Create");
 }
 
 @if (TempData["Success"] != null)
@@ -29,6 +30,63 @@
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
         @TempData["Error"]
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ImportMikroTikServerWarnings"] is string importWarnings && !string.IsNullOrWhiteSpace(importWarnings))
+{
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        <i class="fas fa-exclamation-triangle me-1"></i>
+        @importWarnings
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (canCreateServers)
+{
+    <div class="modal fade" id="mikroTikServerExcelImportModal" tabindex="-1" aria-labelledby="mikroTikServerExcelImportModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="ImportFromExcel" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="targetNetworkId" value="@(selectedNetworkId > 0 ? selectedNetworkId : "")" />
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="mikroTikServerExcelImportModalLabel">
+                            <i class="fas fa-file-excel text-success"></i>
+                            استيراد السيرفرات من ملف Excel
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-2">
+                            يُضاف خادم جديد لكل صف صالح. التكرار حسب <strong>المضيف + المنفذ</strong> في الشبكة الحالية يُتخطى تلقائياً.
+                        </p>
+                        <div class="alert alert-info small py-2 mb-3">
+                            الأعمدة المطلوبة:
+                            <strong>المضيف، اسم المستخدم، كلمة المرور</strong>.
+                            اختياري: اسم الخادم، المنفذ (افتراضي 8728)، ملاحظات، معرف المستخدم، نشط.
+                        </div>
+                        <div class="alert alert-warning small py-2 mb-3">
+                            ملف التصدير لا يتضمن كلمات المرور. أدخل كلمة المرور يدوياً عند إعادة الاستيراد.
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="mikroTikServerExcelImportFile">ملف Excel أو CSV</label>
+                            <input type="file" class="form-control" id="mikroTikServerExcelImportFile" name="file"
+                                   accept=".xlsx,.xlsm,.csv,.txt" required />
+                        </div>
+                        <a asp-action="DownloadMikroTikServerExcelImportTemplate" class="btn btn-sm btn-outline-secondary">
+                            <i class="fas fa-download"></i> تنزيل قالب Excel
+                        </a>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-upload"></i> استيراد
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 }
 
@@ -52,14 +110,31 @@
                 <span class="mikrotik-servers-hero__btn-text">مراقبة الترافك المباشر</span>
             </a>
         }
-        <a asp-action="Create" class="btn btn-primary">
-            <i class="fas fa-plus"></i>
-            <span class="mikrotik-servers-hero__btn-text">إضافة خادم جديد</span>
+        <a asp-action="ExportToExcel"
+           asp-route-selectedNetworkId="@selectedNetworkId"
+           class="btn btn-outline-success"
+           title="تصدير بيانات السيرفرات إلى Excel">
+            <i class="fas fa-file-export"></i>
+            <span class="mikrotik-servers-hero__btn-text">تصدير إلى Excel</span>
         </a>
-        <a asp-action="CreateBulk" class="btn btn-outline-primary">
-            <i class="fas fa-layer-group"></i>
-            <span class="mikrotik-servers-hero__btn-text">إضافة مجموعة سيرفرات</span>
-        </a>
+        @if (canCreateServers)
+        {
+            <button type="button"
+                    class="btn btn-outline-success"
+                    id="btnOpenMikroTikServerExcelImport"
+                    title="استيراد سيرفرات من ملف Excel">
+                <i class="fas fa-file-excel"></i>
+                <span class="mikrotik-servers-hero__btn-text">استيراد من Excel</span>
+            </button>
+            <a asp-action="Create" class="btn btn-primary">
+                <i class="fas fa-plus"></i>
+                <span class="mikrotik-servers-hero__btn-text">إضافة خادم جديد</span>
+            </a>
+            <a asp-action="CreateBulk" class="btn btn-outline-primary">
+                <i class="fas fa-layer-group"></i>
+                <span class="mikrotik-servers-hero__btn-text">إضافة مجموعة سيرفرات</span>
+            </a>
+        }
     </div>
 </div>
 
@@ -267,4 +342,18 @@ else
 
 @section Styles {
     <link rel="stylesheet" href="~/css/mikrotik-servers-cards.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            const excelImportBtn = document.getElementById('btnOpenMikroTikServerExcelImport');
+            const excelImportModalEl = document.getElementById('mikroTikServerExcelImportModal');
+            if (excelImportBtn && excelImportModalEl && typeof bootstrap !== 'undefined') {
+                excelImportBtn.addEventListener('click', function () {
+                    bootstrap.Modal.getOrCreateInstance(excelImportModalEl).show();
+                });
+            }
+        })();
+    </script>
 }

@@ -5,6 +5,7 @@ using global::RadaTik.Data;
 using global::RadaTik.Helpers;
 using global::RadaTik.Models;
 using global::RadaTik.Security;
+using global::RadaTik.Services.Auth;
 
 namespace RadaTik.Areas.SystemAdmin.Controllers
 {
@@ -15,10 +16,14 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
         private sealed record PendingLatestCard(string key, string title, int count, string icon, string? url);
 
         private readonly ApplicationDbContext _context;
+        private readonly IPasswordResetAudienceDirectory _passwordResetAudienceDirectory;
 
-        public NotificationsController(ApplicationDbContext context)
+        public NotificationsController(
+            ApplicationDbContext context,
+            IPasswordResetAudienceDirectory passwordResetAudienceDirectory)
         {
             _context = context;
+            _passwordResetAudienceDirectory = passwordResetAudienceDirectory;
         }
 
         /// <summary>
@@ -47,9 +52,14 @@ namespace RadaTik.Areas.SystemAdmin.Controllers
                 .AsNoTracking()
                 .CountAsync(r => r.RequestTargetType == CollectionPointTopUpTarget.SystemAdmin && r.Status == CollectionPointTopUpStatus.Pending);
 
-            int passwordResetRequests = await _context.PasswordResetRequests
-                .AsNoTracking()
-                .CountAsync(r => r.ResetMethod == PasswordResetMethod.AdminRequest && r.Status == PasswordResetStatus.Pending);
+            HashSet<string> escalatedUserIds =
+                await _passwordResetAudienceDirectory.GetRequesterUserIdsAsync(PasswordResetAudience.SystemAdmin);
+            int passwordResetRequests = await _passwordResetAudienceDirectory
+                .FilterRequestsForAudience(
+                    _context.PasswordResetRequests.AsNoTracking(),
+                    PasswordResetAudience.SystemAdmin,
+                    escalatedUserIds)
+                .CountAsync(r => r.Status == PasswordResetStatus.Pending);
 
             int total = joinRequests + serviceRequests + topUpRequests + collectionPointTopUps + passwordResetRequests;
             int operationsTotal = joinRequests + serviceRequests + passwordResetRequests;

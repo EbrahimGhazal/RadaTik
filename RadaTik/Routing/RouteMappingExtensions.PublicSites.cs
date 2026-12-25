@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
+using RadaTik.Helpers;
+
 namespace RadaTik.Routing;
 
 public static partial class RouteMappingExtensions
@@ -45,6 +48,66 @@ public static partial class RouteMappingExtensions
             pattern: "RadaTik/DownloadCompany",
             defaults: new { area = "RadaTik", controller = "Public", action = "DownloadCompany" });
 
+        app.MapControllerRoute(
+            name: "radatik-outdoor-wifi-en",
+            pattern: "RadaTik/outdoor-wifi",
+            defaults: new { area = "RadaTik", controller = "Public", action = "OutdoorWifi" });
+
+        app.MapControllerRoute(
+            name: "radatik-wifi-outdoor-en",
+            pattern: "RadaTik/wifi-outdoor",
+            defaults: new { area = "RadaTik", controller = "Public", action = "OutdoorWifi" });
+
+        app.MapControllerRoute(
+            name: "radatik-wireless-internet-en",
+            pattern: "RadaTik/wireless-internet",
+            defaults: new { area = "RadaTik", controller = "Public", action = "OutdoorWifi" });
+
+        app.MapControllerRoute(
+            name: "radatik-latakia-en",
+            pattern: "RadaTik/latakia",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Latakia" });
+
+        app.MapControllerRoute(
+            name: "radatik-latakia-wireless",
+            pattern: "RadaTik/wireless-internet-latakia",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Latakia" });
+
+        app.MapControllerRoute(
+            name: "radatik-skybeam-brand",
+            pattern: "RadaTik/skybeam",
+            defaults: new { area = "RadaTik", controller = "Public", action = "About" });
+
+        app.MapControllerRoute(
+            name: "radatik-knowledge-en",
+            pattern: "RadaTik/knowledge",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Knowledge" });
+
+        app.MapControllerRoute(
+            name: "radatik-knowledge-base",
+            pattern: "RadaTik/knowledge-base",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Knowledge" });
+
+        app.MapControllerRoute(
+            name: "radatik-cctv-en",
+            pattern: "RadaTik/cctv",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Cctv" });
+
+        app.MapControllerRoute(
+            name: "radatik-cameras-en",
+            pattern: "RadaTik/cameras",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Cctv" });
+
+        app.MapControllerRoute(
+            name: "radatik-software-en",
+            pattern: "RadaTik/software",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Software" });
+
+        app.MapControllerRoute(
+            name: "radatik-web-development-en",
+            pattern: "RadaTik/web-development",
+            defaults: new { area = "RadaTik", controller = "Public", action = "Software" });
+
         app.MapAreaControllerRoute(
             name: "radatik-area",
             areaName: "RadaTik",
@@ -67,7 +130,20 @@ public static partial class RouteMappingExtensions
             pattern: "sitemap.xml",
             defaults: new { area = "RadaTik", controller = "Public", action = "Sitemap" });
 
+        app.MapGet("/llms.txt", (HttpContext http) =>
+            Results.Text(PublicSeo.LlmsTxt(PublicSeo.PublicBaseUrl(http.Request)), "text/plain; charset=utf-8"))
+            .AllowAnonymous();
+
+        app.MapGet("/llms-full.txt", (HttpContext http) =>
+            Results.Text(PublicSeo.LlmsFullTxt(PublicSeo.PublicBaseUrl(http.Request)), "text/plain; charset=utf-8"))
+            .AllowAnonymous();
+
+        app.MapGet("/.well-known/security.txt", () =>
+            Results.Text(PublicSeo.SecurityTxt(), "text/plain; charset=utf-8"))
+            .AllowAnonymous();
+
         // الصفحة الجذرية → الموقع العام بعنوانه القانوني
-        app.MapGet("/", () => Results.Redirect("/RadaTik", permanent: true));
+        app.MapGet("/", () => Results.Redirect("/RadaTik", permanent: true))
+            .AllowAnonymous();
     }
 }

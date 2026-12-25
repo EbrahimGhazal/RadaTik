@@ -7,13 +7,13 @@ public sealed class MaintenanceRequestDetailsMobileViewTests
     [Fact]
     public void EmployeeMaintenanceRequestDetails_UsesReadableVisitCards()
     {
-        string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyEmployee", "Views", "RequestsManagement", "MaintenanceRequestDetails.cshtml"));
+        string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "RequestsManagement", "MaintenanceRequestDetails.cshtml"));
         Assert.Contains("radtk-page-maint-details", view);
         Assert.Contains("maint-request-details-page", view);
         Assert.Contains("_MaintenanceRequestDetailsBody", view);
         Assert.Contains("maintenance-request-details-cards.css", view);
         Assert.Contains("maintenance-request-details.js", view);
-        Assert.Contains("employee-requestsManagement", view);
+        Assert.Contains("TenantAreaRoutes.RequestsManagement", view);
         Assert.Contains("max-width: 1199.98px", File.ReadAllText(FindFile("RadaTik", "wwwroot", "css", "maintenance-request-details-cards.css")));
     }
 
@@ -56,7 +56,7 @@ public sealed class MaintenanceRequestDetailsMobileViewTests
         string view = File.ReadAllText(FindFile("RadaTik", "Areas", "CompanyAdmin", "Views", "RequestsManagement", "MaintenanceRequestDetails.cshtml"));
         Assert.Contains("_MaintenanceRequestDetailsBody", view);
         Assert.Contains("ShowInvoiceLedgerLinks", view);
-        Assert.Contains("networkManager-requestsManagement", view);
+        Assert.Contains("TenantAreaRoutes.RequestsManagement", view);
         Assert.Contains("maintenance-request-details-cards.css", view);
     }
 

@@ -19,7 +19,7 @@
 
 <div class="page-header mb-3">
     <h1 class="page-title"><i class="fas fa-user-cog"></i> @ViewData["Title"]</h1>
-    <p class="text-muted mb-0">يمكنك تعديل اسمك الكامل وبريدك الإلكتروني ورقم الجوال وكلمة مرور النظام في أي وقت. لا يمكن تغيير بيانات MikroTik.</p>
+    <p class="text-muted mb-0">يمكنك تعديل جميع بياناتك الشخصية وكلمة مرور النظام في أي وقت. لا يمكن تغيير بيانات MikroTik.</p>
 </div>
 
 <partial name="_TempDataAlerts" />
@@ -50,7 +50,8 @@
                 <form asp-area="CompanyEmployee"
                       asp-controller="Account"
                       asp-action="UpdateProfile"
-                      method="post">
+                      method="post"
+                      id="employeeProfileForm">
                     @Html.AntiForgeryToken()
                     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
                     <div class="row g-3">
@@ -72,6 +73,18 @@
                             <label asp-for="PhoneNumber" class="form-label"></label>
                             <input asp-for="PhoneNumber" class="form-control" />
                             <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                        </div>
+                        <div class="col-12">
+                            @{
+                                ViewData["FormId"] = "employeeProfileForm";
+                                ViewData["RequireEditMode"] = false;
+                                ViewData["MapId"] = "employeeProfileMap";
+                                ViewData["AddressValue"] = Model.Address;
+                                ViewData["LatitudeValue"] = Model.AddressLatitude;
+                                ViewData["LongitudeValue"] = Model.AddressLongitude;
+                            }
+                            <partial name="_ProfileAddressPicker" />
+                            <span asp-validation-for="Address" class="text-danger"></span>
                         </div>
                     </div>
                     <button type="submit" class="btn btn-primary mt-3">
@@ -138,6 +151,8 @@
         </div>
     </div>
 </div>
+
+@await Component.InvokeAsync("TwoFactorSettings")
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

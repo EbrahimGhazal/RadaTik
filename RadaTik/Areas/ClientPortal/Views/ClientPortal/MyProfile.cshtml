@@ -1,15 +1,24 @@
 @model RadaTik.ViewModels.ClientPortal.ClientProfileViewModel
+@using RadaTik.Helpers
 @using RadaTik.Security
 @{
     ViewData["Title"] = "بياناتي";
     var hasLocation = Model.Latitude.HasValue && Model.Longitude.HasValue;
     var defaultLat = Model.Latitude ?? 34.8;
     var defaultLng = Model.Longitude ?? 38.0;
+    string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value!;
+    string DashDate(DateTime? value) => value.HasValue ? value.Value.ToString("yyyy/MM/dd") : "—";
+    string DashDateTime(DateTime? value) => value.HasValue ? AppClock.Format(value.Value, "yyyy/MM/dd HH:mm") : "—";
     var heroChips = new List<(string IconClass, string Text)>
     {
         ("fas fa-user", "صلاحية: عميل"),
-        ("fas fa-map-marker-alt", "موقع السكن")
+        ("fas fa-wifi", Model.AccountStatusLabel),
+        ("fas fa-wallet", Model.BalanceDisplay)
     };
+    if (!string.IsNullOrWhiteSpace(Model.ProfileName))
+    {
+        heroChips.Insert(1, ("fas fa-gauge-high", Model.ProfileName!));
+    }
     if (Model.IsVip)
     {
         heroChips.Insert(0, ("fas fa-crown", "VIP — مشترك مميز"));
@@ -25,7 +34,7 @@
              view-data='new ViewDataDictionary(ViewData)
              {
                  ["HeroTitle"] = "بياناتي",
-                 ["HeroSubtitle"] = "يمكنك تعديل الاسم الكامل والبريد ورقم الجوال وكلمة مرور النظام في أي وقت. اسم المستخدم وكلمة المرور على MikroTik ثابتان.",
+                 ["HeroSubtitle"] = "هنا كل بيانات حسابك واشتراكك. يمكنك تعديل البيانات الشخصية والموقع. اسم مستخدم MikroTik وكلمة مروره ثابتان.",
                  ["HeroIconClass"] = "fas fa-user-circle",
                  ["HeroChips"] = heroChips
              }' />
@@ -52,9 +61,57 @@
                 {
                     <div class="small text-muted">منذ @Model.VipSince.Value.ToString("yyyy/MM/dd")</div>
                 }
+                @if (Model.VipBenefitKind != RadaTik.Models.ClientVipBenefitKind.None)
+                {
+                    <div class="small text-muted">الميزة: @Model.VipBenefitLabel</div>
+                }
             </div>
         </div>
     }
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-sim-card"></i> بيانات الاشتراك والحساب</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0 client-profile-readonly-grid">
+                        <dt class="col-sm-5">الباقة</dt><dd class="col-sm-7">@Dash(Model.ProfileName)</dd>
+                        <dt class="col-sm-5">حالة الحساب</dt><dd class="col-sm-7">@Model.AccountStatusLabel</dd>
+                        <dt class="col-sm-5">الرصيد</dt><dd class="col-sm-7">@Model.BalanceDisplay</dd>
+                        <dt class="col-sm-5">بداية الخدمة</dt><dd class="col-sm-7">@DashDate(Model.ServiceStartDate)</dd>
+                        <dt class="col-sm-5">نهاية الخدمة</dt><dd class="col-sm-7">@DashDate(Model.ServiceEndDate)</dd>
+                        <dt class="col-sm-5">انتهاء الصلاحية</dt><dd class="col-sm-7">@DashDate(Model.AccountExpirationDate)</dd>
+                        <dt class="col-sm-5">الفاتورة القادمة</dt><dd class="col-sm-7">@DashDate(Model.NextBillingDate)</dd>
+                        <dt class="col-sm-5">آخر تجديد</dt><dd class="col-sm-7">@DashDate(Model.LastRenewalDate)</dd>
+                        <dt class="col-sm-5">تاريخ الإضافة</dt><dd class="col-sm-7">@DashDate(Model.CreatedDate)</dd>
+                        <dt class="col-sm-5">آخر تحديث</dt><dd class="col-sm-7">@DashDateTime(Model.LastUpdated)</dd>
+                        <dt class="col-sm-5">آخر ظهور متصل</dt><dd class="col-sm-7">@DashDateTime(Model.LastSeenOnlineUtc)</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-network-wired"></i> الشبكة والاتصال</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0 client-profile-readonly-grid">
+                        <dt class="col-sm-5">الشركة / الشبكة</dt><dd class="col-sm-7">@Dash(Model.NetworkName)</dd>
+                        <dt class="col-sm-5">المستقبل</dt><dd class="col-sm-7">@Dash(Model.ReceiverName)</dd>
+                        <dt class="col-sm-5">القطاع</dt><dd class="col-sm-7">@Dash(Model.SectorName)</dd>
+                        <dt class="col-sm-5">الخدمة</dt><dd class="col-sm-7">@Dash(Model.Service)</dd>
+                        <dt class="col-sm-5">حالة الاتصال</dt><dd class="col-sm-7">@Dash(Model.ConnectionStatus)</dd>
+                        <dt class="col-sm-5">عنوان IP</dt><dd class="col-sm-7"><code>@Dash(Model.IpAddress)</code></dd>
+                        <dt class="col-sm-5">عنوان MAC</dt><dd class="col-sm-7"><code>@Dash(Model.MacAddress)</code></dd>
+                        <dt class="col-sm-5">وقت التشغيل</dt><dd class="col-sm-7">@Dash(Model.Uptime)</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <partial name="_ClientNationalIdCard" model="new RadaTik.ViewModels.Clients.ClientNationalIdCardViewModel
     {
@@ -83,6 +140,11 @@
                             <span asp-validation-for="Name" class="text-danger"></span>
                         </div>
                         <div class="form-group mb-3">
+                            <label asp-for="NationalId" class="form-label"></label>
+                            <input asp-for="NationalId" class="form-control" readonly disabled />
+                            <div class="form-text">الرقم الوطني ثابت ويُدار من الشركة.</div>
+                        </div>
+                        <div class="form-group mb-3">
                             <label asp-for="Email" class="form-label"></label>
                             <input asp-for="Email" class="form-control client-editable" placeholder="email@example.com" readonly />
                             <span asp-validation-for="Email" class="text-danger"></span>
@@ -101,6 +163,37 @@
                             <label asp-for="MikroTikUserName" class="form-label"></label>
                             <input asp-for="MikroTikUserName" class="form-control" readonly disabled />
                             <div class="form-text">ممنوع تغيير اسم المستخدم أو كلمة المرور على سيرفر MikroTik.</div>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label asp-for="Occupation" class="form-label"></label>
+                            <input asp-for="Occupation" class="form-control client-editable" placeholder="مثال: مهندس، طالب..." readonly />
+                            <span asp-validation-for="Occupation" class="text-danger"></span>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label asp-for="Workplace" class="form-label"></label>
+                            <input asp-for="Workplace" class="form-control client-editable" placeholder="مكان العمل" readonly />
+                            <span asp-validation-for="Workplace" class="text-danger"></span>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label asp-for="Building" class="form-label"></label>
+                                    <input asp-for="Building" class="form-control client-editable" placeholder="اسم / رقم البناء" readonly />
+                                    <span asp-validation-for="Building" class="text-danger"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label asp-for="Floor" class="form-label"></label>
+                                    <input asp-for="Floor" class="form-control client-editable" placeholder="الطابق" readonly />
+                                    <span asp-validation-for="Floor" class="text-danger"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label asp-for="PowerSource" class="form-label"></label>
+                            <input asp-for="PowerSource" class="form-control client-editable" placeholder="مثال: كهرباء عامة / طاقة شمسية" readonly />
+                            <span asp-validation-for="PowerSource" class="text-danger"></span>
                         </div>
                         <div class="form-group mb-0">
                             <label asp-for="ResidenceAddress" class="form-label"></label>
@@ -217,6 +310,8 @@
             </form>
         </div>
     </div>
+
+    @await Component.InvokeAsync("TwoFactorSettings")
 </div>
 
 <style>
@@ -230,6 +325,16 @@
         border-radius: 12px;
         background: linear-gradient(135deg, rgba(245, 215, 110, 0.28), rgba(212, 160, 23, 0.12));
         border: 1px solid rgba(212, 160, 23, 0.45);
+    }
+    .client-profile-readonly-grid dt {
+        font-weight: 600;
+        color: var(--bs-secondary-color);
+        font-size: 0.86rem;
+        margin-bottom: 0.45rem;
+    }
+    .client-profile-readonly-grid dd {
+        margin-bottom: 0.45rem;
+        font-variant-numeric: tabular-nums;
     }
 </style>
 

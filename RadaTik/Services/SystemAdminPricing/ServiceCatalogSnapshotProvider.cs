@@ -49,11 +49,21 @@ public sealed class ServiceCatalogSnapshot
     public RecurringServiceSnapshot ClientPricing { get; init; } = new();
     public RecurringServiceSnapshot UserPricing { get; init; } = new();
     public RecurringServiceSnapshot SpeedProfilePricing { get; init; } = new();
+    public RecurringServiceSnapshot WarehousePricing { get; init; } = new();
+    public RecurringServiceSnapshot MoneyDiaryPricing { get; init; } = new();
+    public RecurringServiceSnapshot PayrollPricing { get; init; } = new();
+    public RecurringServiceSnapshot ErpPricing { get; init; } = new();
+    public RecurringServiceSnapshot MikroTikProgrammingPricing { get; init; } = new();
+    /// <summary>تسعير كل دور موظف AI — المفتاح = FeatureKey (مثل AiAgentReception).</summary>
+    public IReadOnlyDictionary<string, RecurringServiceSnapshot> AiAgentPricings { get; init; } =
+        new Dictionary<string, RecurringServiceSnapshot>(StringComparer.OrdinalIgnoreCase);
     public ReportServiceSnapshot ReportPricing { get; init; } = new();
     public decimal ProfilePriceTax { get; init; }
     public bool HasProfilePriceTax { get; init; }
     public MaintenanceCommissionMode MaintenanceCommissionMode { get; init; } = MaintenanceCommissionMode.Fixed;
     public decimal MaintenanceCommissionValue { get; init; }
+    public MaintenanceCommissionMode PayrollWalletTransferCommissionMode { get; init; } = MaintenanceCommissionMode.Fixed;
+    public decimal PayrollWalletTransferCommissionValue { get; init; }
 }
 
 public interface IServiceCatalogSnapshotProvider
@@ -84,6 +94,22 @@ public sealed class ServiceCatalogSnapshotProvider : IServiceCatalogSnapshotProv
         RecurringServiceSnapshot client = await LoadRecurringAsync(FeatureKeys.Clients, PricingChargeUnit.PerSubscriber, "المشتركين/العملاء", "إضافة وإدارة المشتركين (العملاء).", ct);
         RecurringServiceSnapshot user = await LoadRecurringAsync(FeatureKeys.Users, PricingChargeUnit.PerUser, "الموظفين/المستخدمين", "إضافة وإدارة الموظفين والمستخدمين.", ct);
         RecurringServiceSnapshot speed = await LoadRecurringAsync(FeatureKeys.Profiles, PricingChargeUnit.PerSpeedProfile, "السرعة/البروفايل", "إضافة/استيراد وإدارة بروفايلات السرعة.", ct);
+        RecurringServiceSnapshot warehouse = await LoadRecurringAsync(FeatureKeys.Warehouse, PricingChargeUnit.PerNetwork, "المستودع", "جرد الأصناف: وارد، صادر، وتصحيح — بدون ربط تلقائي بالمحفظة.", ct);
+        RecurringServiceSnapshot moneyDiary = await LoadRecurringAsync(FeatureKeys.MoneyDiary, PricingChargeUnit.PerNetwork, "دفتر الإيراد والمصروف", "تسجيل ما دخل وخرج نقداً أو بنكياً بشكل يومي بسيط.", ct);
+        RecurringServiceSnapshot payroll = await LoadRecurringAsync(FeatureKeys.Payroll, PricingChargeUnit.PerNetwork, "رواتب الموظفين", "قائمة موظفين ودفعات شهرية — منفصلة عن دفتر الإيراد والمصروف.", ct);
+        RecurringServiceSnapshot erp = await LoadRecurringAsync(FeatureKeys.Erp, PricingChargeUnit.PerNetwork, "نظام ERP متكامل", "إدارة موظفين، عملاء، مهام، مكافآت وعقوبات، محاسبة، مستودع ومبيعات — بوابة موحّدة لمدير الشركة.", ct);
+        RecurringServiceSnapshot mikroTikProgramming = await LoadRecurringAsync(FeatureKeys.MikroTikProgramming, PricingChargeUnit.PerNetwork, "برمجة MikroTik", "معالج يولّد سكربت RouterOS وتعليمات التنفيذ داخل الجهاز دون تعديل الراوتر من المنصة.", ct);
+
+        Dictionary<string, RecurringServiceSnapshot> aiAgentPricings = new(StringComparer.OrdinalIgnoreCase);
+        foreach (AiAgentFeatureCatalog.Definition aiDef in AiAgentFeatureCatalog.All)
+        {
+            aiAgentPricings[aiDef.FeatureKey] = await LoadRecurringAsync(
+                aiDef.FeatureKey,
+                PricingChargeUnit.PerNetwork,
+                aiDef.DisplayName,
+                aiDef.Description,
+                ct);
+        }
 
         FeaturePricing? reportPricing = await GetLatestActivePricingAsync(
             FeatureKeys.ReportsExport,
@@ -103,6 +129,12 @@ public sealed class ServiceCatalogSnapshotProvider : IServiceCatalogSnapshotProv
             PricingBillingPeriod.OneTime,
             ct);
 
+        FeaturePricing? payrollWalletCommission = await GetLatestActivePricingAsync(
+            FeatureKeys.PayrollWalletTransferCommission,
+            null,
+            PricingBillingPeriod.OneTime,
+            ct);
+
         ServiceCatalogSnapshot snapshot = new ServiceCatalogSnapshot
         {
             Items = items,
@@ -113,6 +145,12 @@ public sealed class ServiceCatalogSnapshotProvider : IServiceCatalogSnapshotProv
             ClientPricing = client,
             UserPricing = user,
             SpeedProfilePricing = speed,
+            WarehousePricing = warehouse,
+            MoneyDiaryPricing = moneyDiary,
+            PayrollPricing = payroll,
+            ErpPricing = erp,
+            MikroTikProgrammingPricing = mikroTikProgramming,
+            AiAgentPricings = aiAgentPricings,
             ReportPricing = new ReportServiceSnapshot
             {
                 InitialPriceSyp = reportPricing?.AmountSYP ?? 0m,
@@ -123,7 +161,11 @@ public sealed class ServiceCatalogSnapshotProvider : IServiceCatalogSnapshotProv
             MaintenanceCommissionMode = maintenanceCommission?.ChargeUnit == PricingChargeUnit.PercentOfCollectedAmount
                 ? MaintenanceCommissionMode.Percent
                 : MaintenanceCommissionMode.Fixed,
-            MaintenanceCommissionValue = maintenanceCommission?.AmountSYP ?? 0m
+            MaintenanceCommissionValue = maintenanceCommission?.AmountSYP ?? 0m,
+            PayrollWalletTransferCommissionMode = payrollWalletCommission?.ChargeUnit == PricingChargeUnit.PercentOfCollectedAmount
+                ? MaintenanceCommissionMode.Percent
+                : MaintenanceCommissionMode.Fixed,
+            PayrollWalletTransferCommissionValue = payrollWalletCommission?.AmountSYP ?? 0m
         };
 
         snapshot.Documentation = await BuildDocumentationRowsAsync(snapshot, ct);
