@@ -97,6 +97,19 @@ public sealed class HardeningFollowUpTests
         Assert.Contains("@layer vendor", vendor);
         Assert.Contains("layer(vendor)", vendor);
         Assert.Contains("bootstrap.rtl.min.css", vendor);
+
+        foreach (string layout in new[]
+        {
+            Find("RadaTik", "Views", "Shared", "_AuthLayout.cshtml"),
+            Find("RadaTik", "Views", "Shared", "_Layout.cshtml"),
+            Find("RadaTik", "Views", "Shared", "_CalibrateFieldLayout.cshtml"),
+            Find("RadaTik", "Areas", "SystemAdmin", "Views", "Shared", "_SetupLayout.cshtml")
+        })
+        {
+            string html = File.ReadAllText(layout);
+            Assert.Contains("cascade-vendor-bootstrap.css", html);
+            Assert.DoesNotContain("cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.rtl.min.css", html);
+        }
     }
 
     private static string Find(params string[] relativeParts)
