@@ -2,6 +2,7 @@
 @using RadaTik.ViewModels.UI
 @using RadaTik.Services
 @using RadaTik.ViewModels
+@using RadaTik.ViewModels.ClientPortal
 @{
     ViewData["Title"] = "الرئيسية";
     int pendingMaintenance = ViewBag.PendingMaintenanceRequests ?? 0;
@@ -9,12 +10,16 @@
     var presenceActivity = ViewBag.PresenceActivity as SubscriberActivitySummary;
     var presenceWindow = ViewBag.PresenceWindow as SubscriberPresenceFilter.ResolvedWindow
         ?? SubscriberPresenceFilter.Resolve(SubscriberPresenceFilter.ModeMonth, null, null, null, null);
+    var homeUsage = ViewBag.HomeUsage as ClientPortalHomeUsageViewModel
+        ?? new ClientPortalHomeUsageViewModel();
+    string homeUsageChartJson = ViewBag.HomeUsageChartJson as string
+        ?? "{\"labels\":[],\"values\":[],\"formatted\":[],\"unit\":\"م.ب\",\"monthLabel\":\"\"}";
 
     bool isExpired = Model.AccountExpirationDate.HasValue && Model.AccountExpirationDate.Value < DateTime.Now;
     bool isExpiringSoon = Model.AccountExpirationDate.HasValue &&
                           Model.AccountExpirationDate.Value >= DateTime.Now &&
                           Model.AccountExpirationDate.Value <= DateTime.Now.AddDays(7);
-    decimal priceWithVat = Model.Profile?.PriceWithVAT ?? 0m;
+    decimal priceWithVat = ViewBag.RenewalPriceWithVat as decimal? ?? Model.Profile?.PriceWithVAT ?? 0m;
     bool canRenewFromWallet = Model.Profile != null && priceWithVat > 0 && Model.Balance >= priceWithVat;
     bool needsBalance = Model.Profile != null && priceWithVat > 0 && Model.Balance < priceWithVat;
 
@@ -58,21 +63,6 @@
 
 <div class="client-portal subscriber-home">
     <partial name="~/Views/Shared/_PageHero.cshtml" model="hero" />
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="alert alert-success">
-            <i class="fas fa-check-circle alert-icon"></i>
-            <div class="alert-content">@TempData["Success"]</div>
-        </div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="alert alert-danger">
-            <i class="fas fa-exclamation-circle alert-icon"></i>
-            <div class="alert-content">@TempData["Error"]</div>
-        </div>
-    }
 
     <section class="subscriber-status @(isExpired || !Model.IsActive ? "is-stopped" : isExpiringSoon ? "is-soon" : "is-ok")" aria-label="حالة الاشتراك">
         <p class="subscriber-status__kicker">حالة الإنترنت</p>
@@ -133,6 +123,49 @@
         </a>
     }
 
+    <section class="cp-home__usage" aria-label="استهلاك التحميل هذا الشهر">
+        <div class="cp-home__usage-head">
+            <div>
+                <h2>استهلاكي</h2>
+                <p>@(string.IsNullOrWhiteSpace(homeUsage.MonthLabelAr) ? "هذا الشهر" : homeUsage.MonthLabelAr) · توقيت دمشق · يُحتسب تلقائياً حتى لو لم تفتح الحساب</p>
+            </div>
+            <a asp-route="clientPortal-actions" asp-route-action="MyUsage" class="cp-home__text-link">التفاصيل</a>
+        </div>
+        <div class="cp-home__usage-stats">
+            <div>
+                <span>اليوم</span>
+                <strong>@homeUsage.TodayFormatted</strong>
+            </div>
+            <div>
+                <span>هذا الشهر</span>
+                <strong>@homeUsage.MonthFormatted</strong>
+            </div>
+            <div>
+                <span>متوسط يومي</span>
+                <strong>@homeUsage.AverageFormatted</strong>
+            </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(homeUsage.ChartNoteAr))
+        {
+            <p class="cp-home__usage-note">@homeUsage.ChartNoteAr</p>
+        }
+        <div class="cp-home__chart">
+            <canvas id="subscriber-usage-daily-chart" aria-label="مخطط الاستهلاك اليومي لهذا الشهر"></canvas>
+        </div>
+        @if (homeUsage.DayRows.Count > 0)
+        {
+            <ol class="cp-home__days" aria-label="الاستهلاك اليومي لهذا الشهر">
+                @foreach (var day in homeUsage.DayRows)
+                {
+                    <li class="@(day.IsToday ? "is-today" : null) @(day.HasUsage ? "has-usage" : null)">
+                        <span>@(day.IsToday ? "اليوم" : $"يوم {day.DayOfMonth}")</span>
+                        <strong>@day.Formatted</strong>
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+
     <h3 class="subscriber-tasks__title">ماذا تريد أن تفعل؟</h3>
     <div class="subscriber-tasks">
         <a class="subscriber-task" href="@Url.Action("RenewSubscription")">
@@ -147,6 +180,13 @@
             <span>
                 <strong>أضف رصيداً</strong>
                 <small>ثم استخدمه للتجديد</small>
+            </span>
+        </a>
+        <a class="subscriber-task" href="/clientPortal/sham-cash">
+            <i class="fas fa-qrcode" aria-hidden="true"></i>
+            <span>
+                <strong>ادفع بشام كاش</strong>
+                <small>رمز جاهز وتجديد تلقائي بعد الاعتماد</small>
             </span>
         </a>
         <a class="subscriber-task" href="@Url.Action("SupportChat")">
@@ -173,6 +213,7 @@
     </div>
 
     <nav class="subscriber-more" aria-label="روابط إضافية">
+        <a asp-route="clientPortal-actions" asp-route-action="MyUsage">استهلاكي</a>
         <a href="@Url.Action("MaintenanceInvoices")">فواتير الصيانة</a>
         <a href="@Url.Action("Notifications")">التنبيهات</a>
         <a href="@Url.Action("MyProfile")">بياناتي</a>
@@ -201,3 +242,70 @@
     }
 </div>
 </div>
+
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            var raw = @Html.Raw(homeUsageChartJson);
+            var canvas = document.getElementById('subscriber-usage-daily-chart');
+            if (!canvas || typeof Chart === 'undefined' || !raw || !raw.labels) return;
+
+            var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+            var grid = dark ? 'rgba(255,255,255,0.10)' : 'rgba(15,118,110,0.10)';
+            var tick = dark ? 'rgba(226,232,240,0.72)' : 'rgba(55,65,81,0.72)';
+            var bar = dark ? 'rgba(45, 212, 191, 0.55)' : 'rgba(15, 118, 110, 0.72)';
+            var barBorder = dark ? 'rgba(94, 234, 212, 1)' : 'rgba(11, 92, 86, 1)';
+
+            new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: raw.labels,
+                    datasets: [{
+                        label: 'التحميل الحقيقي (' + (raw.unit || 'م.ب') + ')',
+                        data: raw.values,
+                        backgroundColor: bar,
+                        borderColor: barBorder,
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        maxBarThickness: 18
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: function (items) {
+                                    var d = items && items[0] ? items[0].label : '';
+                                    return 'يوم ' + d;
+                                },
+                                label: function (item) {
+                                    var formatted = raw.formatted && raw.formatted[item.dataIndex];
+                                    if (formatted) return formatted;
+                                    return (item.parsed.y || 0) + ' ' + (raw.unit || 'م.ب');
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 16 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: grid },
+                            ticks: {
+                                color: tick,
+                                callback: function (v) { return v + ' ' + (raw.unit || ''); }
+                            }
+                        }
+                    }
+                }
+            });
+        })();
+    </script>
+}

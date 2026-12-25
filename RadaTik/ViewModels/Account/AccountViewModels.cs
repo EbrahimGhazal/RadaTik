@@ -38,7 +38,7 @@ namespace RadaTik.ViewModels.Account
         public string Email { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "كلمة المرور مطلوبة")]
-        [StringLength(100, ErrorMessage = "كلمة المرور يجب أن تكون على الأقل {2} حرف", MinimumLength = 6)]
+        [StringLength(100, ErrorMessage = "كلمة المرور يجب أن تكون على الأقل {2} حرف", MinimumLength = 8)]
         [DataType(DataType.Password)]
         [Display(Name = "كلمة المرور")]
         public string Password { get; set; } = string.Empty;
@@ -90,7 +90,7 @@ namespace RadaTik.ViewModels.Account
         [Required(ErrorMessage = "كلمة المرور الجديدة مطلوبة")]
         [DataType(DataType.Password)]
         [Display(Name = "كلمة المرور الجديدة")]
-        [MinLength(6, ErrorMessage = "كلمة المرور يجب ألا تقل عن 6 أحرف")]
+        [MinLength(8, ErrorMessage = "كلمة المرور يجب ألا تقل عن 8 أحرف")]
         public string NewPassword { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "تأكيد كلمة المرور مطلوب")]
@@ -126,7 +126,7 @@ namespace RadaTik.ViewModels.Account
     public class ResetPasswordViewModel
     {
         [Required(ErrorMessage = "كلمة المرور الجديدة مطلوبة")]
-        [StringLength(100, ErrorMessage = "كلمة المرور يجب أن تكون على الأقل {2} حرف", MinimumLength = 6)]
+        [StringLength(100, ErrorMessage = "كلمة المرور مطلوبة", MinimumLength = 1)]
         [DataType(DataType.Password)]
         [Display(Name = "كلمة المرور الجديدة")]
         public string NewPassword { get; set; } = string.Empty;

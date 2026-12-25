@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using RadaTik.Models;
 using RadaTik.Models.Business;
+using RadaTik.Models.NetworkAccess;
 
 namespace RadaTik.Data
 {
@@ -98,6 +99,10 @@ namespace RadaTik.Data
         public DbSet<CompanyComplaintContact> CompanyComplaintContacts { get; set; }
         public DbSet<CalibrationScenario> CalibrationScenarios { get; set; }
         public DbSet<CalibrationSessionRecord> CalibrationSessions { get; set; }
+        public DbSet<MikroTikSyncOutboxItem> MikroTikSyncOutboxItems { get; set; }
+        public DbSet<IpamSubnet> IpamSubnets { get; set; }
+        public DbSet<IpamAllocation> IpamAllocations { get; set; }
+        public DbSet<RadiusEndpoint> RadiusEndpoints { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

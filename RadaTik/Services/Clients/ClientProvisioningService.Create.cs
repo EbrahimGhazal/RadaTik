@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using RadaTik.Constants;
+using RadaTik.Domain.Clients;
 using RadaTik.Domain.Common;
 using RadaTik.Domain.ValueObjects;
 using RadaTik.Helpers;
@@ -9,6 +10,7 @@ using RadaTik.Models;
 using RadaTik.Security;
 using RadaTik.Services;
 using RadaTik.Services.Approvals;
+using RadaTik.Services.PriceOffers;
 using RadaTik.Services.PricingPolicies;
 
 namespace RadaTik.Services.Clients;
@@ -49,13 +51,66 @@ public sealed partial class ClientProvisioningService
             result.Add("MikroTikServerId", "يجب اختيار خادم المايكروتك");
         }
 
-        if (!string.IsNullOrWhiteSpace(client.PhoneNumber))
+        ServiceResult<PhoneNumber> phone = PhoneNumber.TryCreate(client.PhoneNumber);
+        if (!phone.IsSuccess)
         {
-            ServiceResult<PhoneNumber> phone = PhoneNumber.TryCreate(client.PhoneNumber);
-            if (!phone.IsSuccess)
+            result.Add("PhoneNumber", phone.ErrorMessage ?? "رقم الهاتف غير صالح");
+        }
+        else
+        {
+            client.PhoneNumber = phone.Value!.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(client.SID))
+        {
+            client.SID = SubscriberSid.GenerateNew();
+        }
+        else
+        {
+            ServiceResult<SubscriberSid> sid = SubscriberSid.TryCreate(client.SID);
+            if (!sid.IsSuccess)
             {
-                result.Add("PhoneNumber", phone.ErrorMessage ?? "رقم الهاتف غير صالح");
+                result.Add("SID", sid.ErrorMessage ?? "رقم المشترك غير صالح");
             }
+            else
+            {
+                client.SID = sid.Value!.Value;
+            }
+        }
+
+        return result;
+    }
+
+    public ClientValidationResult ValidateForEdit(Client client, bool allowUserNameChange)
+    {
+        ClientValidationResult result = ClientValidationResult.Ok();
+
+        if (string.IsNullOrWhiteSpace(client.Name))
+        {
+            result.Add("Name", "الاسم مطلوب");
+        }
+
+        if (allowUserNameChange)
+        {
+            ServiceResult<PppoeUsername> userName = PppoeUsername.TryCreate(client.UserName);
+            if (!userName.IsSuccess)
+            {
+                result.Add("UserName", userName.ErrorMessage ?? "اسم المستخدم غير صالح");
+            }
+            else
+            {
+                client.UserName = userName.Value!.Value;
+            }
+        }
+
+        ServiceResult<PhoneNumber> phone = PhoneNumber.TryCreate(client.PhoneNumber);
+        if (!phone.IsSuccess)
+        {
+            result.Add("PhoneNumber", phone.ErrorMessage ?? "رقم الهاتف غير صالح");
+        }
+        else
+        {
+            client.PhoneNumber = phone.Value!.Value;
         }
 
         if (!string.IsNullOrWhiteSpace(client.SID))
@@ -64,6 +119,10 @@ public sealed partial class ClientProvisioningService
             if (!sid.IsSuccess)
             {
                 result.Add("SID", sid.ErrorMessage ?? "رقم المشترك غير صالح");
+            }
+            else
+            {
+                client.SID = sid.Value!.Value;
             }
         }
 
@@ -75,6 +134,44 @@ public sealed partial class ClientProvisioningService
         ClientValidationResult validation = ValidateForCreate(request.Client);
         if (!validation.IsValid)
         {
+            return ClientCreateOutcome.Validation(validation.Errors);
+        }
+
+        ClientPhoneDuplicateResult phoneDup = await _phoneDuplicates.CheckAsync(
+            request.Client.PhoneNumber,
+            request.NetworkId,
+            excludeClientId: null,
+            ct);
+        if (phoneDup.BlocksSave)
+        {
+            validation.Add("PhoneNumber", phoneDup.Message ?? "رقم الجوال مستخدم داخل نفس الشركة.");
+            return ClientCreateOutcome.Validation(validation.Errors);
+        }
+
+        if (phoneDup.RequiresOtherCompanyAcknowledgement && !request.AcknowledgeOtherCompanyPhone)
+        {
+            validation.Add(
+                "PhoneNumber",
+                phoneDup.Message ?? "هذا الرقم مسجّل لدى شركة أخرى. أكّد للمتابعة.");
+            validation.Add("AcknowledgeOtherCompanyPhone", "يلزم التأكيد للمتابعة.");
+            return ClientCreateOutcome.Validation(validation.Errors);
+        }
+
+        ClientPhoneDuplicateResult sidDup = await _phoneDuplicates.CheckSidAsync(
+            request.Client.SID,
+            request.NetworkId,
+            excludeClientId: null,
+            ct);
+        if (sidDup.BlocksSave)
+        {
+            validation.Add("SID", sidDup.Message ?? "رقم المشترك مستخدم داخل نفس الشركة.");
+            return ClientCreateOutcome.Validation(validation.Errors);
+        }
+
+        if (sidDup.RequiresOtherCompanyAcknowledgement && !request.AcknowledgeOtherCompanyPhone)
+        {
+            validation.Add("SID", sidDup.Message ?? "هذا الـ SID مسجّل لدى شركة أخرى. أكّد للمتابعة.");
+            validation.Add("AcknowledgeOtherCompanyPhone", "يلزم التأكيد للمتابعة.");
             return ClientCreateOutcome.Validation(validation.Errors);
         }
 
@@ -99,9 +196,18 @@ public sealed partial class ClientProvisioningService
             });
         }
 
-        if (client.ReceiverId.HasValue && client.ReceiverId.Value <= 0)
+        client.ReceiverId = ClientProvisioningRules.NormalizeReceiverId(client.ReceiverId);
+
+        if (!ClientPasswordRules.TryResolvePortalPassword(
+                request.DbPassword,
+                client.Password,
+                out _,
+                out string pendingPortalPasswordError))
         {
-            client.ReceiverId = null;
+            return ClientCreateOutcome.Validation(new Dictionary<string, string>
+            {
+                ["DbPassword"] = pendingPortalPasswordError
+            });
         }
 
         client.ProfileName = profile.Name;
@@ -110,7 +216,7 @@ public sealed partial class ClientProvisioningService
         client.LastUpdated = DateTime.Now;
         client.IsActive = false;
         client.ConnectionStatus = EmployeeApprovalStates.PendingClientConnectionStatus;
-        client.AccountExpirationDate ??= DateTime.Now.AddMonths(1);
+        await ApplyDefaultOrUnifiedExpirationAsync(client, request.NetworkId, ct);
         client.ServiceStartDate ??= DateTime.Now.Date;
         client.LastRenewalDate = DateTime.Now.Date;
         client.VipBenefitKind = ClientVipBenefitKind.None;
@@ -119,6 +225,7 @@ public sealed partial class ClientProvisioningService
 
         Db.Clients.Add(client);
         await Db.SaveChangesAsync(ct);
+        await _erpCustomers.EnsureForClientAsync(client, request.ActorUserId, ct);
 
         string requestNotes = EmployeeApprovalRequestHelper.BuildClientCreate(
             client.Id,
@@ -140,14 +247,23 @@ public sealed partial class ClientProvisioningService
     private async Task<ClientCreateOutcome> CreateAsAdministratorAsync(ClientCreateRequest request, CancellationToken ct)
     {
         Client client = request.Client;
-        await using IDbContextTransaction transaction = await Db.Database.BeginTransactionAsync(ct);
         bool mikroTikSuccess = false;
+        IDbContextTransaction? transaction = null;
 
         try
         {
             _logger.LogInformation("بدء إضافة عميل جديد: {UserName}", client.UserName);
 
             client.NetworkId = request.NetworkId;
+
+            if (!ClientPasswordRules.TryResolvePortalPassword(
+                    request.DbPassword,
+                    client.Password,
+                    out _,
+                    out string earlyPortalPasswordError))
+            {
+                throw new InvalidOperationException(earlyPortalPasswordError);
+            }
 
             Network? selectedNetwork = await Db.Networks
                 .AsNoTracking()
@@ -168,7 +284,23 @@ public sealed partial class ClientProvisioningService
             ApplicationUser? existingUser = await _userManager.FindByNameAsync(client.UserName!);
             if (existingUser != null)
             {
-                throw new InvalidOperationException("اسم المستخدم موجود مسبقاً في النظام");
+                bool clientMissing = !existingUser.ClientId.HasValue
+                    || !await Db.Clients.AsNoTracking()
+                        .AnyAsync(c => c.Id == existingUser.ClientId.Value, ct);
+                IList<string> roles = await _userManager.GetRolesAsync(existingUser);
+                bool hasNonClientRole = roles.Any(role =>
+                    !string.Equals(role, RoleNames.Client, StringComparison.OrdinalIgnoreCase));
+
+                if (!clientMissing || hasNonClientRole)
+                {
+                    throw new InvalidOperationException("اسم المستخدم موجود مسبقاً في النظام");
+                }
+
+                IdentityResult deleteOrphan = await _userManager.DeleteAsync(existingUser);
+                if (!deleteOrphan.Succeeded)
+                {
+                    throw new InvalidOperationException("اسم المستخدم موجود مسبقاً في النظام");
+                }
             }
 
             Profile? profile = await Db.Profiles
@@ -179,37 +311,34 @@ public sealed partial class ClientProvisioningService
             }
 
             client.ProfileName = profile.Name;
-            if (client.ReceiverId.HasValue && client.ReceiverId.Value <= 0)
-            {
-                client.ReceiverId = null;
-            }
+            client.Profile = profile;
+            client.ReceiverId = ClientProvisioningRules.NormalizeReceiverId(client.ReceiverId);
 
-            if (client.MikroTikServerId.HasValue)
+            // MikroTik قبل معاملة SQL: لا نبقي اتصال قاعدة البيانات محتجزاً أثناء انتظار الراوتر.
+            if (ClientProvisioningRules.ShouldProvisionOnMikroTik(client.MikroTikServerId))
             {
-                await _mikroTik.AddPPPoEUser(client);
+                await _mikroTik.AddPPPoEUser(client, ct);
                 mikroTikSuccess = true;
             }
 
             client.CreatedDate = DateTime.Now;
             client.LastUpdated = DateTime.Now;
-            client.ConnectionStatus = client.IsActive ? "مفعل" : "معطل";
-            client.AccountExpirationDate ??= DateTime.Now.AddMonths(1);
+            client.ConnectionStatus = ClientProvisioningRules.ConnectionStatusFor(client.IsActive);
+            await ApplyDefaultOrUnifiedExpirationAsync(client, request.NetworkId, ct);
             client.ServiceStartDate ??= DateTime.Now.Date;
             client.LastRenewalDate = DateTime.Now.Date;
             ClientVipAssignment.NormalizeNew(client, DateTime.Now);
+
+            transaction = await Db.Database.BeginTransactionAsync(ct);
 
             try
             {
                 Db.Clients.Add(client);
                 await Db.SaveChangesAsync(ct);
+                await _erpCustomers.EnsureForClientAsync(client, request.ActorUserId, ct);
             }
             catch (DbUpdateException dbEx)
             {
-                if (mikroTikSuccess)
-                {
-                    await TryCleanupMikroTikUserAsync(client);
-                }
-
                 throw new InvalidOperationException(
                     $"فشل حفظ البيانات في قاعدة البيانات: {dbEx.InnerException?.Message ?? dbEx.Message}",
                     dbEx);
@@ -218,9 +347,14 @@ public sealed partial class ClientProvisioningService
             string normalizedDbUserName = string.IsNullOrWhiteSpace(request.DbUserName)
                 ? client.UserName!
                 : request.DbUserName.Trim();
-            string normalizedDbPassword = string.IsNullOrWhiteSpace(request.DbPassword)
-                ? client.Password!
-                : request.DbPassword.Trim();
+            if (!ClientPasswordRules.TryResolvePortalPassword(
+                    request.DbPassword,
+                    client.Password,
+                    out string normalizedDbPassword,
+                    out string portalPasswordError))
+            {
+                throw new InvalidOperationException(portalPasswordError);
+            }
 
             string userEmail = normalizedDbUserName.Contains('@')
                 ? normalizedDbUserName
@@ -254,28 +388,61 @@ public sealed partial class ClientProvisioningService
             {
                 Db.Clients.Remove(client);
                 await Db.SaveChangesAsync(ct);
-                if (mikroTikSuccess)
-                {
-                    await TryCleanupMikroTikUserAsync(client);
-                }
-
                 throw new InvalidOperationException($"فشل إنشاء حساب المستخدم: {userEx.Message}", userEx);
             }
 
             await transaction.CommitAsync(ct);
+            await transaction.DisposeAsync();
+            transaction = null;
+
             await _usageChargeService.ChargeUsageIncreaseAsync(
                 companyNetworkId,
                 request.ActorUserId,
                 PricingChargeUnit.PerSubscriber);
 
-            return ClientCreateOutcome.Success(
-                "تم إضافة العميل بنجاح في قاعدة البيانات والمايكروتك وإنشاء حساب له في النظام");
+            string successMessage =
+                "تم إضافة العميل بنجاح في قاعدة البيانات والمايكروتك وإنشاء حساب له في النظام";
+
+            try
+            {
+                PriceOfferOperationResult offerResult = await _priceOffers.TryApplyActiveNewSubscriberOfferAsync(
+                    client.Id,
+                    request.NetworkId,
+                    request.ActorUserId,
+                    ct);
+                if (offerResult.Success)
+                {
+                    successMessage += " · " + offerResult.Message;
+                }
+            }
+            catch (Exception offerEx)
+            {
+                _logger.LogWarning(
+                    offerEx,
+                    "تعذر تطبيق عرض الاشتراك الجديد تلقائياً على العميل {ClientId}",
+                    client.Id);
+            }
+
+            return ClientCreateOutcome.Success(successMessage);
         }
         catch (Exception ex)
         {
-            await transaction.RollbackAsync(ct);
+            if (transaction is not null)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(ct);
+                }
+                catch (Exception rollbackEx)
+                {
+                    _logger.LogDebug(rollbackEx, "تعذر التراجع عن معاملة إضافة العميل");
+                }
 
-            if (mikroTikSuccess)
+                await transaction.DisposeAsync();
+            }
+
+            // تنظيف MikroTik مرة واحدة فقط عند فشل المسار بعد نجاح الإضافة على الراوتر.
+            if (ClientProvisioningRules.ShouldCleanupMikroTikOnFailure(mikroTikSuccess))
             {
                 await TryCleanupMikroTikUserAsync(client);
             }

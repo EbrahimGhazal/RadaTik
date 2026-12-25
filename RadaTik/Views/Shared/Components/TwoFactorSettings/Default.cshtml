@@ -1,0 +1,50 @@
+@model RadaTik.ViewModels.Account.TwoFactorSettingsViewModel
+@{
+    string enableUrl = "/Account/enableAuthenticator?returnUrl=" + Uri.EscapeDataString(Model.ReturnUrl);
+}
+
+<div class="card border-0 shadow-sm mt-3" id="twoFactorSettings">
+    <div class="card-header bg-transparent border-0 py-3">
+        <h5 class="mb-0"><i class="fas fa-shield-alt text-primary me-2"></i>التحقق بخطوتين</h5>
+    </div>
+    <div class="card-body">
+        <p class="mb-2">
+            الحالة:
+            @if (Model.Enabled)
+            {
+                <span class="badge bg-success">مفعّل</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary">غير مفعّل</span>
+            }
+        </p>
+        <p class="text-muted small">
+            غير مفعّل افتراضياً. عند التفعيل يُطلب رمز من تطبيق المصادقة أو واتساب عند تسجيل الدخول.
+        </p>
+
+        @if (!Model.CanChange)
+        {
+            <p class="mb-0">التحقق بخطوتين مطلوب لهذا الحساب.</p>
+        }
+        else if (!Model.Enabled)
+        {
+            <a class="btn btn-outline-primary" href="@enableUrl">تفعيل التحقق بخطوتين</a>
+        }
+        else
+        {
+            <form method="post" action="/Account/disableTwoFactor" class="mt-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <label class="form-label" for="twoFactorDisablePassword">كلمة المرور الحالية</label>
+                <input type="password"
+                       class="form-control mb-3"
+                       id="twoFactorDisablePassword"
+                       name="currentPassword"
+                       autocomplete="current-password"
+                       required />
+                <button type="submit" class="btn btn-outline-danger">تعطيل التحقق بخطوتين</button>
+            </form>
+        }
+    </div>
+</div>

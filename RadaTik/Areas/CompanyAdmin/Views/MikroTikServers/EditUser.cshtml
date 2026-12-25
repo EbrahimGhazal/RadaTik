@@ -194,7 +194,7 @@
                                                 حدد تاريخ انتهاء صلاحية حساب العميل
                                                 @if (Model.AccountExpirationDate.HasValue)
                                                 {
-                                                    var daysRemaining = (Model.AccountExpirationDate.Value - DateTime.Now).Days;
+                                                    var daysRemaining = (Model.AccountExpirationDate.Value - AppClock.Now).Days;
                                                     if (daysRemaining < 0)
                                                     {
                                                         <span class="text-danger"> (منتهي الصلاحية)</span>
@@ -299,8 +299,8 @@
 
                     if (confirm('هل أنت متأكد من إعادة تعيين جميع التغييرات؟')) {
                         // إعادة تعيين الحقول النصية
-                        document.querySelector('input[name="Name"]').value = '@Html.Raw(Model.Name)';
-                        document.querySelector('input[name="PhoneNumber"]').value = '@Html.Raw(Model.PhoneNumber)';
+                        document.querySelector('input[name="Name"]').value = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Name ?? ""));
+                        document.querySelector('input[name="PhoneNumber"]').value = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PhoneNumber ?? ""));
 
                         // إعادة تعيين البروفايل إلى القيمة الأصلية
                         if (originalProfile && profileSelect) {

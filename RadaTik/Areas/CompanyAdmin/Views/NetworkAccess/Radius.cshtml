@@ -1,0 +1,140 @@
+@using RadaTik.Models.NetworkAccess
+@using RadaTik.Services.NetworkAccess
+@{
+    ViewData["Title"] = "RADIUS";
+    var endpoints = ViewBag.Endpoints as IReadOnlyList<RadiusEndpoint> ?? [];
+    var servers = ViewBag.Servers as IReadOnlyList<NetworkAccessServerOption> ?? [];
+    int? selectedServerId = ViewBag.SelectedServerId as int?;
+    var liveRadius = ViewBag.LiveRadius as MikroTikLiveReadResult;
+}
+<link rel="stylesheet" href="~/css/network-access.css" asp-append-version="true" />
+<div class="network-access-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-shield-halved"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">RADIUS</h1>
+                <p class="sys-hero-subtitle mb-0">سجل خوادم RADIUS لدى الشركة، وقراءة عملاء RADIUS المعرّفين على MikroTik. السر لا يُعرض بعد الحفظ.</p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <span class="sys-hero-chip">@endpoints.Count خادم محفوظ</span>
+        </div>
+    </div>
+    <partial name="_NetworkAccessNav" />
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success py-2">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2">@TempData["Error"]</div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h6">إضافة خادم RADIUS</h2>
+            <form method="post" asp-action="SaveRadius" class="row g-2">
+                @Html.AntiForgeryToken()
+                <div class="col-md-3"><input class="form-control" name="name" maxlength="80" placeholder="الاسم" required /></div>
+                <div class="col-md-3"><input class="form-control" name="host" maxlength="200" placeholder="العنوان" required /></div>
+                <div class="col-md-1"><input class="form-control" name="authPort" type="number" value="1812" /></div>
+                <div class="col-md-1"><input class="form-control" name="accountingPort" type="number" value="1813" /></div>
+                <div class="col-md-2"><input class="form-control" name="secret" type="password" maxlength="120" placeholder="السر" /></div>
+                <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">حفظ</button></div>
+                <div class="col-12"><input class="form-control" name="notes" maxlength="400" placeholder="ملاحظة اختيارية" /></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h6">الخوادم المحفوظة</h2>
+            @if (endpoints.Count == 0)
+            {
+                <p class="text-muted mb-0">لا يوجد خادم RADIUS محفوظ بعد.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>الاسم</th><th>العنوان</th><th>المصادقة</th><th>المحاسبة</th><th>السر</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (RadiusEndpoint endpoint in endpoints)
+                        {
+                            <tr>
+                                <td>@endpoint.Name</td>
+                                <td>@endpoint.Host</td>
+                                <td>@endpoint.AuthPort</td>
+                                <td>@endpoint.AccountingPort</td>
+                                <td>@(string.IsNullOrWhiteSpace(endpoint.SecretProtected) ? "—" : "محفوظ")</td>
+                                <td class="text-end">
+                                    <form method="post" asp-action="DeleteRadius">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@endpoint.Id" />
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">حذف</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h2 class="h6">عملاء RADIUS على MikroTik</h2>
+            <form method="get" class="row g-2 mb-3">
+                <div class="col-md-4">
+                    <select class="form-select" name="serverId">
+                        @foreach (NetworkAccessServerOption server in servers)
+                        {
+                            if (selectedServerId == server.Id)
+                            {
+                                <option value="@server.Id" selected>@server.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@server.Id">@server.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2"><button class="btn btn-outline-secondary" type="submit">قراءة</button></div>
+            </form>
+            @if (liveRadius is { Succeeded: false })
+            {
+                <p class="text-danger mb-0">@liveRadius.Error</p>
+            }
+            else if (liveRadius == null || liveRadius.Rows.Count == 0)
+            {
+                <p class="text-muted mb-0">لا يوجد عميل RADIUS ظاهر على الخادم المحدد.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>الخدمة</th><th>العنوان</th><th>المصادقة</th><th>المحاسبة</th><th>معطّل</th><th>السر</th></tr></thead>
+                        <tbody>
+                        @foreach (MikroTikLiveRow row in liveRadius.Rows)
+                        {
+                            <tr>
+                                <td>@row.Get("service")</td>
+                                <td>@row.Get("address")</td>
+                                <td>@row.Get("authentication-port")</td>
+                                <td>@row.Get("accounting-port")</td>
+                                <td>@row.Get("disabled")</td>
+                                <td>@row.Get("secret")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

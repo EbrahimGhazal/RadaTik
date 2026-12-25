@@ -8,7 +8,7 @@ public sealed class ClientPortalRequiredPasswordViewModel
     [Required(ErrorMessage = "كلمة المرور الجديدة مطلوبة")]
     [DataType(DataType.Password)]
     [Display(Name = "كلمة مرور البوابة الجديدة")]
-    [MinLength(ClientPasswordRules.MinimumLength, ErrorMessage = "كلمة المرور يجب ألا تقل عن 8 أحرف")]
+    [MinLength(ClientPasswordRules.MinimumLength, ErrorMessage = "كلمة المرور مطلوبة")]
     public string NewPassword { get; set; } = "";
 
     [Required(ErrorMessage = "تأكيد كلمة المرور مطلوب")]

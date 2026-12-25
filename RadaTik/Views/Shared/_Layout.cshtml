@@ -21,9 +21,8 @@
     
     if (isAuthenticated)
     {
-        userName = User.Identity?.Name ?? "مستخدم";
-        userInitials = userName.Length > 0 ? userName.Substring(0, 1).ToUpper() : "م";
-        
+        (userName, userInitials) = await CurrentUserDisplayName.ResolveAsync(UserManager, Db, User);
+
         if (User.IsInRole("SystemAdministrator"))
         {
             userRole = "مدير النظام";
@@ -95,9 +94,12 @@
 <head>
     <meta charset="utf-8" />
     <partial name="_ThemeHeadBootstrap" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="نظام RadaTik لإدارة مزود خدمة الإنترنت" />
+    <meta name="radatik-timezone" content="@AppClock.TimeZoneId" />
+    <meta name="radatik-now" content="@AppClock.Now.ToString("o")" />
     <title>@ViewData["Title"] - RadaTik</title>
+    <script src="~/js/radatik-time.js" asp-append-version="true"></script>
     <link rel="icon" type="image/png" href="~/images/brand/radatik-favicon.png" asp-append-version="true" />
 
     <!-- Fonts — نفس /app/admin: Cairo + Poppins + Tajawal -->
@@ -106,11 +108,11 @@
     <!-- Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-    <!-- Bootstrap 5.3.8 (required for modals/buttons/layout) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+    <!-- Bootstrap 5.3.8 (required for modals/buttons/layout). Loaded into the vendor cascade layer. -->
+    <link rel="stylesheet" href="~/css/cascade-vendor-bootstrap.css" asp-append-version="true" />
     
     <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.css">
     
     <!-- DataTables CSS -->
@@ -123,9 +125,16 @@
     <!-- Custom Theme - Modular CSS -->
     <link rel="stylesheet" href="~/css/main.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/brand-identity.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/primary-btn-contrast.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shell-chrome.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/keyboard-shortcuts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/radatik-confirm.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/dark-mode-surfaces.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/ui-polish.css" asp-append-version="true" />
 </head>
 <body class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "SystemAdmin" ? "admin-dashboard-page" : "") @(ViewContext.RouteData.Values["area"]?.ToString() == "CompanyAdmin" ? "company-dashboard-page" : "") @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" && User.IsInRole("NetworkAdministrator") ? "company-dashboard-page" : "") @(ViewData["BodyClass"]?.ToString() ?? "")">
+    <a class="rt-skip-link" href="#main-content">تخطي إلى المحتوى</a>
     <div class="app-container">
         <!-- Sidebar (Area-specific override supported) -->
         @if (IsSectionDefined("Sidebar"))
@@ -140,9 +149,11 @@
         <!-- Main Content -->
         <div class="main-content">
             <!-- Header -->
-            <header class="header">
+            <header class="header header-shell">
+                <div class="header-shell__inner">
                 <div class="header-right">
-                    <button class="header-btn d-lg-none" id="sidebarToggle">
+                    <button class="header-btn" id="sidebarToggle" type="button"
+                            aria-label="القائمة الجانبية" title="القائمة الجانبية" aria-controls="sidebar" aria-expanded="false">
                         <i class="fas fa-bars"></i>
                     </button>
                     
@@ -150,7 +161,7 @@
                     {
                         <div class="header-search">
                             <i class="fas fa-search"></i>
-                            <input type="text" placeholder="بحث..." id="globalSearch">
+                            <input type="text" placeholder="بحث... (/ أو Ctrl+K)" id="globalSearch" title="اختصار: / أو Ctrl+K · ? لعرض الاختصارات">
                         </div>
                     }
                 </div>
@@ -216,10 +227,11 @@
                         </a>
                     }
                 </div>
+                </div>
             </header>
             
             <!-- Page Content -->
-            <main class="page-content">
+            <main id="main-content" class="page-content">
                 <!-- Alerts -->
                 @if (TempData["Success"] != null)
                 {
@@ -265,7 +277,7 @@
             
             <!-- Footer -->
             <footer style="padding: var(--spacing-lg); text-align: center; color: var(--text-muted); font-size: var(--font-sm); border-top: 1px solid var(--border-light);">
-                <p style="margin: 0;">© @DateTime.Now.Year RadaTik - نظام إدارة مزود خدمة الإنترنت</p>
+                <p style="margin: 0;">© @AppClock.Now.Year RadaTik - نظام إدارة مزود خدمة الإنترنت</p>
             </footer>
         </div>
     </div>
@@ -276,17 +288,19 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.min.js"></script>
-    <script src="https://unpkg.com/leaflet-semicircle@2.0.0/leaflet-semicircle.js"></script>
+    <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
+    <script src="~/lib/leaflet/leaflet.awesome-markers.min.js" asp-append-version="true"></script>
+    <script src="~/lib/leaflet/leaflet-semicircle.js" asp-append-version="true"></script>
     
     <!-- Select2 JS -->
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     
-    <!-- Custom JS - Modular -->
+    <!-- Custom JS - Modular (radatik-time محمّل في <head>) -->
     <script src="~/js/common.js" asp-append-version="true"></script>
     <script src="~/js/theme.js" asp-append-version="true"></script>
     <script src="~/js/layout.js" asp-append-version="true"></script>
+    <script src="~/js/radatik-confirm.js" asp-append-version="true"></script>
+    <script src="~/js/keyboard-shortcuts.js" asp-append-version="true"></script>
     
     <script>
         // Auto-hide alerts
@@ -471,6 +485,7 @@
     </style>
     
     @await RenderSectionAsync("Scripts", required: false)
+    <link rel="stylesheet" href="~/css/ui-polish.css" asp-append-version="true" />
     <script src="~/js/syp-global.js" asp-append-version="true"></script>
 </body>
 </html>

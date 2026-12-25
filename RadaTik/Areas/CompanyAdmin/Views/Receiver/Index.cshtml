@@ -15,6 +15,15 @@
         .Distinct()
         .OrderBy(name => name)
         .ToList();
+    var sectorNames = receivers
+        .Where(r => r.Sector != null && !string.IsNullOrWhiteSpace(r.Sector.Name))
+        .Select(r => r.Sector!.Name)
+        .Distinct()
+        .OrderBy(name => name)
+        .ToList();
+    var canCreateReceiver = await PermissionService.HasPermissionAsync(User, "Receivers.Create");
+    var canEditReceiver = await PermissionService.HasPermissionAsync(User, "Receivers.Edit");
+    var canDeleteReceiver = await PermissionService.HasPermissionAsync(User, "Receivers.Delete");
 }
 
 <!-- Page Header -->
@@ -34,6 +43,8 @@
             <a asp-action="ExportToExcel" class="btn btn-outline-success btn-sm" title="تصدير بيانات المستقبلات إلى Excel">
                 <i class="fas fa-file-export"></i> تصدير إلى Excel
             </a>
+            @if (canCreateReceiver)
+            {
             <button type="button" class="btn btn-outline-success btn-sm" id="btnOpenReceiverExcelImport"
                     title="استيراد مستقبلات من ملف Excel">
                 <i class="fas fa-file-excel"></i> استيراد من Excel
@@ -41,6 +52,7 @@
             <a asp-action="Create" class="btn btn-success btn-sm">
                 <i class="fas fa-plus"></i> إضافة مستقبل
             </a>
+            }
     </div>
 
 @if (TempData["ImportReceiverWarnings"] is string importWarnings && !string.IsNullOrWhiteSpace(importWarnings))
@@ -142,6 +154,16 @@
                     }
                 </select>
             </div>
+            <div class="filter-group">
+                <label class="filter-label"><i class="fas fa-broadcast-tower"></i> القطاع</label>
+                <select class="form-control" id="sectorFilter">
+                    <option value="">جميع القطاعات</option>
+                    @foreach (var sectorName in sectorNames)
+                    {
+                        <option value="@sectorName">@sectorName</option>
+                    }
+                </select>
+            </div>
             <button type="button" class="btn btn-secondary" id="btnClearFilter">
                 <i class="fas fa-times"></i> إلغاء التصفية
             </button>
@@ -182,9 +204,8 @@
                         <th>المستقبل</th>
                         <th>القطاع</th>
                         <th>السيرفر</th>
-                        <th>IP</th>
-                        <th>الموقع</th>
-                        <th>المستخدمين</th>
+                        <th>الشبكة</th>
+                        <th>المستخدمون</th>
                         <th>البروفايلات</th>
                         <th>الحالة</th>
                         <th>إجراءات</th>
@@ -194,8 +215,14 @@
                     @foreach (var item in receivers)
                     {
                         var isPendingApproval = pendingReceiverIds.Contains(item.Id);
-                        <tr data-mikrotik="@(item.Sector?.MikroTikServer?.Name ?? "غير محدد")">
-                            <td>
+                        var userCount = item.UserCount;
+                        var clientsOnReceiverUrl = Url.Action(
+                            "Index",
+                            "Clients",
+                            new { area = RadaTik.Navigation.TenantAreaRoutes.CurrentArea(ViewContext), receiverId = item.Id, receiverName = item.Name });
+                        <tr data-mikrotik="@(item.Sector?.MikroTikServer?.Name ?? "غير محدد")"
+                            data-sector="@(item.Sector?.Name ?? "")">
+                            <td data-label="المستقبل">
                                 <div class="receiver-info">
                                     <div class="receiver-icon @(item.IsActive ? "active" : "inactive")">
                                         <i class="fas fa-wifi"></i>
@@ -206,7 +233,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="القطاع">
                                 @if (item.Sector != null)
                                 {
                                     <div class="sector-link">
@@ -222,7 +249,7 @@
                                     <span class="text-muted">غير مرتبط</span>
                                 }
                             </td>
-                            <td>
+                            <td data-label="السيرفر">
                                 @if (item.Sector?.MikroTikServer != null)
                                 {
                                     <span class="badge badge-primary" title="@item.Sector.MikroTikServer.Host">
@@ -234,20 +261,24 @@
                                     <span class="badge badge-secondary">غير محدد</span>
                                 }
                             </td>
-                            <td><code>@item.IPAddress</code></td>
-                            <td>
-                                <div class="location-info">
-                                    <span><i class="fas fa-map-marker-alt text-danger"></i> @item.Latitude.ToString("F4")</span>
-                                    <span>@item.Longitude.ToString("F4")</span>
+                            <td data-label="الشبكة">
+                                <div class="receiver-network">
+                                    <code>@item.IPAddress</code>
+                                    <div class="location-info">
+                                        <span><i class="fas fa-map-marker-alt text-danger"></i> @item.Latitude.ToString("F4")</span>
+                                        <span>@item.Longitude.ToString("F4")</span>
+                                    </div>
                                 </div>
                             </td>
-                            <td>
-                                <a href="@Url.Action("Index", "Clients", new { receiverId = item.Id })" class="count-badge count-warning" title="عرض المستخدمين">
+                            <td data-label="المستخدمون" data-order="@userCount">
+                                <a href="@clientsOnReceiverUrl"
+                                   class="count-badge count-warning @(userCount == 0 ? "is-empty" : null)"
+                                   title="عرض المشتركين المتصلين على هذا اللاقط">
                                     <i class="fas fa-users"></i>
-                                    <span>@item.UserCount</span>
+                                    <span>@userCount</span>
                                 </a>
                             </td>
-                            <td>
+                            <td data-label="البروفايلات">
                                 @if (!string.IsNullOrEmpty(item.ProfileNames))
                                 {
                                     var profileCount = item.ProfileNames.Split(',').Length;
@@ -260,7 +291,7 @@
                                     <span class="badge badge-secondary">لا يوجد</span>
                                 }
                             </td>
-                            <td>
+                            <td data-label="الحالة">
                                 @if (item.IsActive)
                                 {
                                     <span class="status-badge status-active">
@@ -280,21 +311,27 @@
                                     </span>
                                 }
                             </td>
-                            <td>
+                            <td data-label="إجراءات" class="radtk-col-actions">
                                 <div class="action-buttons">
                                     <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-icon btn-info" title="تفاصيل">
                                         <i class="fas fa-eye"></i>
                                     </a>
+                                    @if (canEditReceiver)
+                                    {
                                     <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-icon btn-warning" title="تعديل">
                                         <i class="fas fa-edit"></i>
                                     </a>
+                                    }
+                                    @if (canDeleteReceiver)
+                                    {
                                     <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-icon btn-danger" title="حذف">
                                         <i class="fas fa-trash"></i>
                                     </a>
+                                    }
                                     @if (item.Sector?.MikroTikServer != null)
                                     {
-                                        <a asp-route="networkManager-mikrotikservers"
-                                           asp-route-action="Details"
+                                        <a asp-controller="MikroTikServers"
+                                           asp-action="Details"
                                            asp-route-id="@item.Sector.MikroTikServer.Id"
                                            class="btn btn-sm btn-icon btn-secondary" title="عرض الخادم">
                                             <i class="fas fa-server"></i>
@@ -316,7 +353,7 @@
     <script src="~/js/receiver-map.js" asp-append-version="true"></script>
     <script>
         $(document).ready(function () {
-            var mapDataJson = '@Html.Raw(ViewBag.MapDataJson ?? "[]")';
+            var mapDataJson = @Html.Raw(string.IsNullOrWhiteSpace(ViewBag.MapDataJson as string) ? "[]" : ViewBag.MapDataJson);
             if (typeof initReceiverMap === 'function') {
                 initReceiverMap('receiversMap', mapDataJson);
             }
@@ -325,35 +362,51 @@
                 language: {
                     url: '//cdn.datatables.net/plug-ins/1.11.5/i18n/ar.json'
                 },
-                columnDefs: [{ orderable: false, targets: [8] }],
+                columnDefs: [
+                    { orderable: false, targets: [7] },
+                    { type: 'num', targets: [4] }
+                ],
                 order: [[0, 'asc']],
                 pageLength: 25,
                 responsive: true
             });
+
+            function receiverRowMatchesFilters(row) {
+                var selectedServer = $('#mikrotikFilter').val() || '';
+                var selectedSector = $('#sectorFilter').val() || '';
+                if (selectedServer && $(row).data('mikrotik') !== selectedServer) {
+                    return false;
+                }
+                if (selectedSector && $(row).data('sector') !== selectedSector) {
+                    return false;
+                }
+                return true;
+            }
+
+            if (!window.__receiversTableFilterRegistered) {
+                window.__receiversTableFilterRegistered = true;
+                $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                    if (!settings.nTable || settings.nTable.id !== 'receiversTable') {
+                        return true;
+                    }
+                    var api = new $.fn.dataTable.Api(settings);
+                    return receiverRowMatchesFilters(api.row(dataIndex).node());
+                });
+            }
 
             // Toggle filter
             $('#btnFilter').click(function () {
                 $('#filterCard').slideToggle();
             });
 
-            // Filter by MikroTik
-            $('#mikrotikFilter').change(function () {
-                var selectedServer = $(this).val();
-                if (selectedServer === "") {
-                    table.columns().search('').draw();
-                } else {
-                    $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
-                        var row = table.row(dataIndex).node();
-                        return $(row).data('mikrotik') === selectedServer;
-                    });
-                    table.draw();
-                    $.fn.dataTable.ext.search.pop();
-                }
+            $('#mikrotikFilter, #sectorFilter').change(function () {
+                table.draw();
             });
 
             // Clear filter
             $('#btnClearFilter').click(function () {
                 $('#mikrotikFilter').val('');
+                $('#sectorFilter').val('');
                 table.columns().search('').draw();
                 $('#filterCard').slideUp();
             });

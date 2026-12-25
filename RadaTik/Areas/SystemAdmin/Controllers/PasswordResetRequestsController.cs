@@ -88,14 +88,15 @@ public class PasswordResetRequestsController : Controller
             return NotFound();
         }
 
-        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+        IReadOnlyList<string> passwordErrors = AccountPasswordPolicy.Validate(request.User, newPassword);
+        if (passwordErrors.Count > 0)
         {
             if (IsAjaxRequest())
             {
-                return Json(new { ok = false, message = "كلمة المرور يجب أن تكون 6 أحرف على الأقل." });
+                return Json(new { ok = false, message = passwordErrors[0] });
             }
 
-            TempData["Error"] = "كلمة المرور يجب أن تكون 6 أحرف على الأقل.";
+            TempData["Error"] = passwordErrors[0];
             return RedirectToRoute("systemAdmin-passwordResetRequests");
         }
 

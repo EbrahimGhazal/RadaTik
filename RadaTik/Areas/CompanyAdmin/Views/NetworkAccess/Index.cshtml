@@ -1,0 +1,158 @@
+@using RadaTik.Models.NetworkAccess
+@using RadaTik.Services.NetworkAccess
+@{
+    ViewData["Title"] = "سجل عناوين الشبكة";
+    var subnets = ViewBag.Subnets as IReadOnlyList<IpamSubnet> ?? [];
+    var servers = ViewBag.Servers as IReadOnlyList<NetworkAccessServerOption> ?? [];
+    var livePools = ViewBag.LivePools as MikroTikLiveReadResult;
+    int? selectedServerId = ViewBag.SelectedServerId as int?;
+}
+<link rel="stylesheet" href="~/css/network-access.css" asp-append-version="true" />
+<div class="network-access-page">
+    <div class="sys-hero mb-3">
+        <div class="sys-hero-main">
+            <div class="sys-hero-icon"><i class="fas fa-diagram-project"></i></div>
+            <div>
+                <h1 class="sys-hero-title mb-1">@ViewData["Title"]</h1>
+                <p class="sys-hero-subtitle mb-0">تسجيل الشبكات وتخصيص العناوين داخل الشركة، مع قراءة مجمعات MikroTik الحالية.</p>
+            </div>
+        </div>
+        <div class="sys-hero-chips">
+            <span class="sys-hero-chip">@subnets.Count شبكة</span>
+            <span class="sys-hero-chip">@subnets.Sum(s => s.Allocations.Count) تخصيص</span>
+        </div>
+    </div>
+
+    <partial name="_NetworkAccessNav" />
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success py-2">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2">@TempData["Error"]</div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h6">إضافة شبكة</h2>
+            <form method="post" asp-action="CreateSubnet" class="row g-2">
+                @Html.AntiForgeryToken()
+                <div class="col-md-3"><input class="form-control" name="name" maxlength="80" placeholder="الاسم" required /></div>
+                <div class="col-md-3"><input class="form-control" name="cidr" maxlength="32" placeholder="10.10.0.0/24" required /></div>
+                <div class="col-md-2"><input class="form-control" name="gateway" maxlength="45" placeholder="البوابة" /></div>
+                <div class="col-md-2"><input class="form-control" name="vlan" type="number" min="1" max="4094" placeholder="VLAN" /></div>
+                <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">حفظ</button></div>
+                <div class="col-12"><input class="form-control" name="notes" maxlength="400" placeholder="ملاحظة اختيارية" /></div>
+            </form>
+        </div>
+    </div>
+
+    @foreach (IpamSubnet subnet in subnets)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <h2 class="h6 mb-1">@subnet.Name</h2>
+                        <div class="text-muted small">@subnet.Cidr @(subnet.Gateway == null ? "" : "· بوابة " + subnet.Gateway) @(subnet.Vlan == null ? "" : "· VLAN " + subnet.Vlan)</div>
+                    </div>
+                    <form method="post" asp-action="DeleteSubnet">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@subnet.Id" />
+                        <button class="btn btn-sm btn-outline-danger" type="submit">حذف</button>
+                    </form>
+                </div>
+                <form method="post" asp-action="Allocate" class="row g-2 mb-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="subnetId" value="@subnet.Id" />
+                    <div class="col-md-3"><input class="form-control" name="address" placeholder="عنوان أو اتركه للتالي المتاح" /></div>
+                    <div class="col-md-3"><input class="form-control" name="label" maxlength="120" placeholder="الوصف" required /></div>
+                    <div class="col-md-2"><input class="form-control" name="clientId" type="number" min="1" placeholder="رقم المشترك" /></div>
+                    <div class="col-md-2"><input class="form-control" name="notes" maxlength="400" placeholder="ملاحظة" /></div>
+                    <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">تخصيص</button></div>
+                </form>
+                @if (subnet.Allocations.Count == 0)
+                {
+                    <p class="text-muted mb-0">لا توجد عناوين مخصصة بعد.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>العنوان</th><th>الوصف</th><th>المشترك</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach (IpamAllocation allocation in subnet.Allocations.OrderBy(a => a.Address))
+                            {
+                                <tr>
+                                    <td>@allocation.Address</td>
+                                    <td>@allocation.Label</td>
+                                    <td>@(allocation.ClientId?.ToString() ?? "—")</td>
+                                    <td class="text-end">
+                                        <form method="post" asp-action="Release">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@allocation.Id" />
+                                            <button class="btn btn-sm btn-outline-secondary" type="submit">تحرير</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-body">
+            <h2 class="h6">مجمعات العناوين على MikroTik</h2>
+            <form method="get" class="row g-2 mb-3">
+                <div class="col-md-4">
+                    <select class="form-select" name="serverId">
+                        @foreach (NetworkAccessServerOption server in servers)
+                        {
+                            if (selectedServerId == server.Id)
+                            {
+                                <option value="@server.Id" selected>@server.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@server.Id">@server.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2"><button class="btn btn-outline-secondary" type="submit">قراءة</button></div>
+            </form>
+            @if (servers.Count == 0)
+            {
+                <p class="text-muted mb-0">لا يوجد خادم MikroTik نشط في نطاق الشركة.</p>
+            }
+            else if (livePools is { Succeeded: false })
+            {
+                <p class="text-danger mb-0">@livePools.Error</p>
+            }
+            else if (livePools == null || livePools.Rows.Count == 0)
+            {
+                <p class="text-muted mb-0">لا توجد مجمعات ظاهرة على الخادم المحدد.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>الاسم</th><th>المدى</th></tr></thead>
+                        <tbody>
+                        @foreach (MikroTikLiveRow row in livePools.Rows)
+                        {
+                            <tr><td>@row.Get("name")</td><td>@row.Get("ranges")</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

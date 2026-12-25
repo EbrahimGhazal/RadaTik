@@ -95,10 +95,8 @@ dotnet run
 #### 5. تسجيل الدخول الأولي
 
 - **URL**: `https://localhost:5001` أو `http://localhost:5000`
-- **اسم المستخدم**: `admin`
-- **كلمة المرور**: `admin@123`
-
-> ⚠️ **تحذير**: قم بتغيير كلمة المرور الافتراضية فوراً!
+- أنشئ مدير النظام بأمر `--bootstrap-admin` وكلمة مرور قوية
+- لا توجد كلمة مرور افتراضية في المصدر
 
 ---
 
@@ -139,7 +137,7 @@ dotnet run
 
 2. **Business Logic Layer** (Services)
    - منطق العمل
-   - مزامنة MikroTik
+   - مزامنة MikroTik عبر طابور محفوظ في قاعدة البيانات
    - الخدمات الخلفية
 
 3. **Data Access Layer** (Models + DbContext)

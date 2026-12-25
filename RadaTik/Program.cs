@@ -3,10 +3,16 @@ using System.IO;
 using System.Linq;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
+using IPNetwork = Microsoft.AspNetCore.HttpOverrides.IPNetwork;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation;
 using Microsoft.Extensions.Logging;
@@ -22,6 +28,7 @@ using RadaTik.Services.MikroTikSync;
 using RadaTik.Services.SectorRadio;
 using RadaTik.Services.Traffic;
 using RadaTik.Hubs;
+using RadaTik.Navigation;
 using RadaTik.Routing;
 
 namespace RadaTik
@@ -37,8 +44,9 @@ namespace RadaTik
             }
 
             WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+            builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
-            // Plain HTTP (e.g. Docker without TLS termination): cookies and redirects must not require HTTPS.
+            // Plain HTTP inside Docker: skip HTTPS redirects. Production cookies stay Secure when users hit HTTPS at the edge.
             bool insecureHttp = builder.Configuration.GetValue<bool>("RadaTik:InsecureHttp")
                 || string.Equals(
                     Environment.GetEnvironmentVariable("RADATIK_INSECURE_HTTP"),
@@ -52,7 +60,26 @@ namespace RadaTik
             bool skipStartupDataInit = isTestMode
                 || builder.Configuration.GetValue<bool>("RadaTik:SkipStartupDataInit")
                 || string.Equals(Environment.GetEnvironmentVariable("RADATIK_SKIP_STARTUP_DATA_INIT"), "true", StringComparison.OrdinalIgnoreCase);
-            CookieSecurePolicy cookieSecure = insecureHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+            // Behind TLS terminator: SameAsRequest + ForwardedHeaders → Secure cookies when X-Forwarded-Proto=https.
+            CookieSecurePolicy cookieSecure = insecureHttp
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+
+            builder.Services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                // Trust forwarded headers only from loopback and private Docker/LAN hops.
+                options.KnownProxies.Clear();
+                options.KnownNetworks.Clear();
+                options.KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.Loopback, 8));
+                options.KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.IPv6Loopback, 128));
+                options.KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.Parse("10.0.0.0"), 8));
+                options.KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.Parse("172.16.0.0"), 12));
+                options.KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.Parse("192.168.0.0"), 16));
+                options.ForwardLimit = 2;
+                // Cloudflare may send CF-Connecting-IP; keep X-Forwarded-* as source of truth for HTTPS cookies.
+                options.RequireHeaderSymmetry = false;
+            });
 
         // Data protection configuration
         DirectoryInfo dataProtectionKeys = RadaTikDataProtection.EnsureKeysDirectory();
@@ -67,7 +94,32 @@ namespace RadaTik
             {
                 // تدقيق تلقائي لكل العمليات غير GET
                 options.Filters.Add<AuditActionFilter>();
+                // فرض CSRF على كل طلبات تغيير الحالة ما لم يُستثنَ صراحةً
+                options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+                options.Filters.Add(new TypeFilterAttribute(typeof(EmployeeGrantedPageFilter)));
+                options.Filters.Add(new TypeFilterAttribute(typeof(RootClientsGetRedirectFilter)));
+                options.Conventions.Add(new EmployeeCompanyAdminAccessConvention());
+                options.Conventions.Add(new SystemEmployeeAdminAccessConvention());
             });
+
+            ServiceDescriptor? linkGeneratorDescriptor = builder.Services.LastOrDefault(d => d.ServiceType == typeof(LinkGenerator));
+            if (linkGeneratorDescriptor != null)
+            {
+                builder.Services.Remove(linkGeneratorDescriptor);
+                builder.Services.Add(ServiceDescriptor.Describe(
+                    typeof(LinkGenerator),
+                    sp =>
+                    {
+                        LinkGenerator inner = linkGeneratorDescriptor.ImplementationInstance as LinkGenerator
+                            ?? (LinkGenerator?)linkGeneratorDescriptor.ImplementationFactory?.Invoke(sp)
+                            ?? (linkGeneratorDescriptor.ImplementationType != null
+                                ? (LinkGenerator)ActivatorUtilities.CreateInstance(sp, linkGeneratorDescriptor.ImplementationType)
+                                : null)
+                            ?? throw new InvalidOperationException("LinkGenerator registration is missing.");
+                        return new TenantAreaLinkGenerator(inner);
+                    },
+                    linkGeneratorDescriptor.Lifetime));
+            }
 
             // في التطوير: تحميل الـ .cshtml من القرص حتى لا تعتمد على مجموعات العرض المجمّعة فقط (يُصلح "view not found" عند تعارض البناء).
             if (builder.Environment.IsDevelopment())
@@ -80,7 +132,11 @@ namespace RadaTik
             // من منطقة (مثل SystemAdmin/Views/Account/Profile) عند استدعاء Controller من الجذر
             // (مثل Account/Profile) فيحدث تعارض نوع النموذج (ProfileViewModel vs SystemAdminProfileViewModel).
             // عرض كل منطقة يُختار تلقائياً عبر AreaViewLocationFormats عندما يكون الطلب ضمن تلك المنطقة.
-            builder.Services.Configure<RazorViewEngineOptions>(_ => { });
+            builder.Services.Configure<RazorViewEngineOptions>(options =>
+            {
+                // عروض العملاء والطلبات والمستقبلات والقطاعات للموظف تُؤخذ من قوالب المدير إن لم توجد نسخة موظف.
+                options.ViewLocationExpanders.Add(new CompanyEmployeeMikroTikViewLocationExpander());
+            });
 
             // إضافة Session
             builder.Services.AddSession(options =>
@@ -94,20 +150,31 @@ namespace RadaTik
 
             builder.Services.AddMemoryCache();
 
-            // Configure DbContext with SQL Server + مزامنة MikroTik التلقائية
+            // Configure DbContext with SQL Server + durable MikroTik sync outbox
             builder.Services.AddSingleton<IMikroTikSyncQueue, MikroTikSyncQueue>();
             builder.Services.AddScoped<MikroTikSaveChangesInterceptor>();
+            builder.Services.AddSingleton<RadaTik.Services.Notifications.INativePushQueue, RadaTik.Services.Notifications.NativePushQueue>();
+            builder.Services.AddScoped<RadaTik.Services.Notifications.NativePushSaveChangesInterceptor>();
+            builder.Services.AddHttpClient("Fcm", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(20);
+            });
+            builder.Services.AddSingleton<RadaTik.Services.Notifications.IFcmPushSender, RadaTik.Services.Notifications.FcmPushSender>();
+            builder.Services.AddScoped<RadaTik.Services.Notifications.NativePushDispatcher>();
             builder.Services.AddDbContext<ApplicationDbContext>((sp, options) =>
             {
                 options.UseSqlServer(builder.Configuration.GetConnectionString("MyDBConnection"));
                 options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
-                options.AddInterceptors(sp.GetRequiredService<MikroTikSaveChangesInterceptor>());
+                options.AddInterceptors(
+                    sp.GetRequiredService<MikroTikSaveChangesInterceptor>(),
+                    sp.GetRequiredService<RadaTik.Services.Notifications.NativePushSaveChangesInterceptor>());
             });
 
             // Configure Identity
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
-                // القواعد الافتراضية للـ Identity: مشتركون (عبر ClientId). الحسابات الأخرى تُراجع في StrongPasswordValidator.
+                // حد Identity منخفض حتى تُزامَن كلمات مرور المشترك وMikroTik القصيرة.
+                // مدير النظام ومدير الشركة والموظف ونقطة التحصيل يُراجعون في StrongPasswordValidator.
                 ClientPasswordRules.ConfigureIdentityOptions(options.Password);
 
                 // User settings
@@ -117,15 +184,18 @@ namespace RadaTik
                 options.SignIn.RequireConfirmedEmail = false;
                 options.SignIn.RequireConfirmedAccount = false;
 
-                // Lockout settings (mitigate brute-force attempts)
+                // Lockout settings (mitigate brute-force attempts) — tighter for privileged accounts
                 options.Lockout.AllowedForNewUsers = true;
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.Lockout.MaxFailedAccessAttempts = 3;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(30);
             })
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddSignInManager<RadaTikSignInManager>();
 
+            builder.Services.AddScoped<TwoFactorDeviceRememberCookie>();
             builder.Services.AddScoped<IPasswordValidator<ApplicationUser>, StrongPasswordValidator>();
+            builder.Services.AddScoped<IPasswordValidator<ApplicationUser>, ClientPasswordValidator>();
 
             // Cookie settings
             builder.Services.ConfigureApplicationCookie(options =>
@@ -135,8 +205,9 @@ namespace RadaTik
                 options.LoginPath = "/Account/login";
                 options.LogoutPath = "/Account/logout";
                 options.AccessDeniedPath = "/Account/accessDenied";
-                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                options.ExpireTimeSpan = TimeSpan.FromHours(4);
                 options.SlidingExpiration = true;
+                options.Cookie.Name = ".RadaTik.Auth";
                 options.Cookie.HttpOnly = true;
                 options.Cookie.IsEssential = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
@@ -148,13 +219,50 @@ namespace RadaTik
                         if (NativeAppContext.Detect(context.HttpContext.Request) != null)
                         {
                             context.Properties.IsPersistent = true;
-                            context.Properties.ExpiresUtc = DateTimeOffset.UtcNow.AddDays(90);
+                            // Native apps: 14 days max (was 30/90) to limit stolen-session impact.
+                            context.Properties.ExpiresUtc = DateTimeOffset.UtcNow.AddDays(14);
                         }
 
                         return Task.CompletedTask;
                     }
                 };
             });
+
+            // "تذكر هذا الجهاز" يعتمد على كوكي Identity منفصل — يجب أن يطابق سياسة Secure خلف Cloudflare/HTTP.
+            int rememberDeviceDays = TwoFactorPolicy.ResolveRememberDeviceDays(builder.Configuration);
+            builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorRememberMeScheme, options =>
+            {
+                options.Cookie.Name = ".RadaTik.2FARemember";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.IsEssential = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = cookieSecure;
+                options.Cookie.Path = "/";
+                options.ExpireTimeSpan = TimeSpan.FromDays(rememberDeviceDays);
+                options.SlidingExpiration = true;
+            });
+            builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, options =>
+            {
+                options.Cookie.Name = ".RadaTik.2FAUserId";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.IsEssential = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = cookieSecure;
+                options.Cookie.Path = "/";
+            });
+
+            builder.Services.Configure<FormOptions>(options =>
+            {
+                options.MultipartBodyLengthLimit = 20 * 1024 * 1024; // 20 MB
+                options.ValueCountLimit = 2048;
+            });
+            builder.Services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(options =>
+            {
+                options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
+                options.Limits.MaxRequestHeadersTotalSize = 64 * 1024;
+            });
+
+            builder.Services.AddAbuseProtection();
 
             builder.Services.AddAntiforgery(options =>
             {
@@ -173,13 +281,22 @@ namespace RadaTik
             builder.Services.RegisterSectorRadioServices();
 
             // Ensure authorization services are registered (policies/handlers)
-            builder.Services.AddAuthorization();
-            builder.Services.AddHealthChecks();
+            builder.Services.AddAuthorization(options =>
+            {
+                // أي مسار بلا AllowAnonymous أو Authorize يتطلب جلسة.
+                options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                    .RequireAuthenticatedUser()
+                    .Build();
+            });
+            builder.Services.AddHealthChecks()
+                .AddDbContextCheck<ApplicationDbContext>("sql");
 
             builder.Services.RegisterHostedServices(includeHostedServices: !disableHostedServices);
 
             // MikroTik interface traffic (SignalR: NetworkAdministrator + Client portal)
-            builder.Services.RegisterTrafficMonitoringServices(builder.Environment);
+            builder.Services.RegisterTrafficMonitoringServices(
+                builder.Environment,
+                includeHostedServices: !disableHostedServices);
 
             // إضافة خدمة التسجيل
             builder.Services.AddLogging();
@@ -187,14 +304,29 @@ namespace RadaTik
 
             WebApplication app = builder.Build();
 
+            {
+                ILogger startupClockLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("RadaTik.AppClock");
+                DateTime damascusNow = Helpers.AppClock.Now;
+                DateTime utcNow = DateTime.UtcNow;
+                DateTime serverLocalNow = DateTime.Now;
+                startupClockLogger.LogInformation(
+                    "App clock locked to {TimeZoneId}. Damascus={Damascus:o} Utc={Utc:o} ServerLocal={ServerLocal:o} ProcessTZ={ProcessTZ}",
+                    Helpers.AppClock.TimeZoneId,
+                    damascusNow,
+                    utcNow,
+                    serverLocalNow,
+                    Environment.GetEnvironmentVariable("TZ") ?? "(unset)");
+            }
+
             // Configure the HTTP request pipeline.
+            app.UseForwardedHeaders();
+            app.UseMiddleware<AttackSurfaceHardeningMiddleware>();
+
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Home/Error");
-                if (!insecureHttp)
-                {
-                    app.UseHsts();
-                }
+                // Emit HSTS even when TLS terminates in front of the container.
+                app.UseHsts();
             }
 
             app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -202,46 +334,48 @@ namespace RadaTik
             {
                 app.UseHttpsRedirection();
             }
+
             var staticContentTypes = new FileExtensionContentTypeProvider();
             staticContentTypes.Mappings[".apk"] = "application/vnd.android.package-archive";
+            string webRootPath = app.Environment.WebRootPath
+                ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+            // React /app retired: the live UI is Razor. Block the old SPA and its static files.
+            app.Use(async (context, next) =>
+            {
+                if (IsRetiredSpaPath(context.Request.Path))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+
+                await next(context);
+            });
+
             app.UseStaticFiles(new StaticFileOptions
             {
+                FileProvider = new UploadsBlockingFileProvider(
+                    new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRootPath)),
                 ContentTypeProvider = staticContentTypes
             });
 
-            // واجهة React (radatik-web): الملفات تحت wwwroot/app، المسار العام /app/...
-            // يجب تقديم index.html لمسارات الـ SPA قبل MVC حتى لا يُفسَّر /app/login كـ {controller}/{action}.
-            app.Use(async (context, next) =>
-            {
-                if (!IsSpaDocumentRequest(context.Request.Path))
-                {
-                    await next(context);
-                    return;
-                }
-
-                string indexPath = Path.Combine(app.Environment.WebRootPath ?? "", "app", "index.html");
-                if (!System.IO.File.Exists(indexPath))
-                {
-                    await next(context);
-                    return;
-                }
-
-                context.Response.ContentType = "text/html; charset=utf-8";
-                await context.Response.SendFileAsync(indexPath);
-            });
-
             app.UseRouting();
+            app.UseRateLimiter();
             app.UseSession(); // إضافة Session middleware
             app.UseAuthentication();
+            app.UseMiddleware<TrustedDeviceCookieMiddleware>();
             app.UseMiddleware<NativeAppRoleMiddleware>();
             app.UseMiddleware<PublicVisitorCounterMiddleware>();
             app.UseMiddleware<NetworkTenantMiddleware>();
+            app.UseMiddleware<ProtectedUploadsMiddleware>();
             app.UseMiddleware<LegacyRootControllerRedirectMiddleware>();
             app.UseMiddleware<AreaIsolationMiddleware>();
             app.UseAuthorization();
+            app.UseMiddleware<TwoFactorSetupMiddleware>();
             app.UseMiddleware<SystemAdminSetupMiddleware>();
             app.UseMiddleware<NetworkManagerSetupMiddleware>();
             app.UseMiddleware<ClientPortalSetupMiddleware>();
+            app.UseMiddleware<MustChangePasswordMiddleware>();
+            app.UseMiddleware<CompanyFreezeGuardMiddleware>();
 
             app.MapRadaTikRoutes();
 
@@ -289,65 +423,30 @@ namespace RadaTik
                 return;
             }
 
-            app.MapHealthChecks("/health");
+            app.MapHealthChecks("/health", new HealthCheckOptions
+            {
+                ResponseWriter = async (context, report) =>
+                {
+                    context.Response.ContentType = "text/plain; charset=utf-8";
+                    await context.Response.WriteAsync(
+                        report.Status == HealthStatus.Healthy ? "Healthy" : "Unhealthy");
+                }
+            }).AllowAnonymous();
             app.Run();
         }
 
         /// <summary>
-        /// طلبات وثيقة SPA تحت /app (مثل /app/login) بدون امتداد ملف حقيقي — يُخدمها ASP.NET مباشرة ولا تمر إلى MVC.
+        /// المسار القديم /app كان واجهة React. أُلغي، ولا يُطابق /apple أو غيره.
         /// </summary>
-        private static bool IsSpaDocumentRequest(PathString requestPath)
+        private static bool IsRetiredSpaPath(PathString requestPath)
         {
             string path = requestPath.Value ?? string.Empty;
-            if (path.Length == 0)
+            if (path.Length < 4 || !path.StartsWith("/app", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            if (!path.StartsWith("/app", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            // لا نطابق /apple أو غيره
-            if (path.Length > 4 && path[4] != '/' && path[4] != '?')
-            {
-                return false;
-            }
-
-            if (path.Length == 4)
-            {
-                return true;
-            }
-
-            if (path[4] == '?')
-            {
-                return true;
-            }
-
-            string rest = path[5..];
-            if (string.IsNullOrEmpty(rest))
-            {
-                return true;
-            }
-
-            string segment = rest.Split('?', 2)[0];
-            if (segment.StartsWith("assets/", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            if (segment.StartsWith("mock/", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            if (segment.Contains('.', StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            return true;
+            return path.Length == 4 || path[4] == '/' || path[4] == '?';
         }
 
     }

@@ -41,8 +41,14 @@ canvas {
     height: auto;
 }
 
-/* Prevent long strings from breaking layout */
+/* Prevent long strings from breaking layout.
+   Avoid overflow-wrap:anywhere on all text — it splits Arabic names letter-by-letter on mobile. */
 :where(p, a, span, td, th, code, pre) {
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+:where(code, pre) {
     overflow-wrap: anywhere;
     word-break: break-word;
 }
@@ -77,15 +83,38 @@ a:hover {
     color: var(--primary-dark);
 }
 
+/* الروابط التي تعمل كأزرار ممتلئة تحتفظ بنص أبيض */
+a.btn-primary,
+a.btn-primary:hover,
+a.btn-primary:focus,
+a.btn-primary:active,
+a.btn-primary:visited,
+a.ntf-btn--primary,
+a.ntf-btn--primary:hover,
+a.ntf-btn--primary:focus,
+a.ntf-btn--primary:visited,
+a.rt-btn-submit,
+a.rt-btn-submit:hover,
+a.form-btn-primary,
+a.form-btn-primary:hover,
+a.hero-btn-primary,
+a.hero-btn-primary:hover,
+a.tas-btn-primary,
+a.tas-btn-primary:hover,
+a.nm-ops-btn--primary,
+a.nm-ops-btn--primary:hover {
+    color: var(--text-on-primary, #fff);
+}
+
 /* Launch polish: stronger keyboard focus visibility */
 :where(a, button, input, select, textarea, .btn, .dropdown-item):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
-    box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.16);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
 }
 
 [data-theme="dark"] :where(a, button, input, select, textarea, .btn, .dropdown-item):focus-visible {
-    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.28);
+    box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.28);
 }
 
 /* Scrollbar Styling */

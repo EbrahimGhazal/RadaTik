@@ -52,7 +52,49 @@ public static class ReportTemplateFormatter
         CompanyReportKind.Receivers => "تقرير المستقبلات",
         CompanyReportKind.Servers => "تقرير خوادم MikroTik",
         CompanyReportKind.Subcontractors => "تقرير المتعاقدين بالباطن (نقاط التحصيل)",
+        CompanyReportKind.MaintenanceRequests => "تقرير طلبات الصيانة",
+        CompanyReportKind.SpeedChangeRequests => "تقرير طلبات تغيير السرعة",
+        CompanyReportKind.RenewalRequests => "تقرير طلبات تجديد الاشتراك",
+        CompanyReportKind.InstallationInvoices => "تقرير فواتير تجهيز المشتركين",
+        CompanyReportKind.MaintenanceInvoices => "تقرير فواتير الصيانة",
+        CompanyReportKind.PaymentTransactions => "تقرير سندات التحصيل",
+        CompanyReportKind.MoneyDiary => "تقرير دفتر الإيراد والمصروف",
+        CompanyReportKind.CashBoxDeposits => "تقرير إيداعات الصندوق النقدي",
+        CompanyReportKind.CashBoxWithdrawals => "تقرير سحوبات الصندوق النقدي",
+        CompanyReportKind.WalletTransactions => "تقرير حركات محفظة الشركة",
+        CompanyReportKind.ClientWalletTopUps => "تقرير طلبات تغذية رصيد المشتركين",
+        CompanyReportKind.WarehouseItems => "تقرير أصناف المستودع",
+        CompanyReportKind.WarehouseMovements => "تقرير حركات المستودع",
+        CompanyReportKind.MaterialPurchases => "تقرير فواتير شراء المواد",
+        CompanyReportKind.MaterialSales => "تقرير فواتير بيع المواد",
+        CompanyReportKind.ErpCustomers => "تقرير عملاء ERP",
+        CompanyReportKind.ErpSuppliers => "تقرير موردي ERP",
+        CompanyReportKind.PayrollEmployees => "تقرير الموظفين (الرواتب)",
+        CompanyReportKind.PayrollPayments => "تقرير دفعات الرواتب",
+        CompanyReportKind.EmployeeTasks => "تقرير مهام الموظفين",
+        CompanyReportKind.RewardPenalties => "تقرير المكافآت والعقوبات",
+        CompanyReportKind.ChartOfAccounts => "تقرير دليل الحسابات",
+        CompanyReportKind.JournalEntries => "تقرير القيود المحاسبية",
         _ => "تقرير"
+    };
+
+    public static string GetReportCategoryDisplay(CompanyReportKind kind) => kind switch
+    {
+        CompanyReportKind.Subscribers or CompanyReportKind.Sectors or CompanyReportKind.Receivers
+            or CompanyReportKind.Servers or CompanyReportKind.Subcontractors => "الشبكة والبنية",
+        CompanyReportKind.MaintenanceRequests or CompanyReportKind.SpeedChangeRequests
+            or CompanyReportKind.RenewalRequests or CompanyReportKind.InstallationInvoices
+            or CompanyReportKind.MaintenanceInvoices => "العمليات والطلبات",
+        CompanyReportKind.PaymentTransactions or CompanyReportKind.MoneyDiary
+            or CompanyReportKind.CashBoxDeposits or CompanyReportKind.CashBoxWithdrawals
+            or CompanyReportKind.WalletTransactions or CompanyReportKind.ClientWalletTopUps => "المالية والتحصيل",
+        CompanyReportKind.WarehouseItems or CompanyReportKind.WarehouseMovements
+            or CompanyReportKind.MaterialPurchases or CompanyReportKind.MaterialSales => "المستودع والمواد",
+        CompanyReportKind.ErpCustomers or CompanyReportKind.ErpSuppliers => "ERP",
+        CompanyReportKind.PayrollEmployees or CompanyReportKind.PayrollPayments
+            or CompanyReportKind.EmployeeTasks or CompanyReportKind.RewardPenalties => "الموارد البشرية",
+        CompanyReportKind.ChartOfAccounts or CompanyReportKind.JournalEntries => "المحاسبة",
+        _ => "أخرى"
     };
 
     /// <summary>يستبدل {{Key}} بالقيم المعروفة فقط؛ أي placeholder غير معروف يُترك كما هو.</summary>
@@ -71,7 +113,7 @@ public static class ReportTemplateFormatter
                 return DataTableMarker;
             }
 
-            return vars.TryGetValue(key, out string? v) ? v : m.Value;
+            return vars.TryGetValue(key, out string? v) ? WebUtility.HtmlEncode(v) : m.Value;
         });
     }
 

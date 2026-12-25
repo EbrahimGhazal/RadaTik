@@ -66,10 +66,13 @@ public sealed class MikroTikSyncBackgroundService : BackgroundService
             {
                 await ProcessProfileJobAsync(mikroTikProfilesService, context, job, cancellationToken);
             }
+
+            await _queue.CompleteAsync(job, cancellationToken);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "❌ فشل مزامنة {Entity} Id={Id} Action={Action}", job.EntityType, job.EntityId, job.Action);
+            await _queue.FailAsync(job, ex.Message, cancellationToken);
         }
     }
 
@@ -119,6 +122,28 @@ public sealed class MikroTikSyncBackgroundService : BackgroundService
             return;
         }
 
+        if (job.Action == MikroTikSyncAction.SetActiveStatus)
+        {
+            if (string.IsNullOrWhiteSpace(client.UserName))
+            {
+                _logger.LogWarning("⚠️ تجاهل Client {Id} - اسم المستخدم غير متوفر لتغيير حالة التفعيل", job.EntityId);
+                return;
+            }
+
+            if (client.IsActive)
+            {
+                await mikroTikService.EnablePPPoEUser(client.MikroTikServerId.Value, client.UserName);
+                _logger.LogInformation("✅ تم تفعيل مستخدم MikroTik دون تغيير كلمة السر: {UserName}", client.UserName);
+            }
+            else
+            {
+                await mikroTikService.DisablePPPoEUser(client.MikroTikServerId.Value, client.UserName);
+                _logger.LogInformation("✅ تم تعطيل مستخدم MikroTik دون تغيير كلمة السر: {UserName}", client.UserName);
+            }
+
+            return;
+        }
+
         // ضمان تعيين ProfileName من Profile إن لم يكن محدداً
         if (string.IsNullOrEmpty(client.ProfileName) && client.Profile != null)
         {
@@ -135,7 +160,7 @@ public sealed class MikroTikSyncBackgroundService : BackgroundService
         {
             if (job.Action == MikroTikSyncAction.Add)
             {
-                await mikroTikService.AddPPPoEUser(client);
+                await mikroTikService.AddPPPoEUser(client, cancellationToken);
                 _logger.LogInformation("✅ تم إضافة مستخدم MikroTik: {UserName}", client.UserName);
             }
             else

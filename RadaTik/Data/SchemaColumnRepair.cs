@@ -10,6 +10,30 @@ public static class SchemaColumnRepair
 {
     public static async Task EnsurePendingColumnsAsync(ApplicationDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
+        await EnsureTableAsync(db, "MikroTikSyncOutbox", """
+            CREATE TABLE [dbo].[MikroTikSyncOutbox] (
+                [Id] bigint NOT NULL IDENTITY(1,1),
+                [EntityType] nvarchar(32) NOT NULL,
+                [EntityId] int NOT NULL,
+                [Action] int NOT NULL,
+                [ServerId] int NULL,
+                [UserName] nvarchar(128) NULL,
+                [ProfileName] nvarchar(128) NULL,
+                [Status] int NOT NULL CONSTRAINT [DF_MikroTikSyncOutbox_Status] DEFAULT (0),
+                [AttemptCount] int NOT NULL CONSTRAINT [DF_MikroTikSyncOutbox_AttemptCount] DEFAULT (0),
+                [CreatedAtUtc] datetime2 NOT NULL,
+                [AvailableAtUtc] datetime2 NOT NULL,
+                [LockedUntilUtc] datetime2 NULL,
+                [CompletedAtUtc] datetime2 NULL,
+                [LastError] nvarchar(1000) NULL,
+                CONSTRAINT [PK_MikroTikSyncOutbox] PRIMARY KEY ([Id])
+            );
+            CREATE INDEX [IX_MikroTikSyncOutbox_Status_AvailableAtUtc_Id]
+                ON [dbo].[MikroTikSyncOutbox] ([Status], [AvailableAtUtc], [Id]);
+            CREATE INDEX [IX_MikroTikSyncOutbox_EntityType_EntityId]
+                ON [dbo].[MikroTikSyncOutbox] ([EntityType], [EntityId]);
+            """, logger, ct);
+
         await EnsureColumnAsync(db, "AspNetUsers", "EmployeeDepartment", """
             ALTER TABLE [dbo].[AspNetUsers] ADD [EmployeeDepartment] int NOT NULL
                 CONSTRAINT [DF_AspNetUsers_EmployeeDepartment] DEFAULT (0);
@@ -106,6 +130,110 @@ public static class SchemaColumnRepair
             CREATE INDEX [IX_CompanyComplaintContacts_CompanyNetworkId_SortOrder]
                 ON [dbo].[CompanyComplaintContacts] ([CompanyNetworkId], [SortOrder]);
             """, logger, ct);
+
+        await EnsureTableAsync(db, "IpamSubnets", """
+            CREATE TABLE [dbo].[IpamSubnets] (
+                [Id] int NOT NULL IDENTITY(1,1),
+                [NetworkId] int NOT NULL,
+                [Name] nvarchar(80) NOT NULL,
+                [Cidr] nvarchar(32) NOT NULL,
+                [Gateway] nvarchar(45) NULL,
+                [Vlan] int NULL,
+                [Notes] nvarchar(400) NULL,
+                [CreatedAtUtc] datetime2 NOT NULL,
+                CONSTRAINT [PK_IpamSubnets] PRIMARY KEY ([Id])
+            );
+            CREATE UNIQUE INDEX [IX_IpamSubnets_NetworkId_Cidr]
+                ON [dbo].[IpamSubnets] ([NetworkId], [Cidr]);
+            """, logger, ct);
+
+        await EnsureTableAsync(db, "IpamAllocations", """
+            CREATE TABLE [dbo].[IpamAllocations] (
+                [Id] int NOT NULL IDENTITY(1,1),
+                [NetworkId] int NOT NULL,
+                [SubnetId] int NOT NULL,
+                [Address] nvarchar(45) NOT NULL,
+                [ClientId] int NULL,
+                [Label] nvarchar(120) NOT NULL,
+                [Notes] nvarchar(400) NULL,
+                [CreatedAtUtc] datetime2 NOT NULL,
+                CONSTRAINT [PK_IpamAllocations] PRIMARY KEY ([Id])
+            );
+            CREATE UNIQUE INDEX [IX_IpamAllocations_SubnetId_Address]
+                ON [dbo].[IpamAllocations] ([SubnetId], [Address]);
+            CREATE INDEX [IX_IpamAllocations_NetworkId]
+                ON [dbo].[IpamAllocations] ([NetworkId]);
+            """, logger, ct);
+
+        await EnsureTableAsync(db, "RadiusEndpoints", """
+            CREATE TABLE [dbo].[RadiusEndpoints] (
+                [Id] int NOT NULL IDENTITY(1,1),
+                [NetworkId] int NOT NULL,
+                [Name] nvarchar(80) NOT NULL,
+                [Host] nvarchar(200) NOT NULL,
+                [AuthPort] int NOT NULL CONSTRAINT [DF_RadiusEndpoints_AuthPort] DEFAULT (1812),
+                [AccountingPort] int NOT NULL CONSTRAINT [DF_RadiusEndpoints_AccountingPort] DEFAULT (1813),
+                [SecretProtected] nvarchar(800) NULL,
+                [Notes] nvarchar(400) NULL,
+                [CreatedAtUtc] datetime2 NOT NULL,
+                CONSTRAINT [PK_RadiusEndpoints] PRIMARY KEY ([Id])
+            );
+            CREATE INDEX [IX_RadiusEndpoints_NetworkId]
+                ON [dbo].[RadiusEndpoints] ([NetworkId]);
+            """, logger, ct);
+
+        await EnsureTwoFactorDefaultOffAsync(db, logger, ct);
+    }
+
+    /// <summary>
+    /// التحقق بخطوتين يبقى غير مفعّل افتراضياً. يُطفأ مرة واحدة للحسابات التي فُرض عليها سابقاً،
+    /// ثم يبقى اختيار صاحب الحساب بعد ذلك.
+    /// </summary>
+    private static async Task EnsureTwoFactorDefaultOffAsync(
+        ApplicationDbContext db,
+        ILogger? logger,
+        CancellationToken ct)
+    {
+        await EnsureTableAsync(db, "AppRuntimeFlags", """
+            CREATE TABLE [dbo].[AppRuntimeFlags] (
+                [FlagName] nvarchar(80) NOT NULL,
+                [AppliedAtUtc] datetime2 NOT NULL CONSTRAINT [DF_AppRuntimeFlags_AppliedAtUtc] DEFAULT (SYSUTCDATETIME()),
+                CONSTRAINT [PK_AppRuntimeFlags] PRIMARY KEY ([FlagName])
+            );
+            """, logger, ct);
+
+        int alreadyApplied = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(1) AS [Value]
+                FROM [dbo].[AppRuntimeFlags]
+                WHERE [FlagName] = N'TwoFactorDefaultOff'
+                """)
+            .SingleAsync(ct);
+
+        if (alreadyApplied > 0)
+        {
+            return;
+        }
+
+        int disabled = await db.Database.ExecuteSqlRawAsync(
+            """
+            UPDATE [dbo].[AspNetUsers]
+            SET [TwoFactorEnabled] = 0
+            WHERE [TwoFactorEnabled] = 1;
+            """,
+            ct);
+
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO [dbo].[AppRuntimeFlags] ([FlagName], [AppliedAtUtc])
+            VALUES (N'TwoFactorDefaultOff', SYSUTCDATETIME());
+            """,
+            ct);
+
+        logger?.LogInformation(
+            "التحقق بخطوتين أُعيد إلى غير مفعّل افتراضياً. الحسابات التي كانت مفعّلة: {Count}.",
+            disabled);
     }
 
     private static async Task EnsureColumnAsync(
