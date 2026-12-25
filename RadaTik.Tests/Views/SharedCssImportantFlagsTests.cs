@@ -43,6 +43,20 @@ public sealed class SharedCssImportantFlagsTests
         Assert.Contains("color: #fff !important;", pageChrome);
     }
 
+    [Fact]
+    public void ResponsiveSpaCss_DropsOnlyFlagsCoveredByComparedPages()
+    {
+        string css = File.ReadAllText(FindFile("RadaTik", "wwwroot", "css", "radatik-responsive-spa.css"));
+        int flags = css.Split("!important", StringSplitOptions.None).Length - 1;
+
+        Assert.Equal(21, flags);
+        Assert.Contains("max-width: none !important;", css);
+        Assert.Contains("max-height: none !important;", css);
+        Assert.Contains("display: none !important;", css);
+        Assert.Contains("color: var(--text-muted);", css);
+        Assert.DoesNotContain("color: var(--text-muted) !important;", css);
+    }
+
     private static int CountFlags(string fileName)
     {
         string css = File.ReadAllText(FindFile("RadaTik", "wwwroot", "css", fileName));
