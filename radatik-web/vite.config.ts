@@ -23,6 +23,8 @@ export default defineConfig({
     proxy: {
       // مصادقة SPA → ASP.NET (قبل أي /api عام يتجه لـ json-server)
       '/api/spa-auth': {
+        // csrf + login + logout proxied to MVC
+
         target: process.env.VITE_ASPNET_URL ?? 'https://localhost:7098',
         changeOrigin: true,
         secure: false,

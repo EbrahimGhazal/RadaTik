@@ -1,22 +1,21 @@
 /**
- * Semantic surface/text tones — use instead of raw emerald/amber/rose/sky.
- * Keeps light + dark mode consistent via design tokens.
+ * Semantic surface/text tones — high-contrast light + dark via design tokens.
  */
 export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
 const surface: Record<Tone, string> = {
-  success: 'border-rt-green/40 bg-rt-green/10 text-rt-green',
-  warning: 'border-rt-accent-orange/40 bg-rt-accent-orange/10 text-rt-accent-orange',
-  danger: 'border-rt-danger/40 bg-rt-danger/10 text-rt-danger',
-  info: 'border-rt-secondary/40 bg-rt-secondary/10 text-rt-secondary',
+  success: 'border-rt-green/40 bg-rt-green/10 text-[var(--color-rt-success-ink)]',
+  warning: 'border-rt-accent-orange/40 bg-rt-accent-orange/10 text-[var(--color-rt-warning-ink)]',
+  danger: 'border-rt-danger/40 bg-rt-danger/10 text-rt-danger dark:text-[#FECACA]',
+  info: 'border-rt-secondary/40 bg-rt-secondary/10 text-[var(--color-rt-info-ink)]',
   neutral: 'border-rt-border bg-rt-neutral-bg/40 text-rt-neutral-mid',
 }
 
 const softBadge: Record<Tone, string> = {
-  success: 'bg-rt-green/15 text-rt-green',
-  warning: 'bg-rt-accent-orange/15 text-rt-accent-orange',
-  danger: 'bg-rt-danger/15 text-rt-danger',
-  info: 'bg-rt-secondary/15 text-rt-secondary',
+  success: 'bg-rt-green/15 text-[var(--color-rt-success-ink)]',
+  warning: 'bg-rt-accent-orange/15 text-[var(--color-rt-warning-ink)]',
+  danger: 'bg-rt-danger/15 text-rt-danger dark:text-[#FECACA]',
+  info: 'bg-rt-secondary/15 text-[var(--color-rt-info-ink)]',
   neutral: 'bg-rt-border text-rt-neutral-mid',
 }
 

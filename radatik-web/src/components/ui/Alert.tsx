@@ -4,10 +4,10 @@ import { cn } from '../../lib/cn'
 type Variant = 'info' | 'success' | 'warning' | 'danger'
 
 const styles: Record<Variant, string> = {
-  info: 'border-rt-primary/25 bg-rt-primary-soft/40 text-rt-neutral-text',
-  success: 'border-rt-green/30 bg-rt-green/10 text-rt-green',
-  warning: 'border-rt-accent-orange/30 bg-rt-accent-orange/10 text-rt-accent-orange',
-  danger: 'border-rt-danger/30 bg-rt-danger/10 text-rt-danger',
+  info: 'border-rt-primary/25 bg-rt-primary-soft/40 text-[var(--color-rt-info-ink)]',
+  success: 'border-rt-green/30 bg-rt-green/10 text-[var(--color-rt-success-ink)]',
+  warning: 'border-rt-accent-orange/30 bg-rt-accent-orange/10 text-[var(--color-rt-warning-ink)]',
+  danger: 'border-rt-danger/30 bg-rt-danger/10 text-rt-danger dark:text-[#FECACA]',
 }
 
 export function Alert({

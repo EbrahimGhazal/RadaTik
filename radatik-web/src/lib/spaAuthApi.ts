@@ -13,21 +13,107 @@ export function spaAuthMeUrl(): string {
   return `${mvcBaseUrl()}/api/spa-auth/me`
 }
 
+export function spaAuthCsrfUrl(): string {
+  return `${mvcBaseUrl()}/api/spa-auth/csrf`
+}
+
+export type SpaLoginCandidate = {
+  clientId: number
+  displayName?: string
+  portalUserName?: string
+  pppoeUserName?: string
+  networkName?: string
+  companyName?: string
+  profileName?: string
+  expiration?: string
+}
+
 export type SpaLoginResult =
   | {
       ok: true
       user: { id: string; email: string; fullName: string; role: UserRole }
+      needsTwoFactorSetup?: boolean
+      setupUrl?: string | null
     }
-  | { ok: false; message?: string }
+  | {
+      ok: false
+      message?: string
+      requiresTwoFactor?: boolean
+      setupUrl?: string
+      requiresSubscriptionPick?: boolean
+      candidates?: SpaLoginCandidate[]
+    }
 
-export async function loginWithDatabase(userName: string, password: string): Promise<SpaLoginResult> {
+async function fetchCsrfToken(): Promise<string | null> {
+  try {
+    const res = await fetch(spaAuthCsrfUrl(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+    })
+    if (!res.ok) {
+      return null
+    }
+    const raw = (await res.json()) as { token?: unknown }
+    return typeof raw.token === 'string' && raw.token ? raw.token : null
+  } catch {
+    return null
+  }
+}
+
+function parseCandidates(raw: unknown): SpaLoginCandidate[] | undefined {
+  if (!raw || typeof raw !== 'object' || !('candidates' in raw)) {
+    return undefined
+  }
+  const list = (raw as { candidates?: unknown }).candidates
+  if (!Array.isArray(list)) {
+    return undefined
+  }
+  const out: SpaLoginCandidate[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    const clientId = typeof row.clientId === 'number' ? row.clientId : Number(row.clientId)
+    if (!Number.isFinite(clientId) || clientId <= 0) continue
+    out.push({
+      clientId,
+      displayName: typeof row.displayName === 'string' ? row.displayName : undefined,
+      portalUserName: typeof row.portalUserName === 'string' ? row.portalUserName : undefined,
+      pppoeUserName: typeof row.pppoeUserName === 'string' ? row.pppoeUserName : undefined,
+      networkName: typeof row.networkName === 'string' ? row.networkName : undefined,
+      companyName: typeof row.companyName === 'string' ? row.companyName : undefined,
+      profileName: typeof row.profileName === 'string' ? row.profileName : undefined,
+      expiration: typeof row.expiration === 'string' ? row.expiration : undefined,
+    })
+  }
+  return out.length > 0 ? out : undefined
+}
+
+export async function loginWithDatabase(
+  userName: string,
+  password: string,
+  selectedClientId?: number,
+): Promise<SpaLoginResult> {
+  const csrf = await fetchCsrfToken()
+  if (!csrf) {
+    return { ok: false, message: 'تعذر تجهيز حماية النموذج. حدّث الصفحة وحاول مجدداً.' }
+  }
+
   let res: Response
   try {
     res = await fetch(spaAuthLoginUrl(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrf,
+      },
       credentials: 'include',
-      body: JSON.stringify({ userName, password }),
+      body: JSON.stringify({
+        userName,
+        password,
+        ...(selectedClientId && selectedClientId > 0 ? { selectedClientId } : {}),
+      }),
     })
   } catch {
     return { ok: false, message: 'networkError' }
@@ -59,13 +145,28 @@ export async function loginWithDatabase(userName: string, password: string): Pro
     }
   }
 
-  const message =
-    raw && typeof raw === 'object' && 'message' in raw && typeof (raw as { message: unknown }).message === 'string'
-      ? (raw as { message: string }).message
-      : undefined
+  const failure = raw as {
+    message?: unknown
+    requiresTwoFactor?: unknown
+    setupUrl?: unknown
+    requiresSubscriptionPick?: unknown
+  }
+  const message = typeof failure.message === 'string' ? failure.message : undefined
+  const requiresTwoFactor = failure.requiresTwoFactor === true
+  const setupUrl = typeof failure.setupUrl === 'string' ? failure.setupUrl : undefined
+  const requiresSubscriptionPick = failure.requiresSubscriptionPick === true
+  const candidates = parseCandidates(raw)
+
+  if (requiresTwoFactor && setupUrl) {
+    window.location.assign(setupUrl)
+  }
+
+  if (requiresSubscriptionPick && candidates) {
+    return { ok: false, message, requiresSubscriptionPick: true, candidates }
+  }
 
   if (!res.ok && message) {
-    return { ok: false, message }
+    return { ok: false, message, requiresTwoFactor, setupUrl }
   }
 
   return { ok: false, message: message ?? (res.status === 401 ? 'invalidCredentials' : 'badResponse') }
@@ -82,8 +183,10 @@ export function mapLoginUser(data: { id: string; email: string; fullName: string
 
 export async function logoutSpaSession(): Promise<void> {
   try {
+    const csrf = await fetchCsrfToken()
     await fetch(spaAuthLogoutUrl(), {
       method: 'POST',
+      headers: csrf ? { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' } : { Accept: 'application/json' },
       credentials: 'include',
     })
   } catch (error) {

@@ -14,6 +14,7 @@ import {
 } from '../../lib/clientTrafficApi'
 import { chartAxisTick, chartColors, chartTooltipStyle } from '../../lib/chartTheme'
 import { formatBps, formatBytes, formatPacketCount } from '../../lib/managerTrafficApi'
+import { formatDamascusDateTime, formatDamascusTime } from '../../lib/damascusTime'
 import { toneSurface } from '../../lib/tone'
 import { cn } from '../../lib/cn'
 
@@ -53,7 +54,7 @@ export function ClientTrafficPage() {
         const payload = await fetchClientLiveTraffic()
         if (!alive) return
         setLive(payload)
-        const label = new Date(payload.utcIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        const label = formatDamascusTime(payload.utcIso, true)
         setHistory((prev) => [...prev, { label, rx: payload.rxBps, tx: payload.txBps }].slice(-24))
       } catch {
         if (!alive) return
@@ -83,7 +84,7 @@ export function ClientTrafficPage() {
     const warning = t('client.traffic.startWarning', {
       amount: testStatus.chargeAmount.toLocaleString(),
       duration: testStatus.durationSeconds,
-      cooldown: testStatus.cooldownHours,
+      cooldown: testStatus.cooldownMinutes || testStatus.cooldownHours * 60,
     })
     if (!window.confirm(warning)) return
 
@@ -130,14 +131,14 @@ export function ClientTrafficPage() {
                 <p className={cn('mt-2 text-xs', 'text-rt-green')}>
                   {t('client.traffic.activeUntil')}:{' '}
                   {testStatus.activeUntilUtcIso
-                    ? new Date(testStatus.activeUntilUtcIso).toLocaleTimeString()
+                    ? formatDamascusTime(testStatus.activeUntilUtcIso, true)
                     : '—'}
                 </p>
               ) : (
                 <p className={cn('mt-2 text-xs', 'text-rt-accent-orange')}>
                   {t('client.traffic.nextEligible')}:{' '}
                   {testStatus.nextEligibleUtcIso
-                    ? new Date(testStatus.nextEligibleUtcIso).toLocaleString()
+                    ? formatDamascusDateTime(testStatus.nextEligibleUtcIso, true)
                     : t('client.traffic.availableNow')}
                 </p>
               )}

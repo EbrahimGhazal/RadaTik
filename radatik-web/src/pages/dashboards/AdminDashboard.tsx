@@ -22,6 +22,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { CoverageMap, type AccessPoint } from '../../components/maps/CoverageMap'
 import { useAuthStore } from '../../store/authStore'
 import { chartAxisTick, chartColors, chartGrid, chartTooltipStyle } from '../../lib/chartTheme'
+import { formatDamascusDateTime } from '../../lib/damascusTime'
 import { useLiveStat } from '../../hooks/useLiveStat'
 import { useMockDbQuery } from '../../hooks/useMockDbQuery'
 
@@ -133,7 +134,7 @@ export function AdminDashboard() {
               <ListRow
                 key={a.id}
                 title={a.title}
-                subtitle={new Date(a.at).toLocaleString()}
+                subtitle={formatDamascusDateTime(a.at)}
               />
             ))}
           </ListStack>

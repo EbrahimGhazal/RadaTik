@@ -7,6 +7,7 @@ import { DataTable, type Column } from '../../components/ui/DataTable'
 import { FieldLabel, Textarea } from '../../components/ui/Input'
 import { PageContent } from '../../components/ui/PageContent'
 import { useMockResourceQuery } from '../../hooks/useMockResourceQuery'
+import { formatDamascusDateTime } from '../../lib/damascusTime'
 
 interface Interaction {
   id: string
@@ -26,7 +27,7 @@ export function EmployeeSupportPage() {
     { key: 'c', header: t('table.customer'), cell: (r) => r.customer },
     { key: 'ch', header: t('table.channel'), cell: (r) => r.channel },
     { key: 's', header: t('nav.customerSupport'), cell: (r) => r.summary },
-    { key: 'at', header: t('table.date'), cell: (r) => new Date(r.at).toLocaleString() },
+    { key: 'at', header: t('table.date'), cell: (r) => formatDamascusDateTime(r.at) },
   ]
 
   const onSave = () => {

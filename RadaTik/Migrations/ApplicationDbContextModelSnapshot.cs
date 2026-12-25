@@ -5259,11 +5259,11 @@ namespace RadaTik.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NetworkId", "UpdatedAtUtc");
-
                     b.HasIndex("NetworkId", "ScenarioKey");
 
-                    b.ToTable("MikroTikProgramProjects");
+                    b.HasIndex("NetworkId", "UpdatedAtUtc");
+
+                    b.ToTable("MikroTikProgramProjects", (string)null);
                 });
 
             modelBuilder.Entity("RadaTik.Models.MikroTikServer", b =>
@@ -5589,6 +5589,140 @@ namespace RadaTik.Migrations
                     b.HasIndex("ParentNetworkId");
 
                     b.ToTable("Networks");
+                });
+
+            modelBuilder.Entity("RadaTik.Models.NetworkAccess.IpamAllocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("NetworkId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("SubnetId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("NetworkId");
+
+                    b.HasIndex("SubnetId", "Address")
+                        .IsUnique();
+
+                    b.ToTable("IpamAllocations", (string)null);
+                });
+
+            modelBuilder.Entity("RadaTik.Models.NetworkAccess.IpamSubnet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Cidr")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Gateway")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("NetworkId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int?>("Vlan")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NetworkId", "Cidr")
+                        .IsUnique();
+
+                    b.ToTable("IpamSubnets", (string)null);
+                });
+
+            modelBuilder.Entity("RadaTik.Models.NetworkAccess.RadiusEndpoint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountingPort")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AuthPort")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("NetworkId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SecretProtected")
+                        .HasMaxLength(800)
+                        .HasColumnType("nvarchar(800)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NetworkId");
+
+                    b.ToTable("RadiusEndpoints", (string)null);
                 });
 
             modelBuilder.Entity("RadaTik.Models.NetworkClientRenewalReminderSettings", b =>
@@ -10048,6 +10182,24 @@ namespace RadaTik.Migrations
                     b.Navigation("ParentNetwork");
                 });
 
+            modelBuilder.Entity("RadaTik.Models.NetworkAccess.IpamAllocation", b =>
+                {
+                    b.HasOne("RadaTik.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RadaTik.Models.NetworkAccess.IpamSubnet", "Subnet")
+                        .WithMany("Allocations")
+                        .HasForeignKey("SubnetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Subnet");
+                });
+
             modelBuilder.Entity("RadaTik.Models.NetworkClientRenewalReminderSettings", b =>
                 {
                     b.HasOne("RadaTik.Models.Network", "Network")
@@ -10818,6 +10970,11 @@ namespace RadaTik.Migrations
                     b.Navigation("Sectors");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("RadaTik.Models.NetworkAccess.IpamSubnet", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("RadaTik.Models.Profile", b =>

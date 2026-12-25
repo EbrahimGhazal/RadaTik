@@ -7,6 +7,7 @@ import { Card } from '../ui/Card'
 import { FieldLabel, Select } from '../ui/Input'
 import { cn } from '../../lib/cn'
 import { chartAxisTick, chartColors, chartTooltipStyle } from '../../lib/chartTheme'
+import { formatDamascusDate, formatDamascusDateTime, formatDamascusTime } from '../../lib/damascusTime'
 import { mvcBaseUrl } from '../../lib/mvcBaseUrl'
 import { riskTone, toneBadge, toneSurface, type RiskLevel } from '../../lib/tone'
 import {
@@ -41,6 +42,8 @@ export function ManagerMikrotikTrafficPanel({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [hubError, setHubError] = useState<string | null>(null)
   const [snapshot, setSnapshot] = useState<TrafficSnapshotPayload | null>(null)
+  const [liveAgeSec, setLiveAgeSec] = useState<number | null>(null)
+  const staleSeconds = 8
   const [stats, setStats] = useState<TrafficStatisticsOverview | null>(null)
   const [statsLoading, setStatsLoading] = useState(false)
   const [statsError, setStatsError] = useState<string | null>(null)
@@ -103,14 +106,36 @@ export function ManagerMikrotikTrafficPanel({
     }
 
     let cancelled = false
+    const networkId = selected.networkId
+    const serverId = selected.id
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(`${mvcBaseUrl()}/hubs/traffic`, {
         withCredentials: true,
         transport:
           signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling,
       })
-      .withAutomaticReconnect([0, 2000, 5000, 10000])
+      .withAutomaticReconnect([0, 2000, 5000, 10000, 20000, 30000])
       .build()
+
+    const joinAndFocus = async () => {
+      await connection.invoke('JoinTraffic', networkId, serverId)
+      // Hub may already set suggested uplink; keep client focus in sync after reconnect.
+      try {
+        const res = await fetch(
+          `${mvcBaseUrl()}/api/manager/traffic/suggest-uplink?serverId=${encodeURIComponent(String(serverId))}`,
+          { credentials: 'same-origin', headers: { Accept: 'application/json' } },
+        )
+        if (res.ok) {
+          const body = (await res.json()) as { interfaceName?: string }
+          const name = body.interfaceName?.trim()
+          if (name) {
+            await connection.invoke('SetTrafficFocus', networkId, serverId, false, [name])
+          }
+        }
+      } catch {
+        /* hub default focus is enough */
+      }
+    }
 
     connection.on('trafficUpdate', (payload: TrafficSnapshotPayload) => {
       if (!cancelled) {
@@ -125,6 +150,18 @@ export function ManagerMikrotikTrafficPanel({
       }
     })
 
+    connection.onreconnected(() => {
+      void (async () => {
+        try {
+          await joinAndFocus()
+        } catch {
+          if (!cancelled) {
+            setHubError(t('manager.traffic.connectError'))
+          }
+        }
+      })()
+    })
+
     void (async () => {
       try {
         await connection.start()
@@ -132,7 +169,7 @@ export function ManagerMikrotikTrafficPanel({
           await connection.stop()
           return
         }
-        await connection.invoke('JoinTraffic', selected.networkId, selected.id)
+        await joinAndFocus()
       } catch {
         if (!cancelled) {
           setHubError(t('manager.traffic.connectError'))
@@ -144,7 +181,7 @@ export function ManagerMikrotikTrafficPanel({
       cancelled = true
       void (async () => {
         try {
-          await connection.invoke('LeaveTraffic', selected.networkId, selected.id)
+          await connection.invoke('LeaveTraffic', networkId, serverId)
         } catch {
           /* ignore */
         }
@@ -152,6 +189,23 @@ export function ManagerMikrotikTrafficPanel({
       })()
     }
   }, [selected, t])
+
+  useEffect(() => {
+    if (!snapshot?.utcIso) {
+      setLiveAgeSec(null)
+      return
+    }
+    const tick = () => {
+      const age = Math.max(
+        0,
+        Math.round((Date.now() - new Date(snapshot.utcIso).getTime()) / 1000),
+      )
+      setLiveAgeSec(age)
+    }
+    tick()
+    const timer = setInterval(tick, 2000)
+    return () => clearInterval(timer)
+  }, [snapshot?.utcIso])
 
   useEffect(() => {
     if (!selected) {
@@ -260,10 +314,7 @@ export function ManagerMikrotikTrafficPanel({
 
   const kpiTimeLabel = (utcIso: string | null): string => {
     if (!utcIso) return '—'
-    const d = new Date(utcIso)
-    return trendPeriod === 'day'
-      ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : d.toLocaleDateString()
+    return trendPeriod === 'day' ? formatDamascusTime(utcIso) : formatDamascusDate(utcIso)
   }
 
   const riskLevelByBps = (value: number | null, warn: number, critical: number): RiskLevel => {
@@ -379,7 +430,7 @@ export function ManagerMikrotikTrafficPanel({
         <h3 className="text-sm font-semibold text-rt-neutral-text">{t('manager.traffic.statsTitle')}</h3>
         {stats?.generatedAtUtcIso ? (
           <span className="text-xs text-rt-neutral-mid">
-            {t('manager.traffic.lastUpdate')}: {new Date(stats.generatedAtUtcIso).toLocaleString()}
+            {t('manager.traffic.lastUpdate')}: {formatDamascusDateTime(stats.generatedAtUtcIso, true)}
           </span>
         ) : null}
       </div>
@@ -436,7 +487,7 @@ export function ManagerMikrotikTrafficPanel({
               onClick={() => setTrendPeriod(p)}
               className={cn(
                 'rounded-md px-2 py-1 text-xs font-medium',
-                trendPeriod === p ? 'bg-rt-primary text-white' : 'text-rt-neutral-mid hover:bg-rt-page',
+                trendPeriod === p ? 'bg-[#0F766E] text-white' : 'text-rt-neutral-mid hover:bg-rt-page',
               )}
             >
               {periodLabel(p)}
@@ -468,8 +519,8 @@ export function ManagerMikrotikTrafficPanel({
               data={trend.points.map((p) => ({
                 label:
                   trend.periodKey === 'day'
-                    ? new Date(p.bucketUtcIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                    : new Date(p.bucketUtcIso).toLocaleDateString(),
+                    ? formatDamascusTime(p.bucketUtcIso)
+                    : formatDamascusDate(p.bucketUtcIso),
                 rx: p.rxAvgBps,
                 tx: p.txAvgBps,
               }))}
@@ -581,13 +632,28 @@ export function ManagerMikrotikTrafficPanel({
             </Select>
           </div>
           {snapshot?.utcIso ? (
-            <span className="text-xs text-rt-neutral-mid">
-              {t('manager.traffic.lastUpdate')}: {new Date(snapshot.utcIso).toLocaleString()}
+            <span
+              className={cn(
+                'text-xs',
+                liveAgeSec !== null && liveAgeSec >= staleSeconds
+                  ? 'font-medium text-amber-700 dark:text-amber-300'
+                  : 'text-rt-neutral-mid',
+              )}
+            >
+              {t('manager.traffic.lastUpdate')}: {formatDamascusDateTime(snapshot.utcIso, true)}
+              {liveAgeSec !== null
+                ? liveAgeSec >= staleSeconds
+                  ? ` · متوقف منذ ${liveAgeSec}ث`
+                  : ` · قبل ${liveAgeSec}ث`
+                : null}
             </span>
           ) : null}
         </div>
       ) : null}
       {selected && hubError ? <Alert variant="danger">{hubError}</Alert> : null}
+      {selected && hubError && snapshot ? (
+        <Alert variant="warning">آخر لقطة محفوظة معروضة — قد تكون البيانات قديمة.</Alert>
+      ) : null}
       {selected ? trendChart : null}
       {selected ? statsCards : null}
       {selected ? table : null}

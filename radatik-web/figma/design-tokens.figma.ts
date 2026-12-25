@@ -1,18 +1,18 @@
 /**
- * RadaTik SPA design tokens — reference for Figma variables library.
+ * RadaTik SPA design tokens — BrandKit RADATIK Identity.
  *
  * Sync these with Figma local variables (Light + Dark modes):
  *
  * | Token              | Light     | Dark      |
  * |--------------------|-----------|-----------|
- * | rt-primary         | #2563eb   | #60a5fa   |
- * | rt-secondary       | #0891b2   | #22d3ee   |
- * | rt-page            | #f1f5f9   | #050810   |
- * | rt-surface         | #ffffff   | #0c1222   |
- * | rt-elevated        | #ffffff   | #151d2e   |
- * | rt-neutral-text    | #0f172a   | #f1f5f9   |
- * | rt-neutral-mid     | #64748b   | #94a3b8   |
- * | rt-border          | #e2e8f0   | slate/12% |
+ * | rt-primary         | #0F766E   | #2DD4BF   |
+ * | rt-secondary       | #D7832E   | #FFB03A   |
+ * | rt-page            | #F4F7FB   | #061018   |
+ * | rt-surface         | #ffffff   | #0C1622   |
+ * | rt-elevated        | #ffffff   | #132032   |
+ * | rt-neutral-text    | #10141C   | #F4F8FF   |
+ * | rt-neutral-mid     | #8E8E8E   | #C5D0DC   |
+ * | rt-border          | #D1FAE5   | slate/14% |
  * | rt-green           | #059669   | #34d399   |
  * | rt-danger          | #dc2626   | #f87171   |
  *
@@ -22,13 +22,17 @@
  */
 export const designTokens = {
   light: {
-    primary: '#2563eb',
-    page: '#f1f5f9',
+    primary: '#0F766E',
+    secondary: '#D7832E',
+    page: '#F4F7FB',
     surface: '#ffffff',
+    ink: '#10141C',
   },
   dark: {
-    primary: '#60a5fa',
-    page: '#050810',
-    surface: '#0c1222',
+    primary: '#2DD4BF',
+    secondary: '#FFB03A',
+    page: '#061018',
+    surface: '#0C1622',
+    ink: '#F4F8FF',
   },
 } as const

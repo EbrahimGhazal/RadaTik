@@ -7,6 +7,7 @@ import { PageContent } from '../../components/ui/PageContent'
 import { QueryStatus } from '../../components/ui/QueryStatus'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useMockResourceQuery } from '../../hooks/useMockResourceQuery'
+import { formatDamascusDateTime } from '../../lib/damascusTime'
 import { translateRole } from '../../lib/roleI18n'
 import type { UserRole } from '../../types'
 import { SIGNUP_ROLE_OPTIONS } from '../../auth/userDirectory'
@@ -54,7 +55,7 @@ export function AdminUsersPage() {
     {
       key: 'la',
       header: t('directory.lastActive'),
-      cell: (r) => new Date(r.lastActive).toLocaleString(),
+      cell: (r) => formatDamascusDateTime(r.lastActive),
     },
   ]
 

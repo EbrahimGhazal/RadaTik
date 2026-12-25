@@ -32,9 +32,9 @@ export function CoverageMap({ points, zones, className }: CoverageMapProps) {
 
   const colors = useMemo(
     () => ({
-      stroke: cssColor('--color-rt-primary', '#2563eb'),
-      fill: cssColor('--color-rt-logo-cyan', '#06b6d4'),
-      markerStroke: cssColor('--color-rt-primary-dark', '#1d4ed8'),
+      stroke: cssColor('--color-rt-primary', '#0F766E'),
+      fill: cssColor('--color-rt-logo-cyan', '#0F766E'),
+      markerStroke: cssColor('--color-rt-primary-dark', '#0B5C56'),
     }),
     [theme],
   )

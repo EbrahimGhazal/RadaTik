@@ -119,12 +119,10 @@ export function useQuickNavShortcut(onOpen: () => void) {
 }
 
 /** Compact nav link styles shared by sidebar + mobile sheet */
-export function navLinkClass(isActive: boolean) {
+export function navLinkClass(isActive: boolean, chrome = false) {
   return cn(
     'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200',
-    isActive
-      ? 'rt-nav-active'
-      : 'text-rt-neutral-mid hover:bg-rt-neutral-bg/80 hover:text-rt-neutral-text',
+    isActive ? 'rt-nav-active' : chrome ? 'rt-nav-idle' : 'text-rt-neutral-mid hover:bg-rt-neutral-bg/80 hover:text-rt-neutral-text',
   )
 }
 
@@ -134,15 +132,23 @@ export function NavItemLink({
   end,
   onClick,
   compact,
+  chrome,
 }: {
   item: NavItem
   label: string
   end?: boolean
   onClick?: () => void
   compact?: boolean
+  /** Dark teal chrome sidebar (MVC shell parity) */
+  chrome?: boolean
 }) {
   return (
-    <NavLink to={item.to} end={end} onClick={onClick} className={({ isActive }) => navLinkClass(isActive)}>
+    <NavLink
+      to={item.to}
+      end={end}
+      onClick={onClick}
+      className={({ isActive }) => navLinkClass(isActive, chrome)}
+    >
       <item.icon className={cn('shrink-0 opacity-90', compact ? 'size-5' : 'size-4')} aria-hidden />
       {!compact ? <span className="truncate">{label}</span> : null}
     </NavLink>

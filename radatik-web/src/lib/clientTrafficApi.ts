@@ -24,7 +24,9 @@ export interface ClientTrafficTestStatus {
   nextEligibleUtcIso?: string | null
   durationSeconds: number
   cooldownHours: number
+  cooldownMinutes: number
   chargeAmount: number
+  isFreeTest: boolean
   currentBalance: number
   secondsRemaining: number
 }

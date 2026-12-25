@@ -30,18 +30,18 @@ export function Sidebar({
     <>
       <aside
         className={cn(
-          'fixed inset-y-0 z-50 flex w-[min(18rem,85vw)] flex-col border-e border-rt-border bg-rt-surface/95 backdrop-blur-xl transition-transform duration-300',
+          'rt-sidebar-chrome fixed inset-y-0 z-50 flex w-[min(18rem,85vw)] flex-col border-e backdrop-blur-xl transition-transform duration-300',
           'start-0 md:static md:z-0 md:w-56 md:translate-x-0 lg:w-64',
           open
             ? 'max-md:translate-x-0'
             : 'max-md:-translate-x-full max-md:rtl:translate-x-full',
         )}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-rt-border px-4 md:hidden">
-          <span className="text-sm font-semibold text-rt-neutral-text">{t('app.name')}</span>
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/15 px-4 md:hidden">
+          <span className="text-sm font-semibold text-white">{t('app.name')}</span>
           <button
             type="button"
-            className="rounded-xl border border-rt-border p-2 transition-colors hover:bg-rt-neutral-bg"
+            className="rounded-xl border border-white/20 p-2 text-white/90 transition-colors hover:bg-white/10"
             aria-label={t('common.close')}
             onClick={onClose}
           >
@@ -49,20 +49,20 @@ export function Sidebar({
           </button>
         </div>
 
-        <div className="hidden h-16 shrink-0 items-center border-b border-rt-border px-4 md:flex">
-          <Logo compact />
+        <div className="hidden h-16 shrink-0 items-center border-b border-white/15 px-4 md:flex">
+          <Logo compact onDark />
         </div>
 
         {onQuickNavOpen ? (
-          <div className="hidden border-b border-rt-border p-3 md:block">
+          <div className="hidden border-b border-white/15 p-3 md:block">
             <button
               type="button"
               onClick={onQuickNavOpen}
-              className="flex w-full items-center gap-3 rounded-xl border border-rt-border bg-rt-neutral-bg/60 px-3 py-2.5 text-sm text-rt-neutral-mid transition-colors hover:border-rt-primary/30 hover:text-rt-neutral-text"
+              className="flex w-full items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
             >
               <LayoutGrid className="size-4 shrink-0" aria-hidden />
               <span className="flex-1 text-start">{t('quickNav.open')}</span>
-              <kbd className="rounded-md border border-rt-border bg-rt-surface px-1.5 py-0.5 text-[10px] font-medium">
+              <kbd className="rounded-md border border-white/20 bg-black/20 px-1.5 py-0.5 text-[10px] font-medium text-white/80">
                 ⌘K
               </kbd>
             </button>
@@ -77,12 +77,13 @@ export function Sidebar({
               label={t(item.labelKey)}
               end={ROLE_HOME_PATHS.has(item.to)}
               onClick={onClose}
+              chrome
             />
           ))}
         </nav>
 
-        <div className="hidden border-t border-rt-border p-3 md:block">
-          <p className="text-center text-[10px] leading-relaxed text-rt-neutral-mid">{t('sidebar.hint')}</p>
+        <div className="hidden border-t border-white/15 p-3 md:block">
+          <p className="text-center text-[10px] leading-relaxed text-white/60">{t('sidebar.hint')}</p>
         </div>
       </aside>
       {open ? (
