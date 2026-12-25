@@ -106,7 +106,7 @@
                     <div class="col-md-6">
                         <label class="form-label">الموديل <partial name="_Hint" model='"board"' /></label>
                         <p class="mt-prog-help">اختر الجهاز الحقيقي إن أمكن.</p>
-                        <select class="form-select" asp-for="BoardKey">
+                        <select class="form-select no-select2" asp-for="BoardKey">
                             @foreach (var board in boards)
                             {
                                 <option value="@board.Key">@board.DisplayName</option>
@@ -117,7 +117,7 @@
                     <div class="col-md-4">
                         <label class="form-label">RouterOS <partial name="_Hint" model='"routeros"' /></label>
                         <p class="mt-prog-help">الرقم الظاهر في Winbox.</p>
-                        <select class="form-select" asp-for="RouterOsMajor">
+                        <select class="form-select no-select2" asp-for="RouterOsMajor">
                             <option value="7">RouterOS 7</option>
                             <option value="6">RouterOS 6</option>
                         </select>
@@ -125,7 +125,7 @@
                     <div class="col-md-4">
                         <label class="form-label">نوع الجهاز <partial name="_Hint" model='"target"' /></label>
                         <p class="mt-prog-help">جديد أو عليه إعدادات سابقة.</p>
-                        <select class="form-select" asp-for="TargetMode">
+                        <select class="form-select no-select2" asp-for="TargetMode">
                             <option value="1">جهاز جديد</option>
                             <option value="2">جهاز قائم</option>
                         </select>
@@ -133,7 +133,7 @@
                     <div class="col-md-4">
                         <label class="form-label">وضع التوليد <partial name="_Hint" model='"work"' /></label>
                         <p class="mt-prog-help">بناء كامل أو إضافة خدمة فقط.</p>
-                        <select class="form-select" asp-for="WorkMode">
+                        <select class="form-select no-select2" asp-for="WorkMode">
                             <option value="1">بناء كامل</option>
                             <option value="2">إضافة محدودة</option>
                         </select>
@@ -173,25 +173,28 @@
                     <div class="col-md-6">
                         <label class="form-label">طريقة أخذ الإنترنت <partial name="_Hint" model='"wan-mode"' /></label>
                         <p class="mt-prog-help">DHCP هو الخيار المعتاد إن لم يعطك المزوّد عنواناً ثابتاً.</p>
-                        <select class="form-select" name="Wans[0].Mode" data-mt-wan-mode>
+                        <select class="form-select no-select2" name="Wans[0].Mode" data-mt-wan-mode>
                             <option value="1" selected="@(wan.Mode == WanAddressingMode.DhcpClient)">DHCP تلقائي</option>
                             <option value="2" selected="@(wan.Mode == WanAddressingMode.Static)">عنوان ثابت</option>
                             <option value="3" selected="@(wan.Mode == WanAddressingMode.PppoeClient)">حساب PPPoE من المزوّد</option>
                         </select>
                     </div>
-                    <div class="col-md-6" data-mt-wan-static hidden>
+                    <div class="col-md-6" data-mt-wan-static>
                         <label class="form-label">العنوان الثابت <partial name="_Hint" model='"wan-static"' /></label>
+                        <p class="mt-prog-help">اكتب العنوان مع طول الشبكة، مثل 203.0.113.2/30.</p>
                         <input class="form-control" name="Wans[0].AddressCidr" value="@wan.AddressCidr" placeholder="203.0.113.2/30" data-mt-required-when="static" />
                     </div>
-                    <div class="col-md-6" data-mt-wan-static hidden>
+                    <div class="col-md-6" data-mt-wan-static>
                         <label class="form-label">بوابة المزوّد</label>
-                        <input class="form-control" name="Wans[0].Gateway" value="@wan.Gateway" data-mt-required-when="static" />
+                        <p class="mt-prog-help">عنوان البوابة الذي أعطاك إياه المزوّد.</p>
+                        <input class="form-control" name="Wans[0].Gateway" value="@wan.Gateway" placeholder="203.0.113.1" data-mt-required-when="static" />
                     </div>
-                    <div class="col-md-6" data-mt-wan-pppoe hidden>
+                    <div class="col-md-6" data-mt-wan-pppoe>
                         <label class="form-label">مستخدم إنترنت المزوّد <partial name="_Hint" model='"wan-pppoe"' /></label>
+                        <p class="mt-prog-help">هذا حساب دخول الراوتر إلى الإنترنت، وليس حسابات المشتركين.</p>
                         <input class="form-control" name="Wans[0].PppoeUser" value="@wan.PppoeUser" data-mt-required-when="pppoe" />
                     </div>
-                    <div class="col-md-6" data-mt-wan-pppoe hidden>
+                    <div class="col-md-6" data-mt-wan-pppoe>
                         <label class="form-label">كلمة مرور إنترنت المزوّد</label>
                         <input class="form-control" name="Wans[0].PppoePassword" value="@wan.PppoePassword" data-mt-required-when="pppoe" />
                     </div>
@@ -253,7 +256,7 @@
                             <div class="col-md-6">
                                 <label class="form-label">فرض السرعة <partial name="_Hint" model='"pppoe-speed"' /></label>
                                 <p class="mt-prog-help">الأسهل ترك السرعة على بروفايل المشترك.</p>
-                                <select class="form-select" asp-for="SpeedMode">
+                                <select class="form-select no-select2" asp-for="SpeedMode">
                                     <option value="1">من بروفايل المشترك</option>
                                     <option value="2">طابور بسيط</option>
                                     <option value="3">توزيع عادل PCQ</option>
@@ -305,7 +308,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">صفحة الدخول <partial name="_Hint" model='"hotspot-theme"' /></label>
-                                <select class="form-select" asp-for="Hotspot.ThemeKey">
+                                <select class="form-select no-select2" asp-for="Hotspot.ThemeKey">
                                     @foreach (var theme in themes)
                                     {
                                         <option value="@theme.Key">@theme.Title</option>

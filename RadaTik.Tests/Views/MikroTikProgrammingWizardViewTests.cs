@@ -17,6 +17,9 @@ public sealed class MikroTikProgrammingWizardViewTests
         Assert.Contains("partial name=\"_Hint\"", view);
         Assert.Contains("mt-prog-advanced", view);
         Assert.Contains("data-mt-radius-fields", view);
+        Assert.Contains("data-mt-wan-static", view);
+        Assert.Contains("data-mt-wan-pppoe", view);
+        Assert.Contains("no-select2", view);
         Assert.DoesNotContain("RADIUS عند الحاجة", view);
     }
 
@@ -53,6 +56,8 @@ public sealed class MikroTikProgrammingWizardViewTests
         Assert.Contains("pointer: fine", js);
         Assert.Contains(".mt-prog-hint", css);
         Assert.Contains(".mt-prog-steps", css);
+        Assert.Contains("data-wan-mode=\"2\"", css);
+        Assert.Contains("select2:select", js);
     }
 
     private static string Read(params string[] relativeParts)

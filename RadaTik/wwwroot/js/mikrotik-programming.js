@@ -206,16 +206,23 @@
         renderPorts();
     }
 
+    function wanModeValue() {
+        if (!wanMode) return "1";
+        return String(wanMode.value || "1");
+    }
+
     function syncWanFields() {
-        var mode = wanMode ? wanMode.value : "1";
-        page.querySelectorAll("[data-mt-wan-static]").forEach(function (el) { el.hidden = mode !== "2"; });
-        page.querySelectorAll("[data-mt-wan-pppoe]").forEach(function (el) { el.hidden = mode !== "3"; });
+        var mode = wanModeValue();
+        if (form) form.setAttribute("data-wan-mode", mode);
+        page.querySelectorAll("[data-mt-wan-static]").forEach(function (el) { el.hidden = false; });
+        page.querySelectorAll("[data-mt-wan-pppoe]").forEach(function (el) { el.hidden = false; });
     }
 
     function syncRadius() {
         var on = Array.prototype.slice.call(page.querySelectorAll("[data-mt-radius-toggle]")).some(function (el) { return el.checked; });
         var box = page.querySelector("[data-mt-radius-fields]");
-        if (box) box.hidden = !on;
+        if (form) form.setAttribute("data-radius", on ? "1" : "0");
+        if (box) box.hidden = false;
     }
 
     function fieldValue(name) {
@@ -280,7 +287,7 @@
         section.querySelectorAll("[data-mt-required]").forEach(function (el) {
             if (!el.value.trim()) missing.push(el);
         });
-        var mode = wanMode ? wanMode.value : "1";
+        var mode = wanModeValue();
         section.querySelectorAll("[data-mt-required-when]").forEach(function (el) {
             var when = el.getAttribute("data-mt-required-when");
             if ((when === "static" && mode === "2") || (when === "pppoe" && mode === "3")) {
@@ -304,7 +311,24 @@
         if (input) input.addEventListener("change", renderPorts);
     });
     if (wanInput) wanInput.addEventListener("change", renderPorts);
-    if (wanMode) wanMode.addEventListener("change", syncWanFields);
+    if (wanMode) {
+        wanMode.addEventListener("change", syncWanFields);
+        wanMode.addEventListener("input", syncWanFields);
+    }
+    if (form) {
+        form.addEventListener("change", function (event) {
+            var target = event.target;
+            if (!target) return;
+            if (target.matches("[data-mt-wan-mode]")) syncWanFields();
+            if (target.matches("[data-mt-radius-toggle]")) syncRadius();
+            if (target.matches("[name='BoardKey']")) applyBoard();
+        });
+    }
+    if (window.jQuery) {
+        window.jQuery(page).on("change select2:select select2:clear", "[data-mt-wan-mode]", syncWanFields);
+        window.jQuery(page).on("change select2:select", "[name='BoardKey']", applyBoard);
+        window.jQuery(page).on("change", "[data-mt-radius-toggle]", syncRadius);
+    }
     page.querySelectorAll("[data-mt-radius-toggle]").forEach(function (el) {
         el.addEventListener("change", syncRadius);
     });
