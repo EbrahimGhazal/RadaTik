@@ -1,0 +1,74 @@
+@{
+    // Shared Area chrome: nests _Shell and loads vendor + area assets.
+    // Area layouts set ViewData keys then set Layout = this file.
+    Layout = "~/Views/Shared/_Shell.cshtml";
+
+    var areaName = ViewData["ChromeAreaName"] as string
+        ?? ViewContext.RouteData.Values["area"]?.ToString()
+        ?? "CompanyAdmin";
+    var useLocalLeaflet = ViewData["ChromeLocalLeaflet"] as bool? == true;
+    var loadSystemAdminIdentity = ViewData["ChromeLoadSystemAdminIdentity"] as bool? != false;
+    var extraBodyPartial = ViewData["ChromeExtraBodyPartial"] as string;
+}
+
+@section Sidebar {
+    <partial name="_Sidebar" />
+}
+
+@RenderBody()
+
+@if (!string.IsNullOrWhiteSpace(extraBodyPartial))
+{
+    <partial name="@extraBodyPartial" />
+}
+
+@await RenderSectionAsync("ChromeBody", required: false)
+
+@section VendorStyles {
+    <link rel="stylesheet" href="~/css/cascade-vendor-bootstrap.css" asp-append-version="true" />
+    <!-- ~/lib/bootstrap/css/bootstrap.rtl.min.css is imported by cascade-vendor-bootstrap.css -->
+
+    @if (useLocalLeaflet)
+    {
+        <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+    }
+    else
+    {
+        <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+    }
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/main.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/areas/@areaName/css/area.css" asp-append-version="true" />
+    @if (loadSystemAdminIdentity && !string.Equals(areaName, "SystemAdmin", StringComparison.OrdinalIgnoreCase))
+    {
+        <link rel="stylesheet" href="~/areas/SystemAdmin/css/area.css" asp-append-version="true" />
+    }
+    @await RenderSectionAsync("Styles", required: false)
+}
+
+@section VendorScripts {
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+            asp-fallback-src="~/areas/@areaName/lib/bootstrap/js/bootstrap.bundle.min.js"
+            asp-fallback-test="window.bootstrap"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
+    <script src="~/lib/leaflet/leaflet.awesome-markers.min.js" asp-append-version="true"></script>
+    <script src="~/lib/leaflet/leaflet-semicircle.js" asp-append-version="true"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+}
+
+@section Scripts {
+    <script src="~/js/common.js" asp-append-version="true"></script>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <script src="~/js/layout.js" asp-append-version="true"></script>
+    <script src="~/areas/@areaName/js/area.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+}

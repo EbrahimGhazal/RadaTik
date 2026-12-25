@@ -87,9 +87,16 @@ public sealed class HardeningFollowUpTests
     public void LiveLayouts_UseBootstrapRtl()
     {
         string chrome = File.ReadAllText(Find("RadaTik", "Views", "Shared", "_AreaChromeLayout.cshtml"));
+        Assert.Contains("cascade-vendor-bootstrap.css", chrome);
         Assert.Contains("bootstrap.rtl.min.css", chrome);
         Assert.DoesNotContain("bootstrap/css/bootstrap.min.css", chrome);
         Assert.Contains("~/lib/bootstrap/css/bootstrap.rtl.min.css", chrome);
+        Assert.DoesNotContain("cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.rtl.min.css", chrome);
+
+        string vendor = File.ReadAllText(Find("RadaTik", "wwwroot", "css", "cascade-vendor-bootstrap.css"));
+        Assert.Contains("@layer vendor", vendor);
+        Assert.Contains("layer(vendor)", vendor);
+        Assert.Contains("bootstrap.rtl.min.css", vendor);
     }
 
     private static string Find(params string[] relativeParts)
