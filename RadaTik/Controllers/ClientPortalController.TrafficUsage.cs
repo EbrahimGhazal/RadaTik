@@ -86,7 +86,40 @@ namespace RadaTik.Controllers
 
             ClientMonthlyDownloadService monthlySvc =
                 HttpContext.RequestServices.GetRequiredService<ClientMonthlyDownloadService>();
+
+            if (client.MikroTikServerId.HasValue
+                && client.MikroTikServer != null
+                && client.MikroTikServer.IsActive
+                && !string.IsNullOrWhiteSpace(client.UserName))
+            {
+                try
+                {
+                    var readiness = HttpContext.RequestServices
+                        .GetRequiredService<ClientPppSessionReadinessService>()
+                        .Probe(client.MikroTikServer, client.UserName!);
+                    if (readiness.SessionOnline)
+                    {
+                        await monthlySvc.ApplyRxSampleAsync(client.Id, readiness.RxBytes, ct);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Usage page sample skipped for client {ClientId}", client.Id);
+                }
+            }
+
             ClientMonthlyDownloadHistory history = await monthlySvc.GetHistoryAsync(client.Id, maxMonths: 24, ct);
+            ClientCurrentMonthDailyUsage dailyUsage = await monthlySvc.GetCurrentMonthDailyAsync(client.Id, ct);
+            ClientPortalHomeUsageViewModel daily = ClientPortalHomeUsageViewModel.FromDaily(dailyUsage);
+            string dailyChartJson = System.Text.Json.JsonSerializer.Serialize(
+                new ClientPortalHomeUsageChartDto
+                {
+                    Labels = daily.DayLabels,
+                    Values = daily.DayValues,
+                    Formatted = daily.DayFormatted,
+                    Unit = daily.ChartUnit,
+                    MonthLabel = daily.MonthLabelAr,
+                });
 
             decimal currentMbps = client.Profile?.DownloadSpeedMbps ?? 0m;
             string currentSpeedDisplay = client.Profile?.DownloadSpeedDisplay
@@ -124,6 +157,8 @@ namespace RadaTik.Controllers
                 ClientName = client.Name ?? client.UserName ?? "مشترك",
                 ProfileName = client.Profile?.Name ?? client.ProfileDisplayName ?? "",
                 History = history,
+                Daily = daily,
+                DailyChartJson = dailyChartJson,
             });
         }
     }
