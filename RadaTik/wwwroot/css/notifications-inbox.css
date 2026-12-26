@@ -165,6 +165,9 @@
     border-radius: 16px;
     border: 1px solid color-mix(in srgb, var(--ntf-navy) 8%, var(--border-color));
     background: color-mix(in srgb, var(--ntf-paper) 70%, var(--bg-card));
+    position: sticky;
+    top: 0.65rem;
+    z-index: 8;
 }
 
 .ntf-toolbar,
@@ -246,6 +249,37 @@
     flex-direction: column;
     gap: 0.22rem;
     min-width: 11.5rem;
+}
+
+.ntf-field--size {
+    min-width: 8.5rem;
+}
+
+.ntf-field--search {
+    min-width: 14rem;
+    flex: 1 1 14rem;
+}
+
+.ntf-field input[type="search"] {
+    border: 1px solid color-mix(in srgb, var(--ntf-navy) 12%, var(--border-color));
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border-radius: 12px;
+    padding: 0.5rem 0.8rem;
+    font: inherit;
+    font-size: 0.86rem;
+    min-height: 2.45rem;
+}
+
+.ntf-field input[type="search"]:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--ntf-amber) 55%, var(--border-color));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ntf-amber) 18%, transparent);
+}
+
+.ntf-search-btn {
+    align-self: flex-end;
+    min-height: 2.45rem;
 }
 
 .ntf-field span {
@@ -446,6 +480,73 @@ a.ntf-btn--primary:hover {
     background: var(--bg-hover);
 }
 
+.ntf-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+}
+
+.ntf-range .ntf-note {
+    flex: 1 1 16rem;
+}
+
+.ntf-range__page {
+    color: var(--ntf-navy);
+    font-size: 0.8rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.ntf-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding-top: 0.15rem;
+}
+
+.ntf-pager__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.35rem;
+    min-height: 2.35rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--ntf-navy) 12%, var(--border-color));
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.ntf-pager__btn:hover {
+    color: var(--ntf-navy);
+    border-color: color-mix(in srgb, var(--ntf-navy) 28%, var(--border-color));
+}
+
+.ntf-pager__btn.is-active,
+.ntf-pager__btn.is-active:hover {
+    background: linear-gradient(135deg, var(--ntf-navy), color-mix(in srgb, var(--primary) 70%, var(--ntf-navy)));
+    border-color: transparent;
+    color: #ffffff;
+}
+
+.ntf-pager__btn.is-disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.ntf-pager__gap {
+    color: var(--text-muted);
+    font-weight: 800;
+    padding: 0 0.15rem;
+}
+
 .ntf-alert--ok {
     background: var(--success-bg);
     color: var(--text-primary);
@@ -510,6 +611,69 @@ a.ntf-btn--primary:hover {
     border-radius: 16px;
     padding: 0.9rem 1rem;
     transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.ntf-inbox--compact .ntf-item {
+    gap: 0.65rem;
+    padding: 0.62rem 0.8rem;
+    border-radius: 14px;
+    align-items: center;
+}
+
+.ntf-inbox--compact .ntf-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 0.92rem;
+}
+
+.ntf-inbox--compact .ntf-check {
+    margin-top: 0;
+}
+
+.ntf-inbox--compact .ntf-title {
+    font-size: 0.92rem;
+}
+
+.ntf-inbox--compact .ntf-message {
+    margin: 0.18rem 0 0.28rem;
+    -webkit-line-clamp: 1;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.ntf-inbox--compact .ntf-side {
+    min-width: 6.6rem;
+    gap: 0.25rem;
+}
+
+.ntf-more {
+    display: none;
+    position: relative;
+}
+
+.ntf-more summary {
+    list-style: none;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--bg-card);
+    text-align: center;
+}
+
+.ntf-more summary::-webkit-details-marker {
+    display: none;
+}
+
+.ntf-more__menu {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.3rem;
 }
 
 .ntf-item:hover {
@@ -670,6 +834,13 @@ a.ntf-btn--primary:hover {
     align-items: stretch;
     gap: 0.4rem;
     min-width: 7.75rem;
+}
+
+.ntf-side__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.2rem;
 }
 
 .ntf-side form {
@@ -1199,8 +1370,23 @@ a.ntf-btn--primary:hover {
 
     .ntf-filters,
     .ntf-field,
+    .ntf-field--size,
+    .ntf-field--search,
+    .ntf-search-btn,
     .ntf-switch {
         width: 100%;
+    }
+
+    .ntf-controls {
+        top: 0.35rem;
+    }
+
+    .ntf-range {
+        align-items: stretch;
+    }
+
+    .ntf-pager__btn {
+        flex: 1 1 auto;
     }
 
     .ntf-switch a {
@@ -1218,6 +1404,16 @@ a.ntf-btn--primary:hover {
         grid-column: 1 / -1;
         flex-direction: row;
         min-width: 0;
+        align-items: center;
+    }
+
+    .ntf-side__actions {
+        display: none;
+    }
+
+    .ntf-more {
+        display: block;
+        flex: 1;
     }
 
     .ntf-btn,
