@@ -17,6 +17,9 @@ public sealed class UserNotificationInboxService(ApplicationDbContext context) :
         CancellationToken ct = default)
     {
         string normalizedSort = NotificationInbox.NormalizeSort(query.Sort);
+        string? normalizedQuery = NotificationInbox.NormalizeQuery(query.Query);
+        string normalizedWhen = NotificationInbox.NormalizeWhen(query.When);
+        DateTime? whenStartUtc = NotificationInbox.ResolveWhenStartUtc(normalizedWhen, DateTime.UtcNow);
         bool hasType = NotificationInbox.TryGetTypeFilter(
             query.Type,
             out NotificationType? singleType,
@@ -66,9 +69,43 @@ public sealed class UserNotificationInboxService(ApplicationDbContext context) :
             }
         }
 
+        if (whenStartUtc is DateTime startUtc)
+        {
+            filtered = filtered.Where(n => n.CreatedAt >= startUtc);
+        }
+
+        if (normalizedQuery != null)
+        {
+            if (int.TryParse(normalizedQuery, out int numericId))
+            {
+                filtered = filtered.Where(n =>
+                    n.Id == numericId ||
+                    n.Title.Contains(normalizedQuery) ||
+                    n.Message.Contains(normalizedQuery) ||
+                    n.Key.Contains(normalizedQuery));
+            }
+            else
+            {
+                filtered = filtered.Where(n =>
+                    n.Title.Contains(normalizedQuery) ||
+                    n.Message.Contains(normalizedQuery) ||
+                    n.Key.Contains(normalizedQuery));
+            }
+        }
+
         int filteredCount = await filtered.CountAsync(ct);
-        List<UserNotification> rows = await NotificationInbox.ApplySort(filtered, normalizedSort)
-            .Take(NotificationInbox.PageSize)
+        int pageSize = NotificationInbox.NormalizePageSize(query.PageSize);
+        int take = NotificationInbox.ResolveTake(pageSize);
+        int totalPages = NotificationInbox.TotalPages(filteredCount, pageSize);
+        int page = NotificationInbox.NormalizePage(query.Page, totalPages);
+        IQueryable<UserNotification> sorted = NotificationInbox.ApplySort(filtered, normalizedSort);
+        if (!NotificationInbox.ShowsAll(pageSize) && page > 1)
+        {
+            sorted = sorted.Skip((page - 1) * pageSize);
+        }
+
+        List<UserNotification> rows = await sorted
+            .Take(take)
             .ToListAsync(ct);
 
         int? activeTypeValue = null;
@@ -92,7 +129,12 @@ public sealed class UserNotificationInboxService(ApplicationDbContext context) :
             TypeChoices = typeChoices,
             Rows = rows,
             FilteredCount = filteredCount,
+            Page = page,
+            PageSize = pageSize,
+            TotalPages = totalPages,
             NormalizedSort = normalizedSort,
+            NormalizedQuery = normalizedQuery,
+            NormalizedWhen = normalizedWhen,
             HasTypeFilter = hasType,
             TypeFilter = singleType,
             ActiveTypeValue = activeTypeValue,
@@ -134,7 +176,7 @@ public sealed class UserNotificationInboxService(ApplicationDbContext context) :
         int[] selected = ids
             .Where(id => id > 0)
             .Distinct()
-            .Take(NotificationInbox.PageSize)
+            .Take(NotificationInbox.MaxBulkSelection)
             .ToArray();
         if (selected.Length == 0)
         {
@@ -223,7 +265,7 @@ public sealed class UserNotificationInboxService(ApplicationDbContext context) :
         int[] selected = ids
             .Where(id => id > 0)
             .Distinct()
-            .Take(NotificationInbox.PageSize)
+            .Take(NotificationInbox.MaxBulkSelection)
             .ToArray();
         if (selected.Length == 0)
         {

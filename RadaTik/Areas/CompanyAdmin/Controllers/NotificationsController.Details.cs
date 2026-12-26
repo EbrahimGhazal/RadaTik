@@ -13,9 +13,12 @@ namespace RadaTik.Areas.CompanyAdmin.Controllers;
 public partial class NotificationsController
 {
     [HttpGet]
-    public async Task<IActionResult> Details(int id)
+    public async Task<IActionResult> Details(int id, string? returnUrl = null)
     {
         ViewData["Title"] = "تفاصيل التنبيه";
+        ViewData["ReturnUrl"] = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? returnUrl
+            : Url.RouteUrl("networkManager-notifications") ?? "/networkManager/notifications";
 
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)

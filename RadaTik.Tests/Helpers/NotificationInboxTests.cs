@@ -18,6 +18,51 @@ public sealed class NotificationInboxTests
         Assert.Equal(expected, NotificationInbox.NormalizeSort(input));
     }
 
+    [Theory]
+    [InlineData(null, NotificationInbox.DefaultPageSize)]
+    [InlineData(25, 25)]
+    [InlineData(5, 5)]
+    [InlineData(50, 50)]
+    [InlineData(100, 100)]
+    [InlineData(0, NotificationInbox.AllPageSize)]
+    [InlineData(200, NotificationInbox.DefaultPageSize)]
+    [InlineData(7, NotificationInbox.DefaultPageSize)]
+    public void NormalizePageSize_AcceptsAllowedSizes(int? input, int expected)
+    {
+        Assert.Equal(expected, NotificationInbox.NormalizePageSize(input));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("  ", null)]
+    [InlineData("  ريانة  ", "ريانة")]
+    public void NormalizeQuery_TrimsAndDropsEmpty(string? input, string? expected)
+    {
+        Assert.Equal(expected, NotificationInbox.NormalizeQuery(input));
+    }
+
+    [Fact]
+    public void NormalizeQuery_CapsLongText()
+    {
+        string raw = new string('س', NotificationInbox.MaxQueryLength + 12);
+        Assert.Equal(NotificationInbox.MaxQueryLength, NotificationInbox.NormalizeQuery(raw)!.Length);
+    }
+
+    [Fact]
+    public void TotalPages_AndRange_FollowSelectedPageSize()
+    {
+        Assert.Equal(1, NotificationInbox.TotalPages(0, 25));
+        Assert.Equal(4, NotificationInbox.TotalPages(80, 25));
+        Assert.Equal(1, NotificationInbox.TotalPages(80, NotificationInbox.AllPageSize));
+        Assert.Equal(3, NotificationInbox.NormalizePage(9, 3));
+        Assert.Equal(26, NotificationInbox.RangeStart(2, 25, 25));
+        Assert.Equal(50, NotificationInbox.RangeEnd(2, 25, 25));
+        Assert.Equal(1, NotificationInbox.RangeStart(1, NotificationInbox.AllPageSize, 40));
+        Assert.Equal(40, NotificationInbox.RangeEnd(1, NotificationInbox.AllPageSize, 40));
+        Assert.True(NotificationInbox.GroupsByType("type"));
+        Assert.False(NotificationInbox.GroupsByDay("type"));
+    }
+
     [Fact]
     public void ApplySort_UnreadFirst_PutsUnreadAheadOfNewerRead()
     {

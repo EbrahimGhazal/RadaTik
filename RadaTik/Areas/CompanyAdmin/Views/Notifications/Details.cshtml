@@ -2,7 +2,9 @@
 @{
     ViewData["Title"] = ViewData["Title"] ?? "تفاصيل التنبيه";
     ViewData["BodyClass"] = "notifications-page";
-    string returnUrl = Url.RouteUrl("networkManager-notifications") ?? "/networkManager/notifications";
+    string returnUrl = ViewData["ReturnUrl"] as string
+        ?? Url.RouteUrl("networkManager-notifications")
+        ?? "/networkManager/notifications";
     bool hasDetails = Model.RequestDetails != null || Model.TopUpRequest != null;
     bool showTriad = Model.ShowActionTriad;
 }
@@ -29,7 +31,7 @@
     <article class="ntf-detail ntf-detail--@Model.Tone">
         <header class="ntf-detail__hero">
             <div class="ntf-detail__hero-top">
-                <a class="ntf-btn ntf-btn--ghost ntf-btn--xs" asp-route="networkManager-notifications">
+                <a class="ntf-btn ntf-btn--ghost ntf-btn--xs" href="@returnUrl">
                     <i class="fas fa-arrow-right" aria-hidden="true"></i>
                     العودة
                 </a>
@@ -113,7 +115,7 @@
                           asp-controller="Notifications"
                           asp-action="AcceptRequest"
                           class="ntf-inline-form"
-                          onsubmit="return confirm(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AcceptConfirmMessage)));">
+                          data-csp-confirm="@Model.AcceptConfirmMessage">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@Model.Id" />
                         <button type="submit"
@@ -129,9 +131,10 @@
                           asp-controller="Notifications"
                           asp-action="RejectRequest"
                           class="ntf-inline-form"
-                          onsubmit="@(Model.RequiresRejectReason
-                              ? "var r=prompt('سبب الرفض:'); if(!r||!r.trim()){return false;} this.notes.value=r.trim(); return confirm('تأكيد رفض الطلب؟');"
-                              : "return confirm('رفض هذا الطلب؟');")">
+                          data-csp-prompt="@(Model.RequiresRejectReason ? "سبب الرفض:" : null)"
+                              data-csp-prompt-required="@(Model.RequiresRejectReason ? "true" : null)"
+                              data-csp-prompt-target="notes"
+                              data-csp-confirm="@(Model.RequiresRejectReason ? "تأكيد رفض الطلب؟" : "رفض هذا الطلب؟")">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@Model.Id" />
                         <input type="hidden" name="notes" value="" />
@@ -164,7 +167,7 @@
                               asp-controller="Notifications"
                               asp-action="AcceptRequest"
                               class="ntf-inline-form"
-                              onsubmit="return confirm(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AcceptConfirmMessage)));">
+                              data-csp-confirm="@Model.AcceptConfirmMessage">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@Model.Id" />
                             <button type="submit" class="ntf-btn ntf-btn--success">
@@ -180,7 +183,7 @@
                               asp-controller="Notifications"
                               asp-action="RejectRequest"
                               class="ntf-inline-form"
-                              onsubmit="return confirm('رفض هذا الطلب؟');">
+                              data-csp-confirm='رفض هذا الطلب؟'>
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@Model.Id" />
                             <button type="submit" class="ntf-btn ntf-btn--danger">
@@ -205,7 +208,7 @@
                       asp-controller="Notifications"
                       asp-action="Delete"
                       class="ntf-inline-form"
-                      onsubmit="return confirm('حذف هذا التنبيه نهائياً؟');">
+                      data-csp-confirm='حذف هذا التنبيه نهائياً؟'>
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="id" value="@Model.Id" />
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
@@ -295,7 +298,7 @@
                                       asp-controller="Notifications"
                                       asp-action="AcceptRequest"
                                       class="ntf-inline-form"
-                                      onsubmit="return confirm(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AcceptConfirmMessage)));">
+                                      data-csp-confirm="@Model.AcceptConfirmMessage">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@Model.Id" />
                                     <button type="submit" class="ntf-btn ntf-btn--success">
@@ -311,7 +314,7 @@
                                       asp-controller="Notifications"
                                       asp-action="RejectRequest"
                                       class="ntf-inline-form"
-                                      onsubmit="var r=prompt('سبب الرفض (اختياري):'); if(r!==null){this.notes.value=r.trim();} return confirm('تأكيد رفض الطلب؟');">
+                                      data-csp-prompt="سبب الرفض (اختياري):" data-csp-prompt-target="notes" data-csp-confirm="تأكيد رفض الطلب؟">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@Model.Id" />
                                     <input type="hidden" name="notes" value="" />

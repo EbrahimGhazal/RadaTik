@@ -32,7 +32,14 @@ public partial class NotificationsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(bool unreadOnly = true, string? sort = null, int? type = null)
+    public async Task<IActionResult> Index(
+        bool unreadOnly = true,
+        string? sort = null,
+        int? type = null,
+        int page = 1,
+        int? pageSize = null,
+        string? q = null,
+        string? when = null)
     {
         ViewData["Title"] = "التنبيهات";
 
@@ -42,12 +49,36 @@ public partial class NotificationsController : Controller
             return RedirectToAction("Login", "Account", new { area = "" });
         }
 
+        (int savedPageSize, string savedSort) = NotificationInbox.ReadPrefs(
+            Request.Cookies[NotificationInbox.PrefsCookieName]);
+        int resolvedPageSize = Request.Query.ContainsKey("pageSize")
+            ? NotificationInbox.NormalizePageSize(pageSize)
+            : savedPageSize;
+        string resolvedSort = Request.Query.ContainsKey("sort")
+            ? NotificationInbox.NormalizeSort(sort)
+            : savedSort;
+        Response.Cookies.Append(
+            NotificationInbox.PrefsCookieName,
+            NotificationInbox.WritePrefs(resolvedPageSize, resolvedSort),
+            new CookieOptions
+            {
+                IsEssential = true,
+                HttpOnly = true,
+                Secure = Request.IsHttps,
+                SameSite = SameSiteMode.Lax,
+                Expires = DateTimeOffset.UtcNow.AddDays(180)
+            });
+
         UserNotificationInboxPageData inboxPage = await _inbox.GetInboxPageAsync(new UserNotificationInboxQuery
         {
             UserId = user.Id,
             UnreadOnly = unreadOnly,
-            Sort = sort,
-            Type = type
+            Sort = resolvedSort,
+            Type = type,
+            Page = page,
+            PageSize = resolvedPageSize,
+            Query = q,
+            When = when
         });
 
         string normalizedSort = inboxPage.NormalizedSort;
@@ -55,6 +86,8 @@ public partial class NotificationsController : Controller
         int filteredCount = inboxPage.FilteredCount;
         DateTime utcNow = DateTime.UtcNow;
         List<UserNotification> rows = inboxPage.Rows.ToList();
+        IReadOnlyDictionary<int, NotificationAcceptRejectCapabilities> capabilities =
+            await _requestDecision.ResolveManyAsync(rows, User);
 
         Dictionary<int, string> topUpClientNames = await ResolveClientTopUpNamesAsync(rows);
         Dictionary<int, SubscriptionBillingNoticePreview> billingPreviews =
@@ -105,21 +138,27 @@ public partial class NotificationsController : Controller
             });
         }
 
-        NotificationInboxPage page = new()
+        NotificationInboxPage inboxModel = new()
         {
             Items = items,
             UnreadOnly = unreadOnly,
             Sort = normalizedSort,
+            Query = inboxPage.NormalizedQuery,
             Type = inboxPage.ActiveTypeValue,
             TypeLabel = inboxPage.ActiveTypeLabel,
             UnreadCount = typeChoices.Sum(c => c.Unread),
             TotalCount = typeChoices.Sum(c => c.Count),
             FilteredCount = filteredCount,
             Truncated = filteredCount > rows.Count,
+            Page = inboxPage.Page,
+            PageSize = inboxPage.PageSize,
+            TotalPages = inboxPage.TotalPages,
+            RangeStart = NotificationInbox.RangeStart(inboxPage.Page, inboxPage.PageSize, rows.Count),
+            RangeEnd = NotificationInbox.RangeEnd(inboxPage.Page, inboxPage.PageSize, rows.Count),
             Types = typeChoices
         };
 
-        return View(page);
+        return View(inboxModel);
     }
 
     private async Task<Dictionary<int, string>> ResolveClientTopUpNamesAsync(IReadOnlyList<UserNotification> rows)
@@ -210,7 +249,14 @@ public partial class NotificationsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> MarkReadSelected(int[]? ids, bool unreadOnly = true, string? sort = null, int? type = null)
+    public async Task<IActionResult> MarkReadSelected(
+        int[]? ids,
+        bool unreadOnly = true,
+        string? sort = null,
+        int? type = null,
+        int page = 1,
+        int pageSize = NotificationInbox.DefaultPageSize,
+        string? q = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -221,13 +267,13 @@ public partial class NotificationsController : Controller
         int[] selected = (ids ?? [])
             .Where(id => id > 0)
             .Distinct()
-            .Take(NotificationInbox.PageSize)
+            .Take(NotificationInbox.MaxBulkSelection)
             .ToArray();
 
         if (selected.Length == 0)
         {
             TempData["Info"] = "حدد تنبيهاً واحداً على الأقل.";
-            return RedirectToInbox(unreadOnly, sort, type);
+            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
         }
 
         UserNotificationMutationResult selectedResult = await _inbox.MarkReadManyAsync(user.Id, selected);
@@ -240,12 +286,18 @@ public partial class NotificationsController : Controller
             TempData["Info"] = "التنبيهات المحددة مقروءة مسبقاً.";
         }
 
-        return RedirectToInbox(unreadOnly, sort, type);
+        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> MarkAllRead(bool unreadOnly = true, string? sort = null, int? type = null)
+    public async Task<IActionResult> MarkAllRead(
+        bool unreadOnly = true,
+        string? sort = null,
+        int? type = null,
+        int page = 1,
+        int pageSize = NotificationInbox.DefaultPageSize,
+        string? q = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -267,7 +319,7 @@ public partial class NotificationsController : Controller
             TempData["Success"] = $"تم تعليم تنبيهات «{allResult.TypeLabel}» كمقروءة ({allResult.AffectedCount}).";
         }
 
-        return RedirectToInbox(unreadOnly, sort, type);
+        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
     }
 
     [HttpGet]
@@ -301,7 +353,14 @@ public partial class NotificationsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteSelected(int[]? ids, bool unreadOnly = true, string? sort = null, int? type = null)
+    public async Task<IActionResult> DeleteSelected(
+        int[]? ids,
+        bool unreadOnly = true,
+        string? sort = null,
+        int? type = null,
+        int page = 1,
+        int pageSize = NotificationInbox.DefaultPageSize,
+        string? q = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -312,38 +371,62 @@ public partial class NotificationsController : Controller
         int[] selected = (ids ?? [])
             .Where(id => id > 0)
             .Distinct()
-            .Take(NotificationInbox.PageSize)
+            .Take(NotificationInbox.MaxBulkSelection)
             .ToArray();
 
         if (selected.Length == 0)
         {
             TempData["Info"] = "حدد تنبيهاً واحداً على الأقل للحذف.";
-            return RedirectToInbox(unreadOnly, sort, type);
+            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
         }
 
         UserNotificationMutationResult deleteMany = await _inbox.DeleteManyAsync(user.Id, selected);
         if (deleteMany.AffectedCount == 0)
         {
             TempData["Info"] = "لم يتم العثور على التنبيهات المحددة.";
-            return RedirectToInbox(unreadOnly, sort, type);
+            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
         }
 
         TempData["Success"] = $"تم حذف {deleteMany.AffectedCount} تنبيهاً.";
-        return RedirectToInbox(unreadOnly, sort, type);
+        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
     }
 
-    private IActionResult RedirectToInbox(bool unreadOnly, string? sort, int? type)
+    private IActionResult RedirectToInbox(
+        bool unreadOnly,
+        string? sort,
+        int? type,
+        int page = 1,
+        int pageSize = NotificationInbox.DefaultPageSize,
+        string? q = null)
     {
         string normalized = NotificationInbox.NormalizeSort(sort);
+        string? normalizedQuery = NotificationInbox.NormalizeQuery(q);
+        int normalizedPageSize = NotificationInbox.NormalizePageSize(pageSize);
+        int normalizedPage = page < 1 ? 1 : page;
         if (NotificationInbox.TryGetTypeFilter(type, out NotificationType? singleType, out bool isSmartPayGroup))
         {
             int typeValue = isSmartPayGroup
                 ? NotificationInbox.SmartPayGroupFilter
                 : (int)singleType!.Value;
-            return RedirectToAction(nameof(Index), new { unreadOnly, sort = normalized, type = typeValue });
+            return RedirectToAction(nameof(Index), new
+            {
+                unreadOnly,
+                sort = normalized,
+                type = typeValue,
+                page = normalizedPage,
+                pageSize = normalizedPageSize,
+                q = normalizedQuery
+            });
         }
 
-        return RedirectToAction(nameof(Index), new { unreadOnly, sort = normalized });
+        return RedirectToAction(nameof(Index), new
+        {
+            unreadOnly,
+            sort = normalized,
+            page = normalizedPage,
+            pageSize = normalizedPageSize,
+            q = normalizedQuery
+        });
     }
 
 }

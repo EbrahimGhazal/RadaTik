@@ -10,12 +10,100 @@ public static class NotificationInbox
     public const string SortOldest = "oldest";
     public const string SortUnread = "unread";
     public const string SortType = "type";
-    public const int PageSize = 200;
+    public const string WhenAll = "all";
+    public const string WhenToday = "today";
+    public const string When7Days = "7d";
+    public const string When30Days = "30d";
+    public const string PrefsCookieName = "radatik.ntf.prefs";
+    public const int DefaultPageSize = 25;
+    public const int AllPageSize = 0;
+    public const int MaxAllRecords = 500;
+    public const int MaxBulkSelection = 500;
+    public const int MaxQueryLength = 80;
+    public static readonly int[] AllowedPageSizes = [5, 25, 50, 100];
+
+    /// <summary>حد التحديد الجماعي في الصفحة.</summary>
+    public const int PageSize = MaxBulkSelection;
 
     /// <summary>قيمة تصفية مجمّعة لكل إشعارات شام كاش (إثبات / اعتماد / رفض).</summary>
     public const int SmartPayGroupFilter = -22;
 
     public const string SmartPayGroupLabel = "دفعات شام كاش";
+
+    public static string? NormalizeQuery(string? query)
+    {
+        string trimmed = (query ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            return null;
+        }
+
+        return trimmed.Length <= MaxQueryLength ? trimmed : trimmed[..MaxQueryLength];
+    }
+
+    public static string NormalizeWhen(string? when) => when?.Trim().ToLowerInvariant() switch
+    {
+        WhenToday => WhenToday,
+        When7Days => When7Days,
+        When30Days => When30Days,
+        _ => WhenAll
+    };
+
+    public static DateTime? ResolveWhenStartUtc(string? when, DateTime utcNow)
+    {
+        string normalized = NormalizeWhen(when);
+        if (normalized == WhenAll)
+        {
+            return null;
+        }
+
+        DateTime localNow = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(utcNow, DateTimeKind.Utc),
+            AppClock.Zone);
+        DateTime localStart = normalized switch
+        {
+            WhenToday => localNow.Date,
+            When7Days => localNow.Date.AddDays(-6),
+            When30Days => localNow.Date.AddDays(-29),
+            _ => localNow.Date
+        };
+        return TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(localStart, DateTimeKind.Unspecified),
+            AppClock.Zone);
+    }
+
+    public static (int PageSize, string Sort) ReadPrefs(string? cookie)
+    {
+        int pageSize = DefaultPageSize;
+        string sort = SortNewest;
+        if (string.IsNullOrWhiteSpace(cookie))
+        {
+            return (pageSize, sort);
+        }
+
+        foreach (string part in cookie.Split('&', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string[] pair = part.Split('=', 2);
+            if (pair.Length != 2)
+            {
+                continue;
+            }
+
+            if (pair[0] == "pageSize" && int.TryParse(pair[1], out int parsedSize))
+            {
+                pageSize = NormalizePageSize(parsedSize);
+            }
+            else if (pair[0] == "sort")
+            {
+                sort = NormalizeSort(pair[1]);
+            }
+        }
+
+        return (pageSize, sort);
+    }
+
+    public static string WritePrefs(int pageSize, string? sort) =>
+        $"pageSize={NormalizePageSize(pageSize)}&sort={NormalizeSort(sort)}";
 
     public static string NormalizeSort(string? sort) => sort?.Trim().ToLowerInvariant() switch
     {
@@ -30,6 +118,61 @@ public static class NotificationInbox
         string normalized = NormalizeSort(sort);
         return normalized is SortNewest or SortOldest;
     }
+
+    public static bool GroupsByType(string? sort) => NormalizeSort(sort) == SortType;
+
+    public static int NormalizePageSize(int? pageSize)
+    {
+        if (pageSize == AllPageSize)
+        {
+            return AllPageSize;
+        }
+
+        return pageSize is int size && AllowedPageSizes.Contains(size)
+            ? size
+            : DefaultPageSize;
+    }
+
+    public static bool ShowsAll(int pageSize) => NormalizePageSize(pageSize) == AllPageSize;
+
+    public static int ResolveTake(int pageSize) =>
+        ShowsAll(pageSize) ? MaxAllRecords : NormalizePageSize(pageSize);
+
+    public static int TotalPages(int filteredCount, int pageSize)
+    {
+        if (filteredCount <= 0 || ShowsAll(pageSize))
+        {
+            return 1;
+        }
+
+        int take = ResolveTake(pageSize);
+        return Math.Max(1, (int)Math.Ceiling(filteredCount / (double)take));
+    }
+
+    public static int NormalizePage(int? page, int totalPages)
+    {
+        int current = page is > 0 ? page.Value : 1;
+        int last = Math.Max(1, totalPages);
+        return Math.Min(current, last);
+    }
+
+    public static int RangeStart(int page, int pageSize, int displayedCount)
+    {
+        if (displayedCount <= 0)
+        {
+            return 0;
+        }
+
+        if (ShowsAll(pageSize))
+        {
+            return 1;
+        }
+
+        return ((Math.Max(1, page) - 1) * NormalizePageSize(pageSize)) + 1;
+    }
+
+    public static int RangeEnd(int page, int pageSize, int displayedCount) =>
+        displayedCount <= 0 ? 0 : RangeStart(page, pageSize, displayedCount) + displayedCount - 1;
 
     public static bool IsSmartPayType(NotificationType type) =>
         type is NotificationType.SmartPayProofSubmitted
@@ -383,6 +526,10 @@ public sealed class NotificationInboxPage
 
     public string Sort { get; init; } = NotificationInbox.SortNewest;
 
+    public string? Query { get; init; }
+
+    public string When { get; init; } = NotificationInbox.WhenAll;
+
     public int? Type { get; init; }
 
     public string? TypeLabel { get; init; }
@@ -394,6 +541,18 @@ public sealed class NotificationInboxPage
     public int FilteredCount { get; init; }
 
     public bool Truncated { get; init; }
+
+    public int Page { get; init; } = 1;
+
+    public int PageSize { get; init; } = NotificationInbox.DefaultPageSize;
+
+    public int TotalPages { get; init; } = 1;
+
+    public int RangeStart { get; init; }
+
+    public int RangeEnd { get; init; }
+
+    public bool ShowAll => NotificationInbox.ShowsAll(PageSize);
 
     public required IReadOnlyList<NotificationTypeChoice> Types { get; init; }
 }
@@ -422,6 +581,16 @@ public sealed class NotificationInboxItem
     public string WhenTitle { get; init; } = string.Empty;
 
     public string DayGroup { get; init; } = string.Empty;
+
+    public bool CanAcceptRequest { get; init; }
+
+    public bool CanRejectRequest { get; init; }
+
+    public string AcceptConfirmMessage { get; init; } = "قبول هذا الطلب؟";
+
+    public bool RequiresRejectReason { get; init; }
+
+    public bool CanMarkRead { get; init; } = true;
 }
 
 public sealed class NotificationTypeChoice

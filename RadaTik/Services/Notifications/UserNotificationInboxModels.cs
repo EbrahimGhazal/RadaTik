@@ -8,7 +8,11 @@ public sealed class UserNotificationInboxQuery
     public required string UserId { get; init; }
     public bool UnreadOnly { get; init; } = true;
     public string? Sort { get; init; }
+    public string? Query { get; init; }
+    public string? When { get; init; }
     public int? Type { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = NotificationInbox.DefaultPageSize;
 }
 
 public sealed class UserNotificationInboxPageData
@@ -16,7 +20,12 @@ public sealed class UserNotificationInboxPageData
     public IReadOnlyList<NotificationTypeChoice> TypeChoices { get; init; } = [];
     public IReadOnlyList<UserNotification> Rows { get; init; } = [];
     public int FilteredCount { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = NotificationInbox.DefaultPageSize;
+    public int TotalPages { get; init; } = 1;
     public string NormalizedSort { get; init; } = "newest";
+    public string? NormalizedQuery { get; init; }
+    public string NormalizedWhen { get; init; } = "all";
     public bool HasTypeFilter { get; init; }
     public NotificationType? TypeFilter { get; init; }
 

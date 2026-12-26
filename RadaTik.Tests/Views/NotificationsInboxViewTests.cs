@@ -8,12 +8,23 @@ public sealed class NotificationsInboxViewTests
     public void CompanyAdminNotificationsIndex_HasSelectAllSortAndBulkMarkRead()
     {
         string view = File.ReadAllText(Find("Areas", "CompanyAdmin", "Views", "Notifications", "Index.cshtml"));
+        string pager = File.ReadAllText(Find("Areas", "CompanyAdmin", "Views", "Notifications", "_InboxPager.cshtml"));
         Assert.Contains("ntf-select-all", view);
         Assert.Contains("MarkReadSelected", view);
         Assert.Contains("MarkAllRead", view);
         Assert.Contains("الأحدث أولاً", view);
         Assert.Contains("غير المقروءة أولاً", view);
         Assert.Contains("حسب النوع", view);
+        Assert.Contains("عدد السجلات", view);
+        Assert.Contains("name=\"pageSize\"", view);
+        Assert.Contains("AllowedPageSizes", view);
+        Assert.Contains("السابق", pager);
+        Assert.Contains("التالي", pager);
+        Assert.Contains("تحديد الصفحة", view);
+        Assert.Contains("name=\"q\"", view);
+        Assert.Contains("ntf-inbox--compact", view);
+        Assert.Contains("_InboxPager", view);
+        Assert.Contains("returnUrl", view);
         Assert.Contains("notifications-inbox.css", view);
     }
 
@@ -30,6 +41,7 @@ public sealed class NotificationsInboxViewTests
         Assert.Contains("تفاصيل", view);
         Assert.Contains("ntf-triad", view);
         Assert.Contains("RequestDetails", view);
+        Assert.Contains("ViewData[\"ReturnUrl\"]", view);
     }
 
     private static string Find(params string[] relativeParts)

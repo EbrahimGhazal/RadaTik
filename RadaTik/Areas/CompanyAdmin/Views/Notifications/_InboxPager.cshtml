@@ -1,0 +1,48 @@
+@model RadaTik.Helpers.NotificationInboxPage
+@{
+    int pageStart = Math.Max(1, Model.Page - 2);
+    int pageEnd = Math.Min(Model.TotalPages, Model.Page + 2);
+    string InboxUrl(int pageNumber) => Url.RouteUrl("networkManager-notifications", new
+    {
+        unreadOnly = Model.UnreadOnly,
+        sort = Model.Sort,
+        type = Model.Type,
+        page = pageNumber,
+        pageSize = Model.PageSize,
+        q = Model.Query
+    }) ?? "/networkManager/notifications";
+}
+
+@if (!Model.ShowAll && Model.TotalPages > 1)
+{
+    <nav class="ntf-pager" aria-label="ترقيم التنبيهات">
+        <a class="ntf-pager__btn @(Model.Page <= 1 ? "is-disabled" : null)"
+           href="@(Model.Page <= 1 ? "#" : InboxUrl(Model.Page - 1))"
+           aria-disabled="@(Model.Page <= 1 ? "true" : "false")">السابق</a>
+        @if (pageStart > 1)
+        {
+            <a class="ntf-pager__btn" href="@InboxUrl(1)">1</a>
+            @if (pageStart > 2)
+            {
+                <span class="ntf-pager__gap">…</span>
+            }
+        }
+        @for (int pageNumber = pageStart; pageNumber <= pageEnd; pageNumber++)
+        {
+            <a class="ntf-pager__btn @(pageNumber == Model.Page ? "is-active" : null)"
+               href="@InboxUrl(pageNumber)"
+               aria-current="@(pageNumber == Model.Page ? "page" : null)">@pageNumber</a>
+        }
+        @if (pageEnd < Model.TotalPages)
+        {
+            @if (pageEnd < Model.TotalPages - 1)
+            {
+                <span class="ntf-pager__gap">…</span>
+            }
+            <a class="ntf-pager__btn" href="@InboxUrl(Model.TotalPages)">@Model.TotalPages</a>
+        }
+        <a class="ntf-pager__btn @(Model.Page >= Model.TotalPages ? "is-disabled" : null)"
+           href="@(Model.Page >= Model.TotalPages ? "#" : InboxUrl(Model.Page + 1))"
+           aria-disabled="@(Model.Page >= Model.TotalPages ? "true" : "false")">التالي</a>
+    </nav>
+}
