@@ -26,6 +26,32 @@ public sealed class NotificationsInboxViewTests
         Assert.Contains("_InboxPager", view);
         Assert.Contains("returnUrl", view);
         Assert.Contains("notifications-inbox.css", view);
+        Assert.Contains("AcceptRequest", view);
+        Assert.Contains("RejectRequest", view);
+        Assert.Contains("WhenLabel", view);
+        Assert.Contains("ntf-chips--when", view);
+        Assert.Contains("asp-route-when", view);
+        Assert.Contains("notifications-inbox.js", view);
+        Assert.Contains("data-ntf-inbox", view);
+        Assert.Contains("when", pager);
+    }
+
+    [Fact]
+    public void EmployeeAndClientNotificationPages_HavePagingSearchAndDateFilters()
+    {
+        string employee = File.ReadAllText(Find("Areas", "CompanyEmployee", "Views", "Notifications", "Index.cshtml"));
+        string client = File.ReadAllText(Find("Areas", "ClientPortal", "Views", "ClientPortal", "Notifications.cshtml"));
+        Assert.Contains("عدد السجلات", employee);
+        Assert.Contains("name=\"q\"", employee);
+        Assert.Contains("WhenLabel", employee);
+        Assert.Contains("أنجز المهمة أولاً", employee);
+        Assert.Contains("MarkReadSelected", employee);
+        Assert.Contains("تحديد الصفحة", employee);
+        Assert.Contains("notifications-inbox.js", employee);
+        Assert.Contains("عدد السجلات", client);
+        Assert.Contains("name=\"q\"", client);
+        Assert.Contains("notify-pager", client);
+        Assert.Contains("WhenLabel", client);
     }
 
     [Fact]

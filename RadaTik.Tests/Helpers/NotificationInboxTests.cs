@@ -41,6 +41,42 @@ public sealed class NotificationInboxTests
         Assert.Equal(expected, NotificationInbox.NormalizeQuery(input));
     }
 
+    [Theory]
+    [InlineData(null, NotificationInbox.WhenAll)]
+    [InlineData("today", NotificationInbox.WhenToday)]
+    [InlineData("7D", NotificationInbox.When7Days)]
+    [InlineData("30d", NotificationInbox.When30Days)]
+    [InlineData("nope", NotificationInbox.WhenAll)]
+    public void NormalizeWhen_AcceptsKnownKeys(string? input, string expected)
+    {
+        Assert.Equal(expected, NotificationInbox.NormalizeWhen(input));
+    }
+
+    [Fact]
+    public void ResolveWhenStartUtc_UsesDamascusDayBoundary()
+    {
+        DateTime utcNow = new(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc);
+        DateTime? todayStart = NotificationInbox.ResolveWhenStartUtc("today", utcNow);
+        DateTime? weekStart = NotificationInbox.ResolveWhenStartUtc("7d", utcNow);
+
+        Assert.NotNull(todayStart);
+        Assert.NotNull(weekStart);
+        Assert.True(weekStart < todayStart);
+        Assert.Null(NotificationInbox.ResolveWhenStartUtc("all", utcNow));
+        Assert.Equal("اليوم", NotificationInbox.WhenLabel("today"));
+    }
+
+    [Fact]
+    public void PrefsCookie_RoundTripsPageSizeAndSort()
+    {
+        string cookie = NotificationInbox.WritePrefs(50, "oldest");
+        (int pageSize, string sort) = NotificationInbox.ReadPrefs(cookie);
+
+        Assert.Equal(50, pageSize);
+        Assert.Equal(NotificationInbox.SortOldest, sort);
+        Assert.Equal((NotificationInbox.DefaultPageSize, NotificationInbox.SortNewest), NotificationInbox.ReadPrefs(null));
+    }
+
     [Fact]
     public void NormalizeQuery_CapsLongText()
     {

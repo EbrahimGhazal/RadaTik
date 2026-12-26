@@ -54,6 +54,9 @@ public sealed class NotificationsInboxRenderTests : IClassFixture<NotificationsI
         Assert.Contains("التالي", defaultHtml);
         Assert.Contains("تحديد الصفحة", defaultHtml);
         Assert.Contains("name=\"q\"", defaultHtml);
+        Assert.Contains("ntf-chips--when", defaultHtml);
+        Assert.Contains("when=today", defaultHtml);
+        Assert.Contains("when=7d", defaultHtml);
         Assert.Contains("ntf-inbox--compact", defaultHtml);
         Assert.Equal(25, CountItems(defaultHtml));
         Assert.Contains("/networkManager/notifications/30", defaultHtml);
@@ -124,7 +127,7 @@ public sealed class NotificationsInboxRenderFactory : WebApplicationFactory<Rada
 
     public async Task SeedAsync()
     {
-        using IServiceScope scope = Services.CreateSystemScope();
+        using IServiceScope scope = Services.CreateScope();
         RoleManager<IdentityRole> roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         UserManager<ApplicationUser> users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

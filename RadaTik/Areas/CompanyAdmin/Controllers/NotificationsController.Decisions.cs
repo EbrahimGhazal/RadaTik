@@ -14,7 +14,7 @@ public partial class NotificationsController
 {
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AcceptRequest(int id, string? notes = null)
+    public async Task<IActionResult> AcceptRequest(int id, string? notes = null, string? returnUrl = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -29,12 +29,17 @@ public partial class NotificationsController
         }
 
         ApplyDecisionTempData(await _requestDecision.AcceptAsync(row, user, User, notes));
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return Redirect(returnUrl);
+        }
+
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RejectRequest(int id, string? notes = null)
+    public async Task<IActionResult> RejectRequest(int id, string? notes = null, string? returnUrl = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -49,6 +54,11 @@ public partial class NotificationsController
         }
 
         ApplyDecisionTempData(await _requestDecision.RejectAsync(row, user, User, notes));
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return Redirect(returnUrl);
+        }
+
         return RedirectToAction(nameof(Details), new { id });
     }
 

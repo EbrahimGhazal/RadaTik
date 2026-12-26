@@ -1,86 +1,324 @@
-@model IEnumerable<RadaTik.Models.UserNotification>
+@model RadaTik.Helpers.NotificationInboxPage
+@using RadaTik.Helpers
 @{
     ViewData["Title"] = ViewData["Title"] ?? "التنبيهات";
-    var unreadOnly = (bool?)ViewBag.UnreadOnly ?? true;
-    var canMarkReadById = ViewBag.CanMarkReadById as IDictionary<int, bool>
-        ?? new Dictionary<int, bool>();
+    ViewData["BodyClass"] = "notifications-page";
+    ViewData["InboxRoute"] = "employee-notifications";
+    bool groupByDay = NotificationInbox.GroupsByDay(Model.Sort);
+    bool groupByType = NotificationInbox.GroupsByType(Model.Sort);
+    string returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    string? currentGroup = null;
 }
 
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-warning">@TempData["Error"]</div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/brand-colors.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/notifications-inbox.css" asp-append-version="true" />
 }
 
-<div class="page-header mb-3">
-    <h1 class="h4 mb-1"><i class="fas fa-bell"></i> @ViewData["Title"]</h1>
-    <p class="text-muted small mb-0">تنبيهات المهام والمكافآت والعقوبات. تنبيه المهمة يُعلَّم كمقروء بعد إنجازها فقط.</p>
-</div>
+<div class="ntf-inbox ntf-inbox--brand ntf-inbox--compact" data-ntf-inbox>
+    <header class="ntf-head">
+        <div class="ntf-head__identity">
+            <span class="ntf-head__icon" aria-hidden="true"><i class="fas fa-bell"></i></span>
+            <div>
+                <h1>@ViewData["Title"]</h1>
+                <p>تنبيهات المهام والمكافآت والعقوبات. تنبيه المهمة يُعلَّم كمقروء بعد إنجازها فقط.</p>
+            </div>
+        </div>
+        <div class="ntf-head__stats">
+            <div class="ntf-count @(Model.UnreadCount == 0 ? "is-clear" : null)">
+                <strong>@Model.UnreadCount</strong>
+                <span>غير مقروء</span>
+            </div>
+            <div class="ntf-count ntf-count--muted">
+                <strong>@Model.TotalCount</strong>
+                <span>الإجمالي</span>
+            </div>
+        </div>
+        <div class="ntf-head__accent" aria-hidden="true"></div>
+    </header>
 
-<div class="d-flex gap-2 mb-3">
-    <a class="btn btn-sm @(unreadOnly ? "btn-primary" : "btn-outline-primary")"
-       asp-route="employee-notifications" asp-route-unreadOnly="true">
-        غير مقروءة
-    </a>
-    <a class="btn btn-sm @(!unreadOnly ? "btn-primary" : "btn-outline-primary")"
-       asp-route="employee-notifications" asp-route-unreadOnly="false">
-        الكل
-    </a>
-</div>
+    @if (TempData["Success"] != null)
+    {
+        <div class="ntf-alert ntf-alert--ok" role="status">@TempData["Success"]</div>
+    }
+    @if (TempData["Info"] != null)
+    {
+        <div class="ntf-alert ntf-alert--info" role="status">@TempData["Info"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="ntf-alert ntf-alert--danger" role="alert">@TempData["Error"]</div>
+    }
 
-<div class="card">
-    <div class="card-body">
-        @if (Model != null && Model.Any())
-        {
-            <div class="d-flex flex-column gap-3">
-                @foreach (var n in Model)
+    <div class="ntf-panel">
+        <section class="ntf-controls">
+            <div class="ntf-toolbar">
+                <div class="ntf-switch" role="tablist" aria-label="تصفية القراءة">
+                    <a class="@(Model.UnreadOnly ? "is-active" : null)"
+                       asp-route="employee-notifications"
+                       asp-route-unreadOnly="true"
+                       asp-route-sort="@Model.Sort"
+                       asp-route-type="@Model.Type"
+                       asp-route-page="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@Model.When">
+                        غير مقروءة <em>@Model.UnreadCount</em>
+                    </a>
+                    <a class="@(!Model.UnreadOnly ? "is-active" : null)"
+                       asp-route="employee-notifications"
+                       asp-route-unreadOnly="false"
+                       asp-route-sort="@Model.Sort"
+                       asp-route-type="@Model.Type"
+                       asp-route-page="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@Model.When">
+                        الكل <em>@Model.TotalCount</em>
+                    </a>
+                </div>
+
+                <form method="get" asp-route="employee-notifications" class="ntf-filters">
+                    <input type="hidden" name="unreadOnly" value="@(Model.UnreadOnly ? "true" : "false")" />
+                    <input type="hidden" name="page" value="1" />
+                    <input type="hidden" name="when" value="@Model.When" />
+                    @if (Model.Type is int currentType)
+                    {
+                        <input type="hidden" name="type" value="@currentType" />
+                    }
+                    <label class="ntf-field ntf-field--search">
+                        <span>بحث</span>
+                        <input type="search"
+                               name="q"
+                               value="@Model.Query"
+                               maxlength="@NotificationInbox.MaxQueryLength"
+                               placeholder="عنوان أو نص التنبيه"
+                               aria-label="بحث في التنبيهات" />
+                    </label>
+                    <label class="ntf-field">
+                        <span>الترتيب</span>
+                        <select name="sort" aria-label="طريقة الترتيب" data-csp-submit>
+                            <option value="@NotificationInbox.SortNewest" selected="@(Model.Sort == NotificationInbox.SortNewest)">الأحدث أولاً</option>
+                            <option value="@NotificationInbox.SortOldest" selected="@(Model.Sort == NotificationInbox.SortOldest)">الأقدم أولاً</option>
+                            <option value="@NotificationInbox.SortUnread" selected="@(Model.Sort == NotificationInbox.SortUnread)">غير المقروءة أولاً</option>
+                            <option value="@NotificationInbox.SortType" selected="@(Model.Sort == NotificationInbox.SortType)">حسب النوع</option>
+                        </select>
+                    </label>
+                    <label class="ntf-field ntf-field--size">
+                        <span>عدد السجلات</span>
+                        <select name="pageSize" aria-label="عدد السجلات المعروضة" data-csp-submit>
+                            @foreach (int size in NotificationInbox.AllowedPageSizes)
+                            {
+                                <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+                            }
+                            <option value="@NotificationInbox.AllPageSize" selected="@Model.ShowAll">الكل</option>
+                        </select>
+                    </label>
+                    <button type="submit" class="ntf-btn ntf-btn--primary ntf-search-btn">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        بحث
+                    </button>
+                </form>
+            </div>
+
+            @if (Model.Types.Count > 0)
+            {
+                <div class="ntf-chips" aria-label="تصفية سريعة حسب النوع">
+                    <a class="ntf-chip @(Model.Type == null ? "is-active" : null)"
+                       asp-route="employee-notifications"
+                       asp-route-unreadOnly="@(Model.UnreadOnly ? "true" : "false")"
+                       asp-route-sort="@Model.Sort"
+                       asp-route-page="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@Model.When">
+                        الكل
+                    </a>
+                    @foreach (var choice in Model.Types)
+                    {
+                        <a class="ntf-chip @(Model.Type == choice.Value ? "is-active" : null)"
+                           asp-route="employee-notifications"
+                           asp-route-unreadOnly="@(Model.UnreadOnly ? "true" : "false")"
+                           asp-route-sort="@Model.Sort"
+                           asp-route-type="@choice.Value"
+                           asp-route-page="1"
+                           asp-route-pageSize="@Model.PageSize"
+                           asp-route-q="@Model.Query"
+                           asp-route-when="@Model.When">
+                            @choice.Label
+                            <em>@(Model.UnreadOnly ? choice.Unread : choice.Count)</em>
+                        </a>
+                    }
+                </div>
+            }
+
+            <div class="ntf-chips ntf-chips--when" aria-label="تصفية حسب التاريخ">
+                @foreach (string whenKey in new[] { NotificationInbox.WhenAll, NotificationInbox.WhenToday, NotificationInbox.When7Days, NotificationInbox.When30Days })
                 {
-                    var isUnread = !n.IsRead;
-                    var canMarkRead = !canMarkReadById.TryGetValue(n.Id, out bool allowed) || allowed;
-                    <div class="border rounded-3 p-3 @(isUnread ? "bg-light" : "bg-white")">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <div>
-                                <a asp-route="employee-notifications"
+                    <a class="ntf-chip @(Model.When == whenKey ? "is-active" : null)"
+                       asp-route="employee-notifications"
+                       asp-route-unreadOnly="@(Model.UnreadOnly ? "true" : "false")"
+                       asp-route-sort="@Model.Sort"
+                       asp-route-type="@Model.Type"
+                       asp-route-page="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@whenKey">
+                        @NotificationInbox.WhenLabel(whenKey)
+                    </a>
+                }
+            </div>
+        </section>
+
+        @if (Model.Items.Count > 0)
+        {
+            <div class="ntf-range">
+                <p class="ntf-note">
+                    @if (Model.ShowAll && Model.Truncated)
+                    {
+                        <text>يُعرض @Model.RangeStart–@Model.RangeEnd من @Model.FilteredCount.</text>
+                    }
+                    else if (Model.ShowAll)
+                    {
+                        <text>يُعرض كل السجلات المطابقة (@Model.FilteredCount).</text>
+                    }
+                    else
+                    {
+                        <text>يُعرض @Model.RangeStart–@Model.RangeEnd من @Model.FilteredCount.</text>
+                    }
+                </p>
+                @if (!Model.ShowAll && Model.TotalPages > 1)
+                {
+                    <span class="ntf-range__page">صفحة @Model.Page من @Model.TotalPages</span>
+                }
+            </div>
+
+            <partial name="~/Areas/CompanyAdmin/Views/Notifications/_InboxPager.cshtml" model="Model" />
+
+            <form id="ntf-mark-selected"
+                  method="post"
+                  asp-route="employee-notifications"
+                  asp-route-action="MarkReadSelected">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div class="ntf-actions">
+                    <label class="ntf-select-all">
+                        <input id="ntf-select-all" type="checkbox" />
+                        تحديد الصفحة
+                    </label>
+                    <span id="ntf-selected-count" class="ntf-selected">لم يُحدَّد شيء</span>
+                    <div class="ntf-actions__btns">
+                        <button id="ntf-mark-selected-btn" type="submit" class="ntf-btn ntf-btn--primary" disabled>
+                            <i class="fas fa-check" aria-hidden="true"></i>
+                            تعليم كمقروء
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="ntf-list">
+                @foreach (var n in Model.Items)
+                {
+                    string? groupLabel = groupByDay ? n.DayGroup : groupByType ? n.TypeLabel : null;
+                    if (groupLabel != null && groupLabel != currentGroup)
+                    {
+                        currentGroup = groupLabel;
+                        <h2 class="ntf-day"><span>@currentGroup</span></h2>
+                    }
+
+                    <article class="ntf-item ntf-item--@n.Tone @(n.IsRead ? "is-read" : "is-unread")" tabindex="0">
+                        <input class="ntf-check"
+                               type="checkbox"
+                               name="ids"
+                               value="@n.Id"
+                               form="ntf-mark-selected"
+                               disabled="@(!n.CanMarkRead || n.IsRead)"
+                               aria-label="تحديد @n.Title" />
+                        <span class="ntf-icon ntf-icon--@n.Tone" aria-hidden="true">
+                            <i class="fas @n.Icon"></i>
+                        </span>
+                        <div class="ntf-body">
+                            <div class="ntf-title-row">
+                                <a class="ntf-title"
+                                   asp-route="employee-notifications"
                                    asp-route-action="Open"
-                                   asp-route-id="@n.Id"
-                                   class="@(isUnread ? "fw-bold" : "") text-decoration-none text-body">
-                                    @n.Title
-                                </a>
-                                <div class="text-muted small">@n.Message</div>
-                                <div class="text-muted small mt-1">@n.CreatedAt.ToString("yyyy/MM/dd HH:mm")</div>
-                                @if (isUnread && !canMarkRead)
+                                   asp-route-id="@n.Id">@n.Title</a>
+                                @if (!n.IsRead)
                                 {
-                                    <div class="text-warning small mt-1">
-                                        <i class="fas fa-info-circle"></i>
-                                        أنجز المهمة أولاً ثم يمكنك تعليم التنبيه كمقروء.
-                                    </div>
+                                    <span class="ntf-pill">غير مقروء</span>
                                 }
                             </div>
-                            @if (isUnread && canMarkRead)
+                            <p class="ntf-message">@n.Message</p>
+                            <div class="ntf-meta">
+                                <span class="ntf-type">@n.TypeLabel</span>
+                                <span title="@n.WhenTitle"><i class="far fa-clock" aria-hidden="true"></i> @n.WhenText</span>
+                            </div>
+                            @if (!n.IsRead && !n.CanMarkRead)
+                            {
+                                <p class="ntf-note">أنجز المهمة أولاً ثم يمكنك تعليم التنبيه كمقروء.</p>
+                            }
+                        </div>
+                        <div class="ntf-side">
+                            <a class="ntf-btn ntf-btn--ghost ntf-btn--xs"
+                               asp-route="employee-notifications"
+                               asp-route-action="Open"
+                               asp-route-id="@n.Id">
+                                فتح
+                            </a>
+                            @if (!n.IsRead && n.CanMarkRead)
                             {
                                 <form method="post"
+                                      class="mark-read-form"
                                       asp-route="employee-notifications"
                                       asp-route-action="MarkRead">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@n.Id" />
-                                    <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
-                                    <button type="submit" class="btn btn-sm btn-link text-success p-0">تعليم كمقروء</button>
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button type="submit" class="ntf-linkish">تعليم كمقروء</button>
                                 </form>
                             }
-                            else if (!isUnread)
+                            else if (n.IsRead)
                             {
-                                <span class="badge bg-secondary">مقروء</span>
+                                <span class="ntf-pill ntf-pill--read">مقروء</span>
                             }
                         </div>
-                    </div>
+                    </article>
                 }
             </div>
+
+            <partial name="~/Areas/CompanyAdmin/Views/Notifications/_InboxPager.cshtml" model="Model" />
         }
         else
         {
-            <div class="text-center text-muted py-4">
-                <i class="far fa-bell-slash fa-2x mb-2"></i>
-                <div>لا توجد تنبيهات حالياً</div>
+            <div class="ntf-empty">
+                <div class="ntf-empty__icon" aria-hidden="true"><i class="far fa-bell-slash"></i></div>
+                @if (!string.IsNullOrWhiteSpace(Model.Query))
+                {
+                    <p class="ntf-empty__title">لا نتائج للبحث</p>
+                    <div>لا توجد تنبيهات تطابق «@Model.Query».</div>
+                }
+                else if (Model.UnreadOnly)
+                {
+                    <p class="ntf-empty__title">صندوقك نظيف</p>
+                    <div>لا توجد تنبيهات غير مقروءة حالياً.</div>
+                    <a class="ntf-btn ntf-btn--ghost"
+                       asp-route="employee-notifications"
+                       asp-route-unreadOnly="false"
+                       asp-route-sort="@Model.Sort"
+                       asp-route-page="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-when="@Model.When">عرض كل التنبيهات</a>
+                }
+                else
+                {
+                    <p class="ntf-empty__title">لا تنبيهات بعد</p>
+                    <div>ستظهر هنا تنبيهات المهام والمكافآت عند وصولها.</div>
+                }
             </div>
         }
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/notifications-inbox.js" asp-append-version="true"></script>
+}

@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="~/css/notifications-inbox.css" asp-append-version="true" />
 }
 
-<div class="ntf-inbox ntf-inbox--brand ntf-inbox--compact">
+<div class="ntf-inbox ntf-inbox--brand ntf-inbox--compact" data-ntf-inbox>
     <header class="ntf-head">
         <div class="ntf-head__identity">
             <span class="ntf-head__icon" aria-hidden="true"><i class="fas fa-bell"></i></span>
@@ -69,7 +69,8 @@
                        asp-route-type="@Model.Type"
                        asp-route-page="1"
                        asp-route-pageSize="@Model.PageSize"
-                       asp-route-q="@Model.Query">
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@Model.When">
                         غير مقروءة <em>@tabUnread</em>
                     </a>
                     <a class="@(!Model.UnreadOnly ? "is-active" : null)"
@@ -79,7 +80,8 @@
                        asp-route-type="@Model.Type"
                        asp-route-page="1"
                        asp-route-pageSize="@Model.PageSize"
-                       asp-route-q="@Model.Query">
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@Model.When">
                         الكل <em>@tabTotal</em>
                     </a>
                 </div>
@@ -87,6 +89,7 @@
                 <form method="get" asp-route="networkManager-notifications" class="ntf-filters">
                     <input type="hidden" name="unreadOnly" value="@(Model.UnreadOnly ? "true" : "false")" />
                     <input type="hidden" name="page" value="1" />
+                    <input type="hidden" name="when" value="@Model.When" />
                     @if (Model.Type is int currentType)
                     {
                         <input type="hidden" name="type" value="@currentType" />
@@ -135,7 +138,8 @@
                        asp-route-sort="@Model.Sort"
                        asp-route-page="1"
                        asp-route-pageSize="@Model.PageSize"
-                       asp-route-q="@Model.Query">
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@Model.When">
                         الكل
                     </a>
                     @foreach (var choice in Model.Types)
@@ -147,13 +151,31 @@
                            asp-route-type="@choice.Value"
                            asp-route-page="1"
                            asp-route-pageSize="@Model.PageSize"
-                           asp-route-q="@Model.Query">
+                           asp-route-q="@Model.Query"
+                           asp-route-when="@Model.When">
                             @choice.Label
                             <em>@(Model.UnreadOnly ? choice.Unread : choice.Count)</em>
                         </a>
                     }
                 </div>
             }
+
+            <div class="ntf-chips ntf-chips--when" aria-label="تصفية حسب التاريخ">
+                @foreach (string whenKey in new[] { NotificationInbox.WhenAll, NotificationInbox.WhenToday, NotificationInbox.When7Days, NotificationInbox.When30Days })
+                {
+                    <a class="ntf-chip @(Model.When == whenKey ? "is-active" : null)"
+                       asp-route="networkManager-notifications"
+                       asp-route-unreadOnly="@(Model.UnreadOnly ? "true" : "false")"
+                       asp-route-sort="@Model.Sort"
+                       asp-route-type="@Model.Type"
+                       asp-route-page="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-q="@Model.Query"
+                       asp-route-when="@whenKey">
+                        @NotificationInbox.WhenLabel(whenKey)
+                    </a>
+                }
+            </div>
         </section>
 
         @if (Model.Items.Count > 0)
@@ -170,6 +192,7 @@
                 <input type="hidden" name="page" value="@Model.Page" />
                 <input type="hidden" name="pageSize" value="@Model.PageSize" />
                 <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="when" value="@Model.When" />
                 @if (Model.Type is int markAllType)
                 {
                     <input type="hidden" name="type" value="@markAllType" />
@@ -188,6 +211,7 @@
                 <input type="hidden" name="page" value="@Model.Page" />
                 <input type="hidden" name="pageSize" value="@Model.PageSize" />
                 <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="when" value="@Model.When" />
                 @if (Model.Type is int deleteSelectedType)
                 {
                     <input type="hidden" name="type" value="@deleteSelectedType" />
@@ -205,6 +229,7 @@
                 <input type="hidden" name="page" value="@Model.Page" />
                 <input type="hidden" name="pageSize" value="@Model.PageSize" />
                 <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="when" value="@Model.When" />
                 @if (Model.Type is int markSelectedType)
                 {
                     <input type="hidden" name="type" value="@markSelectedType" />
@@ -277,7 +302,7 @@
                             <h2 class="ntf-day"><span>@currentGroup</span></h2>
                         }
 
-                        <article class="ntf-item ntf-item--@n.Tone @(n.IsRead ? "is-read" : "is-unread")">
+                        <article class="ntf-item ntf-item--@n.Tone @(n.IsRead ? "is-read" : "is-unread")" tabindex="0">
                             <input class="ntf-check"
                                    type="checkbox"
                                    name="ids"
@@ -313,6 +338,24 @@
                                 </div>
                             </div>
                             <div class="ntf-side">
+                                @if (n.CanAcceptRequest)
+                                {
+                                    <button type="submit"
+                                            class="ntf-btn ntf-btn--success ntf-btn--xs"
+                                            form="ntf-accept-@n.Id">
+                                        <i class="fas fa-check" aria-hidden="true"></i>
+                                        قبول
+                                    </button>
+                                }
+                                @if (n.CanRejectRequest)
+                                {
+                                    <button type="submit"
+                                            class="ntf-btn ntf-btn--danger ntf-btn--xs"
+                                            form="ntf-reject-@n.Id">
+                                        <i class="fas fa-times" aria-hidden="true"></i>
+                                        رفض
+                                    </button>
+                                }
                                 <a class="ntf-btn ntf-btn--ghost ntf-btn--xs"
                                    asp-route="networkManager-notifications-details"
                                    asp-route-id="@n.Id"
@@ -338,6 +381,22 @@
                                 <details class="ntf-more">
                                     <summary aria-label="المزيد من الإجراءات">المزيد</summary>
                                     <div class="ntf-more__menu">
+                                        @if (n.CanAcceptRequest)
+                                        {
+                                            <button type="submit"
+                                                    class="ntf-linkish"
+                                                    form="ntf-accept-@n.Id">
+                                                قبول
+                                            </button>
+                                        }
+                                        @if (n.CanRejectRequest)
+                                        {
+                                            <button type="submit"
+                                                    class="ntf-linkish ntf-linkish--danger"
+                                                    form="ntf-reject-@n.Id">
+                                                رفض
+                                            </button>
+                                        }
                                         @if (!n.IsRead)
                                         {
                                             <button type="submit"
@@ -375,6 +434,38 @@
                 </form>
             }
 
+            @foreach (var n in Model.Items.Where(item => item.CanAcceptRequest))
+            {
+                <form id="ntf-accept-@n.Id"
+                      method="post"
+                      asp-area="CompanyAdmin"
+                      asp-controller="Notifications"
+                      asp-action="AcceptRequest"
+                      data-csp-confirm="@n.AcceptConfirmMessage">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@n.Id" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                </form>
+            }
+
+            @foreach (var n in Model.Items.Where(item => item.CanRejectRequest))
+            {
+                <form id="ntf-reject-@n.Id"
+                      method="post"
+                      asp-area="CompanyAdmin"
+                      asp-controller="Notifications"
+                      asp-action="RejectRequest"
+                      data-csp-prompt="@(n.RequiresRejectReason ? "سبب الرفض:" : null)"
+                      data-csp-prompt-required="@(n.RequiresRejectReason ? "true" : null)"
+                      data-csp-prompt-target="notes"
+                      data-csp-confirm="@(n.RequiresRejectReason ? "تأكيد رفض الطلب؟" : "رفض هذا الطلب؟")">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@n.Id" />
+                    <input type="hidden" name="notes" value="" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                </form>
+            }
+
             @foreach (var n in Model.Items)
             {
                 <form id="ntf-del-@n.Id"
@@ -406,7 +497,8 @@
                        asp-route-sort="@Model.Sort"
                        asp-route-type="@Model.Type"
                        asp-route-page="1"
-                       asp-route-pageSize="@Model.PageSize">مسح البحث</a>
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-when="@Model.When">مسح البحث</a>
                 }
                 else if (Model.UnreadOnly && Model.Type == null)
                 {
@@ -417,7 +509,8 @@
                        asp-route-unreadOnly="false"
                        asp-route-sort="@Model.Sort"
                        asp-route-page="1"
-                       asp-route-pageSize="@Model.PageSize">عرض كل التنبيهات</a>
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-when="@Model.When">عرض كل التنبيهات</a>
                 }
                 else if (Model.TypeLabel != null)
                 {
@@ -435,6 +528,7 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/notifications-inbox.js" asp-append-version="true"></script>
     <script>
         (function () {
             var form = document.getElementById('ntf-mark-selected');

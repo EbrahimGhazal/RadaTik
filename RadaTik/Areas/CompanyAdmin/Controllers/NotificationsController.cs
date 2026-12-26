@@ -122,6 +122,7 @@ public partial class NotificationsController : Controller
                 }
             }
 
+            capabilities.TryGetValue(n.Id, out NotificationAcceptRejectCapabilities? caps);
             items.Add(new NotificationInboxItem
             {
                 Id = n.Id,
@@ -134,7 +135,11 @@ public partial class NotificationsController : Controller
                 Tone = NotificationInbox.TypeTone(n.Type),
                 WhenText = NotificationInbox.FormatWhen(n.CreatedAt, utcNow),
                 WhenTitle = NotificationInbox.FormatExact(n.CreatedAt),
-                DayGroup = NotificationInbox.DayGroupLabel(n.CreatedAt, utcNow)
+                DayGroup = NotificationInbox.DayGroupLabel(n.CreatedAt, utcNow),
+                CanAcceptRequest = caps?.CanAccept == true,
+                CanRejectRequest = caps?.CanReject == true,
+                AcceptConfirmMessage = caps?.Confirm ?? "قبول هذا الطلب؟",
+                RequiresRejectReason = n.Type == NotificationType.SpeedChangeRequestSubmitted
             });
         }
 
@@ -144,6 +149,7 @@ public partial class NotificationsController : Controller
             UnreadOnly = unreadOnly,
             Sort = normalizedSort,
             Query = inboxPage.NormalizedQuery,
+            When = inboxPage.NormalizedWhen,
             Type = inboxPage.ActiveTypeValue,
             TypeLabel = inboxPage.ActiveTypeLabel,
             UnreadCount = typeChoices.Sum(c => c.Unread),
@@ -256,7 +262,8 @@ public partial class NotificationsController : Controller
         int? type = null,
         int page = 1,
         int pageSize = NotificationInbox.DefaultPageSize,
-        string? q = null)
+        string? q = null,
+        string? when = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -273,7 +280,7 @@ public partial class NotificationsController : Controller
         if (selected.Length == 0)
         {
             TempData["Info"] = "حدد تنبيهاً واحداً على الأقل.";
-            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
+            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q, when);
         }
 
         UserNotificationMutationResult selectedResult = await _inbox.MarkReadManyAsync(user.Id, selected);
@@ -286,7 +293,7 @@ public partial class NotificationsController : Controller
             TempData["Info"] = "التنبيهات المحددة مقروءة مسبقاً.";
         }
 
-        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
+        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q, when);
     }
 
     [HttpPost]
@@ -297,7 +304,8 @@ public partial class NotificationsController : Controller
         int? type = null,
         int page = 1,
         int pageSize = NotificationInbox.DefaultPageSize,
-        string? q = null)
+        string? q = null,
+        string? when = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -319,7 +327,7 @@ public partial class NotificationsController : Controller
             TempData["Success"] = $"تم تعليم تنبيهات «{allResult.TypeLabel}» كمقروءة ({allResult.AffectedCount}).";
         }
 
-        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
+        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q, when);
     }
 
     [HttpGet]
@@ -360,7 +368,8 @@ public partial class NotificationsController : Controller
         int? type = null,
         int page = 1,
         int pageSize = NotificationInbox.DefaultPageSize,
-        string? q = null)
+        string? q = null,
+        string? when = null)
     {
         ApplicationUser? user = await _userManager.GetUserAsync(User);
         if (user == null)
@@ -377,18 +386,18 @@ public partial class NotificationsController : Controller
         if (selected.Length == 0)
         {
             TempData["Info"] = "حدد تنبيهاً واحداً على الأقل للحذف.";
-            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
+            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q, when);
         }
 
         UserNotificationMutationResult deleteMany = await _inbox.DeleteManyAsync(user.Id, selected);
         if (deleteMany.AffectedCount == 0)
         {
             TempData["Info"] = "لم يتم العثور على التنبيهات المحددة.";
-            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
+            return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q, when);
         }
 
         TempData["Success"] = $"تم حذف {deleteMany.AffectedCount} تنبيهاً.";
-        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q);
+        return RedirectToInbox(unreadOnly, sort, type, page, pageSize, q, when);
     }
 
     private IActionResult RedirectToInbox(
@@ -397,10 +406,12 @@ public partial class NotificationsController : Controller
         int? type,
         int page = 1,
         int pageSize = NotificationInbox.DefaultPageSize,
-        string? q = null)
+        string? q = null,
+        string? when = null)
     {
         string normalized = NotificationInbox.NormalizeSort(sort);
         string? normalizedQuery = NotificationInbox.NormalizeQuery(q);
+        string normalizedWhen = NotificationInbox.NormalizeWhen(when);
         int normalizedPageSize = NotificationInbox.NormalizePageSize(pageSize);
         int normalizedPage = page < 1 ? 1 : page;
         if (NotificationInbox.TryGetTypeFilter(type, out NotificationType? singleType, out bool isSmartPayGroup))
@@ -415,7 +426,8 @@ public partial class NotificationsController : Controller
                 type = typeValue,
                 page = normalizedPage,
                 pageSize = normalizedPageSize,
-                q = normalizedQuery
+                q = normalizedQuery,
+                when = normalizedWhen
             });
         }
 
@@ -425,7 +437,8 @@ public partial class NotificationsController : Controller
             sort = normalized,
             page = normalizedPage,
             pageSize = normalizedPageSize,
-            q = normalizedQuery
+            q = normalizedQuery,
+            when = normalizedWhen
         });
     }
 

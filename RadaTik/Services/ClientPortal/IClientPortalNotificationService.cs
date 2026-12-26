@@ -1,5 +1,6 @@
 using RadaTik.Domain.Common;
 using RadaTik.Models;
+using RadaTik.Services.Notifications;
 
 namespace RadaTik.Services.ClientPortal;
 
@@ -10,6 +11,11 @@ public interface IClientPortalNotificationService
     Task<IReadOnlyList<UserNotification>> ListAsync(
         string userId,
         bool unreadOnly = false,
+        CancellationToken ct = default);
+
+    Task<UserNotificationInboxPageData> ListPageAsync(
+        string userId,
+        UserNotificationInboxQuery query,
         CancellationToken ct = default);
 
     /// <summary>تعليم وضع كمقروء (إن لزم) وإرجاع هدف التنقّل، أو فشل إن لم يُوجد الإشعار.</summary>

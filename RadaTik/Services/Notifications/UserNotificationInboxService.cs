@@ -25,9 +25,15 @@ public sealed class UserNotificationInboxService(ApplicationDbContext context) :
             out NotificationType? singleType,
             out bool isSmartPayGroup);
 
-        List<NotificationTypeChoice> typeChoices = await context.UserNotifications
+        IQueryable<UserNotification> typeSource = context.UserNotifications
             .AsNoTracking()
-            .Where(n => n.UserId == query.UserId)
+            .Where(n => n.UserId == query.UserId);
+        if (query.ExcludeKeys is { Count: > 0 } excludedTypeKeys)
+        {
+            typeSource = typeSource.Where(n => !excludedTypeKeys.Contains(n.Key));
+        }
+
+        List<NotificationTypeChoice> typeChoices = await typeSource
             .GroupBy(n => n.Type)
             .Select(g => new NotificationTypeChoice
             {
@@ -72,6 +78,11 @@ public sealed class UserNotificationInboxService(ApplicationDbContext context) :
         if (whenStartUtc is DateTime startUtc)
         {
             filtered = filtered.Where(n => n.CreatedAt >= startUtc);
+        }
+
+        if (query.ExcludeKeys is { Count: > 0 } excludeKeys)
+        {
+            filtered = filtered.Where(n => !excludeKeys.Contains(n.Key));
         }
 
         if (normalizedQuery != null)

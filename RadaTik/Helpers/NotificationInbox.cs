@@ -49,6 +49,14 @@ public static class NotificationInbox
         _ => WhenAll
     };
 
+    public static string WhenLabel(string? when) => NormalizeWhen(when) switch
+    {
+        WhenToday => "اليوم",
+        When7Days => "آخر 7 أيام",
+        When30Days => "آخر 30 يوماً",
+        _ => "كل التواريخ"
+    };
+
     public static DateTime? ResolveWhenStartUtc(string? when, DateTime utcNow)
     {
         string normalized = NormalizeWhen(when);

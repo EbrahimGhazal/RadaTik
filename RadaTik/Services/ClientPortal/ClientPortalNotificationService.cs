@@ -2,23 +2,30 @@ using Microsoft.EntityFrameworkCore;
 using RadaTik.Data;
 using RadaTik.Domain.Common;
 using RadaTik.Models;
+using RadaTik.Services.Notifications;
 
 namespace RadaTik.Services.ClientPortal;
 
-public sealed class ClientPortalNotificationService(ApplicationDbContext context)
+public sealed class ClientPortalNotificationService(
+    ApplicationDbContext context,
+    IUserNotificationInboxService? inbox = null)
     : ApplicationServiceBase(context), IClientPortalNotificationService
 {
     private const int ListTake = 200;
+    private readonly IUserNotificationInboxService _inbox = inbox ?? new UserNotificationInboxService(context);
 
     public async Task<int> GetUnreadCountAsync(string userId, CancellationToken ct = default)
     {
-        List<UserNotification> unread = await Db.UserNotifications
+        IReadOnlyCollection<string> staleKeys = await FindStalePriceOfferKeysAsync(userId, ct);
+        IQueryable<UserNotification> unread = Db.UserNotifications
             .AsNoTracking()
-            .Where(n => n.UserId == userId && !n.IsRead)
-            .OrderByDescending(n => n.CreatedAt)
-            .Take(ListTake)
-            .ToListAsync(ct);
-        return (await FilterStalePriceOfferNotificationsAsync(unread, ct)).Count;
+            .Where(n => n.UserId == userId && !n.IsRead);
+        if (staleKeys.Count > 0)
+        {
+            unread = unread.Where(n => !staleKeys.Contains(n.Key));
+        }
+
+        return await unread.CountAsync(ct);
     }
 
     public async Task<IReadOnlyList<UserNotification>> ListAsync(
@@ -41,6 +48,43 @@ public sealed class ClientPortalNotificationService(ApplicationDbContext context
             .ToListAsync(ct);
 
         return await FilterStalePriceOfferNotificationsAsync(items, ct);
+    }
+
+    public async Task<UserNotificationInboxPageData> ListPageAsync(
+        string userId,
+        UserNotificationInboxQuery query,
+        CancellationToken ct = default)
+    {
+        IReadOnlyCollection<string> staleKeys = await FindStalePriceOfferKeysAsync(userId, ct);
+        return await _inbox.GetInboxPageAsync(new UserNotificationInboxQuery
+        {
+            UserId = userId,
+            UnreadOnly = query.UnreadOnly,
+            Sort = query.Sort,
+            Query = query.Query,
+            When = query.When,
+            Type = query.Type,
+            Page = query.Page,
+            PageSize = query.PageSize,
+            ExcludeKeys = staleKeys
+        }, ct);
+    }
+
+    private async Task<IReadOnlyCollection<string>> FindStalePriceOfferKeysAsync(
+        string userId,
+        CancellationToken ct)
+    {
+        List<UserNotification> offerNotes = await Db.UserNotifications
+            .AsNoTracking()
+            .Where(n => n.UserId == userId && n.Type == NotificationType.PriceOfferAvailable)
+            .ToListAsync(ct);
+        IReadOnlyList<UserNotification> visible = await FilterStalePriceOfferNotificationsAsync(offerNotes, ct);
+        HashSet<string> visibleKeys = visible.Select(n => n.Key).ToHashSet(StringComparer.Ordinal);
+        return offerNotes
+            .Select(n => n.Key)
+            .Where(key => !visibleKeys.Contains(key))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>يخفي إشعارات عروض لم تعد Active حتى لا تبقى ظاهرة بعد الإخفاء/الحذف.</summary>

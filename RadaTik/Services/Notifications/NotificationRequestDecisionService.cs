@@ -6,6 +6,7 @@ using RadaTik.Models;
 using RadaTik.Security;
 using RadaTik.Services.Clients;
 using RadaTik.Services.CollectionPoint;
+using RadaTik.Services.JoinRequests;
 
 namespace RadaTik.Services.Notifications;
 
@@ -15,117 +16,132 @@ public sealed class NotificationRequestDecisionService(
     ICollectionPointTopUpApprovalService collectionPointTopUpApproval,
     IUserNotificationInboxService inbox,
     IPermissionService permissionService,
-    ISpeedChangeRequestExecutionService speedChangeExecution) : INotificationRequestDecisionService
+    ISpeedChangeRequestExecutionService speedChangeExecution,
+    IJoinRequestNotificationDecisionService joinRequests) : INotificationRequestDecisionService
 {
     public async Task<NotificationAcceptRejectCapabilities> ResolveAcceptRejectCapabilitiesAsync(
         UserNotification notification,
         ClaimsPrincipal principal,
         CancellationToken ct = default)
     {
-        const string defaultConfirm = "قبول هذا الطلب؟";
-        const string defaultAccept = "قبول الطلب";
-        const string defaultReject = "رفض الطلب";
+        IReadOnlyDictionary<int, NotificationAcceptRejectCapabilities> many =
+            await ResolveManyAsync([notification], principal, ct);
+        return many.TryGetValue(notification.Id, out NotificationAcceptRejectCapabilities? caps)
+            ? caps
+            : Denied("قبول هذا الطلب؟", "قبول الطلب", "رفض الطلب");
+    }
 
-        if (notification.Type == NotificationType.ClientWalletTopUpRequestSubmitted)
+    public async Task<IReadOnlyDictionary<int, NotificationAcceptRejectCapabilities>> ResolveManyAsync(
+        IReadOnlyList<UserNotification> notifications,
+        ClaimsPrincipal principal,
+        CancellationToken ct = default)
+    {
+        Dictionary<int, NotificationAcceptRejectCapabilities> result = new();
+        foreach (UserNotification notification in notifications)
         {
-            int? requestId = NotificationInbox.TryParseEntityId(notification.Key);
-            if (requestId is not int id)
-            {
-                return Denied(defaultConfirm, "قبول", "رفض");
-            }
+            result[notification.Id] = Denied("قبول هذا الطلب؟", "قبول الطلب", "رفض الطلب");
+        }
 
-            ClientWalletTopUpRequestStatus? status = await context.ClientWalletTopUpRequests
+        List<int> walletIds = [];
+        List<int> speedIds = [];
+        List<int> collectionIds = [];
+        List<UserNotification> joinNotes = [];
+        foreach (UserNotification notification in notifications)
+        {
+            int? entityId = NotificationInbox.TryParseEntityId(notification.Key);
+            switch (notification.Type)
+            {
+                case NotificationType.ClientWalletTopUpRequestSubmitted when entityId is int walletId:
+                    walletIds.Add(walletId);
+                    break;
+                case NotificationType.SpeedChangeRequestSubmitted when entityId is int speedId:
+                    speedIds.Add(speedId);
+                    break;
+                case NotificationType.CollectionPointTopUpRequestSubmitted when entityId is int collectionId:
+                    collectionIds.Add(collectionId);
+                    break;
+                case NotificationType.ClientJoinRequestSubmitted:
+                case NotificationType.EmployeeJoinRequestSubmitted:
+                case NotificationType.JoinRequestSubmitted:
+                    joinNotes.Add(notification);
+                    break;
+            }
+        }
+
+        Dictionary<int, ClientWalletTopUpRequestStatus> walletStatuses = walletIds.Count == 0
+            ? []
+            : await context.ClientWalletTopUpRequests
                 .AsNoTracking()
                 .Where(r =>
-                    r.Id == id &&
+                    walletIds.Contains(r.Id) &&
                     r.RecipientTarget == ClientWalletTopUpRecipientTarget.CompanyManager)
-                .Select(r => (ClientWalletTopUpRequestStatus?)r.Status)
-                .FirstOrDefaultAsync(ct);
+                .ToDictionaryAsync(r => r.Id, r => r.Status, ct);
 
-            if (status != ClientWalletTopUpRequestStatus.Pending)
-            {
-                return Denied(defaultConfirm, "قبول", "رفض");
-            }
-
-            return new NotificationAcceptRejectCapabilities
-            {
-                CanAccept = true,
-                CanReject = true,
-                Confirm = "تأكيد قبول الطلب وإضافة الرصيد لمحفظة المشترك؟",
-                AcceptLabel = "قبول",
-                RejectLabel = "رفض"
-            };
-        }
-
-        if (notification.Type == NotificationType.SpeedChangeRequestSubmitted)
-        {
-            if (!await permissionService.HasPermissionAsync(principal, "SpeedChange.Approve"))
-            {
-                return Denied(defaultConfirm, "قبول", "رفض");
-            }
-
-            int? requestId = NotificationInbox.TryParseEntityId(notification.Key);
-            if (requestId is not int id)
-            {
-                return Denied(defaultConfirm, "قبول", "رفض");
-            }
-
-            SpeedChangeRequestStatus? status = await context.SpeedChangeRequests
+        bool canApproveSpeed = speedIds.Count > 0 &&
+            await permissionService.HasPermissionAsync(principal, "SpeedChange.Approve");
+        Dictionary<int, SpeedChangeRequestStatus> speedStatuses = !canApproveSpeed || speedIds.Count == 0
+            ? []
+            : await context.SpeedChangeRequests
                 .AsNoTracking()
-                .Where(r => r.Id == id)
-                .Select(r => (SpeedChangeRequestStatus?)r.Status)
-                .FirstOrDefaultAsync(ct);
+                .Where(r => speedIds.Contains(r.Id))
+                .ToDictionaryAsync(r => r.Id, r => r.Status, ct);
 
-            if (status != SpeedChangeRequestStatus.Pending)
+        bool isSystemAdmin = principal.IsInRole(RoleNames.SystemAdministrator);
+        Dictionary<int, CollectionPointTopUpStatus> collectionStatuses = !isSystemAdmin || collectionIds.Count == 0
+            ? []
+            : await context.CollectionPointTopUpRequests
+                .AsNoTracking()
+                .Where(r =>
+                    collectionIds.Contains(r.Id) &&
+                    r.RequestTargetType == CollectionPointTopUpTarget.SystemAdmin)
+                .ToDictionaryAsync(r => r.Id, r => r.Status, ct);
+
+        IReadOnlyDictionary<int, NotificationAcceptRejectCapabilities> joinCaps = joinNotes.Count == 0
+            ? new Dictionary<int, NotificationAcceptRejectCapabilities>()
+            : await joinRequests.ResolveManyAsync(joinNotes, currentUser: null, principal, ct);
+
+        foreach (UserNotification notification in notifications)
+        {
+            int? entityId = NotificationInbox.TryParseEntityId(notification.Key);
+            if (notification.Type == NotificationType.ClientWalletTopUpRequestSubmitted &&
+                entityId is int walletId &&
+                walletStatuses.TryGetValue(walletId, out ClientWalletTopUpRequestStatus walletStatus) &&
+                walletStatus == ClientWalletTopUpRequestStatus.Pending)
             {
-                return Denied(defaultConfirm, "قبول", "رفض");
+                result[notification.Id] = Allowed(
+                    "تأكيد قبول الطلب وإضافة الرصيد لمحفظة المشترك؟",
+                    "قبول",
+                    "رفض");
             }
-
-            return new NotificationAcceptRejectCapabilities
+            else if (notification.Type == NotificationType.SpeedChangeRequestSubmitted &&
+                     canApproveSpeed &&
+                     entityId is int speedId &&
+                     speedStatuses.TryGetValue(speedId, out SpeedChangeRequestStatus speedStatus) &&
+                     speedStatus == SpeedChangeRequestStatus.Pending)
             {
-                CanAccept = true,
-                CanReject = true,
-                Confirm = "تأكيد قبول طلب تغيير السرعة؟",
-                AcceptLabel = "قبول",
-                RejectLabel = "رفض"
-            };
+                result[notification.Id] = Allowed(
+                    "تأكيد قبول طلب تغيير السرعة؟",
+                    "قبول",
+                    "رفض");
+            }
+            else if (notification.Type == NotificationType.CollectionPointTopUpRequestSubmitted &&
+                     isSystemAdmin &&
+                     entityId is int collectionId &&
+                     collectionStatuses.TryGetValue(collectionId, out CollectionPointTopUpStatus collectionStatus) &&
+                     collectionStatus == CollectionPointTopUpStatus.Pending)
+            {
+                result[notification.Id] = Allowed(
+                    "قبول الطلب؟ سيتم إضافة المبلغ إلى رصيد نقطة التحصيل.",
+                    "قبول الطلب",
+                    "رفض الطلب");
+            }
+            else if (joinCaps.TryGetValue(notification.Id, out NotificationAcceptRejectCapabilities? joinCap))
+            {
+                result[notification.Id] = joinCap;
+            }
         }
 
-        if (notification.Type != NotificationType.CollectionPointTopUpRequestSubmitted)
-        {
-            return Denied(defaultConfirm, defaultAccept, defaultReject);
-        }
-
-        if (!principal.IsInRole(RoleNames.SystemAdministrator))
-        {
-            return Denied(defaultConfirm, defaultAccept, defaultReject);
-        }
-
-        int? cpRequestId = NotificationInbox.TryParseEntityId(notification.Key);
-        if (cpRequestId is not int cpId)
-        {
-            return Denied(defaultConfirm, defaultAccept, defaultReject);
-        }
-
-        CollectionPointTopUpStatus? cpStatus = await context.CollectionPointTopUpRequests
-            .AsNoTracking()
-            .Where(r => r.Id == cpId && r.RequestTargetType == CollectionPointTopUpTarget.SystemAdmin)
-            .Select(r => (CollectionPointTopUpStatus?)r.Status)
-            .FirstOrDefaultAsync(ct);
-
-        if (cpStatus != CollectionPointTopUpStatus.Pending)
-        {
-            return Denied(defaultConfirm, defaultAccept, defaultReject);
-        }
-
-        return new NotificationAcceptRejectCapabilities
-        {
-            CanAccept = true,
-            CanReject = true,
-            Confirm = "قبول الطلب؟ سيتم إضافة المبلغ إلى رصيد نقطة التحصيل.",
-            AcceptLabel = defaultAccept,
-            RejectLabel = defaultReject
-        };
+        return result;
     }
 
     public Task<NotificationRequestDecisionResult> AcceptAsync(
@@ -142,6 +158,10 @@ public sealed class NotificationRequestDecisionService(
                 AcceptClientWalletTopUpAsync(notification, currentUser, notes, ct),
             NotificationType.SpeedChangeRequestSubmitted =>
                 AcceptSpeedChangeAsync(notification, currentUser, principal, notes, ct),
+            NotificationType.ClientJoinRequestSubmitted
+                or NotificationType.EmployeeJoinRequestSubmitted
+                or NotificationType.JoinRequestSubmitted =>
+                joinRequests.AcceptAsync(notification, currentUser, principal, notes, ct),
             _ => Task.FromResult(NotificationRequestDecisionResult.Error(
                 "لا يمكن قبول هذا النوع من التنبيهات من هنا."))
         };
@@ -160,6 +180,10 @@ public sealed class NotificationRequestDecisionService(
                 RejectClientWalletTopUpAsync(notification, currentUser, notes, ct),
             NotificationType.SpeedChangeRequestSubmitted =>
                 RejectSpeedChangeAsync(notification, currentUser, principal, notes, ct),
+            NotificationType.ClientJoinRequestSubmitted
+                or NotificationType.EmployeeJoinRequestSubmitted
+                or NotificationType.JoinRequestSubmitted =>
+                joinRequests.RejectAsync(notification, currentUser, principal, notes, ct),
             _ => Task.FromResult(NotificationRequestDecisionResult.Error(
                 "لا يمكن رفض هذا النوع من التنبيهات من هنا."))
         };
@@ -392,6 +416,19 @@ public sealed class NotificationRequestDecisionService(
         notification.ReadAt = DateTime.Now;
         await context.SaveChangesAsync(ct);
     }
+
+    private static NotificationAcceptRejectCapabilities Allowed(
+        string confirm,
+        string acceptLabel,
+        string rejectLabel) =>
+        new()
+        {
+            CanAccept = true,
+            CanReject = true,
+            Confirm = confirm,
+            AcceptLabel = acceptLabel,
+            RejectLabel = rejectLabel
+        };
 
     private static NotificationAcceptRejectCapabilities Denied(
         string confirm,

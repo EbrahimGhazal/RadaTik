@@ -15,6 +15,7 @@ using RadaTik.Services;
 using RadaTik.Domain.FaultDiagnosis;
 using RadaTik.Domain.Common;
 using RadaTik.Services.ClientPortal;
+using RadaTik.Services.Notifications;
 using RadaTik.Services.Clients;
 using RadaTik.Services.Company;
 using RadaTik.Services.CustomerService;
@@ -59,7 +60,14 @@ namespace RadaTik.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Notifications(bool unreadOnly = false)
+        public async Task<IActionResult> Notifications(
+            bool unreadOnly = false,
+            string? sort = null,
+            int? type = null,
+            int page = 1,
+            int? pageSize = null,
+            string? q = null,
+            string? when = null)
         {
             ApplicationUser? user = await _userManager.GetUserAsync(User);
             if (user == null)
@@ -67,11 +75,76 @@ namespace RadaTik.Controllers
                 return RedirectToAction("Login", "Account", new { area = "" });
             }
 
-            IReadOnlyList<UserNotification> items =
-                await _portalNotifications.ListAsync(user.Id, unreadOnly);
+            (int savedPageSize, string savedSort) = NotificationInbox.ReadPrefs(
+                Request.Cookies[NotificationInbox.PrefsCookieName]);
+            int resolvedPageSize = Request.Query.ContainsKey("pageSize")
+                ? NotificationInbox.NormalizePageSize(pageSize)
+                : savedPageSize;
+            string resolvedSort = Request.Query.ContainsKey("sort")
+                ? NotificationInbox.NormalizeSort(sort)
+                : savedSort;
+            Response.Cookies.Append(
+                NotificationInbox.PrefsCookieName,
+                NotificationInbox.WritePrefs(resolvedPageSize, resolvedSort),
+                new CookieOptions
+                {
+                    IsEssential = true,
+                    HttpOnly = true,
+                    Secure = Request.IsHttps,
+                    SameSite = SameSiteMode.Lax,
+                    Expires = DateTimeOffset.UtcNow.AddDays(180)
+                });
 
-            ViewBag.UnreadOnly = unreadOnly;
-            return View(items);
+            UserNotificationInboxPageData inboxPage = await _portalNotifications.ListPageAsync(
+                user.Id,
+                new UserNotificationInboxQuery
+                {
+                    UserId = user.Id,
+                    UnreadOnly = unreadOnly,
+                    Sort = resolvedSort,
+                    Type = type,
+                    Page = page,
+                    PageSize = resolvedPageSize,
+                    Query = q,
+                    When = when
+                });
+
+            DateTime utcNow = DateTime.UtcNow;
+            List<NotificationInboxItem> items = inboxPage.Rows.Select(n => new NotificationInboxItem
+            {
+                Id = n.Id,
+                Title = n.Title,
+                Message = n.Message,
+                IsRead = n.IsRead,
+                TypeLabel = NotificationInbox.TypeLabel(n.Type),
+                Icon = NotificationInbox.TypeIcon(n.Type),
+                Tone = NotificationInbox.TypeTone(n.Type),
+                WhenText = NotificationInbox.FormatWhen(n.CreatedAt, utcNow),
+                WhenTitle = NotificationInbox.FormatExact(n.CreatedAt),
+                DayGroup = NotificationInbox.DayGroupLabel(n.CreatedAt, utcNow)
+            }).ToList();
+
+            List<NotificationTypeChoice> typeChoices = inboxPage.TypeChoices.ToList();
+            return View(new NotificationInboxPage
+            {
+                Items = items,
+                UnreadOnly = unreadOnly,
+                Sort = inboxPage.NormalizedSort,
+                Query = inboxPage.NormalizedQuery,
+                When = inboxPage.NormalizedWhen,
+                Type = inboxPage.ActiveTypeValue,
+                TypeLabel = inboxPage.ActiveTypeLabel,
+                UnreadCount = typeChoices.Sum(c => c.Unread),
+                TotalCount = typeChoices.Sum(c => c.Count),
+                FilteredCount = inboxPage.FilteredCount,
+                Truncated = inboxPage.FilteredCount > items.Count,
+                Page = inboxPage.Page,
+                PageSize = inboxPage.PageSize,
+                TotalPages = inboxPage.TotalPages,
+                RangeStart = NotificationInbox.RangeStart(inboxPage.Page, inboxPage.PageSize, items.Count),
+                RangeEnd = NotificationInbox.RangeEnd(inboxPage.Page, inboxPage.PageSize, items.Count),
+                Types = typeChoices
+            });
         }
 
         [HttpGet]

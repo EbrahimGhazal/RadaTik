@@ -13,6 +13,7 @@ public sealed class UserNotificationInboxQuery
     public int? Type { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = NotificationInbox.DefaultPageSize;
+    public IReadOnlyCollection<string>? ExcludeKeys { get; init; }
 }
 
 public sealed class UserNotificationInboxPageData

@@ -10,6 +10,11 @@ public interface INotificationRequestDecisionService
         ClaimsPrincipal principal,
         CancellationToken ct = default);
 
+    Task<IReadOnlyDictionary<int, NotificationAcceptRejectCapabilities>> ResolveManyAsync(
+        IReadOnlyList<UserNotification> notifications,
+        ClaimsPrincipal principal,
+        CancellationToken ct = default);
+
     Task<NotificationRequestDecisionResult> AcceptAsync(
         UserNotification notification,
         ApplicationUser currentUser,

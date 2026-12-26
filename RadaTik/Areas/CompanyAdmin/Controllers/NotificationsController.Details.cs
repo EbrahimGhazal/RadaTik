@@ -76,7 +76,10 @@ public partial class NotificationsController
         bool showActionTriad = row.Type is
             NotificationType.ClientWalletTopUpRequestSubmitted or
             NotificationType.ClientTopUpSubmitted or
-            NotificationType.SpeedChangeRequestSubmitted;
+            NotificationType.SpeedChangeRequestSubmitted or
+            NotificationType.ClientJoinRequestSubmitted or
+            NotificationType.EmployeeJoinRequestSubmitted or
+            NotificationType.JoinRequestSubmitted;
 
         string displayTitle = row.Title;
         string displayMessage = row.Message;
@@ -246,6 +249,13 @@ public partial class NotificationsController
                 return Url.RouteUrl("company-join-requests", new { action = "Index", type = "Client" });
             case NotificationType.EmployeeJoinRequestSubmitted:
                 return Url.RouteUrl("company-join-requests", new { action = "Index", type = "Employee" });
+            case NotificationType.JoinRequestSubmitted:
+                {
+                    int? joinId = TryParseEntityId(notification.Key);
+                    return joinId.HasValue
+                        ? Url.RouteUrl("systemAdmin-joinRequests", new { action = "Details", id = joinId.Value })
+                        : Url.RouteUrl("systemAdmin-joinRequests");
+                }
             case NotificationType.PasswordResetRequested:
                 {
                     int? resetRequestId = TryParseEntityId(notification.Key);
@@ -327,6 +337,9 @@ public partial class NotificationsController
         NotificationType.ErpRewardPenaltyPending => "فتح المكافآت والعقوبات",
         NotificationType.ErpTaskAssigned => "فتح المهام",
         NotificationType.PasswordResetRequested => "إعادة تعيين كلمة المرور",
+        NotificationType.ClientJoinRequestSubmitted
+            or NotificationType.EmployeeJoinRequestSubmitted
+            or NotificationType.JoinRequestSubmitted => "فتح طلب الانضمام",
         NotificationType.SmartPayProofSubmitted => "فتح طلبات شام كاش للاعتماد",
         NotificationType.SmartPaySettled
             or NotificationType.SmartPayRejected => "فتح سجل شام كاش",

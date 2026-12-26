@@ -4,9 +4,13 @@ using Moq;
 using RadaTik.Data;
 using RadaTik.Models;
 using RadaTik.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 using RadaTik.Services.Clients;
 using RadaTik.Services.CollectionPoint;
+using RadaTik.Services.JoinRequests;
 using RadaTik.Services.Notifications;
+using RadaTik.Security;
 using Xunit;
 
 namespace RadaTik.Tests.Services;
@@ -40,6 +44,12 @@ public sealed class NotificationRequestDecisionServiceTests
         Assert.True(caps.CanReject);
         Assert.Equal("قبول", caps.AcceptLabel);
         Assert.Equal("رفض", caps.RejectLabel);
+
+        IReadOnlyDictionary<int, NotificationAcceptRejectCapabilities> many =
+            await sut.ResolveManyAsync(
+                [Note(NotificationType.ClientWalletTopUpRequestSubmitted, "ClientWalletTopUpRequestSubmitted:10")],
+                Principal());
+        Assert.True(many[1].CanAccept);
     }
 
     [Fact]
@@ -149,6 +159,71 @@ public sealed class NotificationRequestDecisionServiceTests
         Assert.False(caps.CanReject);
     }
 
+    [Fact]
+    public async Task ResolveAcceptRejectCapabilities_PendingClientJoin_AllowsCompanyAdmin()
+    {
+        await using ApplicationDbContext db = CreateDb();
+        db.Networks.Add(new Network { Id = 1, Name = "شبكة" });
+        db.JoinRequests.Add(new JoinRequest
+        {
+            Id = 21,
+            RequestType = JoinRequestType.Client,
+            FullName = "مشترك جديد",
+            Email = "join@example.com",
+            PhoneNumber = "0999000001",
+            NetworkId = 1,
+            Status = JoinRequestStatus.Pending,
+            CreatedDate = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        Mock<UserManager<ApplicationUser>> users = CreateUserManager();
+        users.Setup(m => m.FindByIdAsync("u1")).ReturnsAsync(new ApplicationUser
+        {
+            Id = "u1",
+            NetworkId = 1
+        });
+
+        NotificationRequestDecisionService sut = CreateSut(db, users: users.Object);
+        NotificationAcceptRejectCapabilities caps = await sut.ResolveAcceptRejectCapabilitiesAsync(
+            Note(NotificationType.ClientJoinRequestSubmitted, "ClientJoinRequestSubmitted:21"),
+            Principal(RoleNames.NetworkAdministrator));
+
+        Assert.True(caps.CanAccept);
+        Assert.True(caps.CanReject);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_PendingClientJoin_ApprovesRequest()
+    {
+        await using ApplicationDbContext db = CreateDb();
+        db.Networks.Add(new Network { Id = 1, Name = "شبكة" });
+        db.JoinRequests.Add(new JoinRequest
+        {
+            Id = 22,
+            RequestType = JoinRequestType.Client,
+            FullName = "مشترك جديد",
+            Email = "join2@example.com",
+            PhoneNumber = "0999000002",
+            NetworkId = 1,
+            Status = JoinRequestStatus.Pending,
+            CreatedDate = DateTime.UtcNow
+        });
+        UserNotification note = Note(NotificationType.ClientJoinRequestSubmitted, "ClientJoinRequestSubmitted:22");
+        db.UserNotifications.Add(note);
+        await db.SaveChangesAsync();
+
+        NotificationRequestDecisionService sut = CreateSut(db);
+        NotificationRequestDecisionResult result = await sut.AcceptAsync(
+            note,
+            new ApplicationUser { Id = "u1", NetworkId = 1 },
+            Principal(RoleNames.NetworkAdministrator));
+
+        Assert.Equal("تم قبول طلب الانضمام.", result.SuccessMessage);
+        Assert.Equal(JoinRequestStatus.Approved, (await db.JoinRequests.FindAsync(22))!.Status);
+        Assert.True((await db.UserNotifications.FindAsync(1))!.IsRead);
+    }
+
     private static Client SeedClient(ApplicationDbContext db)
     {
         Client client = new()
@@ -169,7 +244,8 @@ public sealed class NotificationRequestDecisionServiceTests
 
     private static NotificationRequestDecisionService CreateSut(
         ApplicationDbContext db,
-        IPermissionService? permissions = null)
+        IPermissionService? permissions = null,
+        UserManager<ApplicationUser>? users = null)
     {
         Mock<IPermissionService> permissionMock = new();
         permissionMock
@@ -182,7 +258,19 @@ public sealed class NotificationRequestDecisionServiceTests
             Mock.Of<ICollectionPointTopUpApprovalService>(),
             Mock.Of<IUserNotificationInboxService>(),
             permissions ?? permissionMock.Object,
-            Mock.Of<ISpeedChangeRequestExecutionService>());
+            Mock.Of<ISpeedChangeRequestExecutionService>(),
+            new JoinRequestNotificationDecisionService(
+                db,
+                users ?? CreateUserManager().Object,
+                Mock.Of<ISystemAdminPricingReadinessService>(),
+                NullLogger<JoinRequestNotificationDecisionService>.Instance));
+    }
+
+    private static Mock<UserManager<ApplicationUser>> CreateUserManager()
+    {
+        Mock<IUserStore<ApplicationUser>> store = new();
+        return new Mock<UserManager<ApplicationUser>>(
+            store.Object, null!, null!, null!, null!, null!, null!, null!, null!);
     }
 
     private static UserNotification Note(NotificationType type, string key) => new()

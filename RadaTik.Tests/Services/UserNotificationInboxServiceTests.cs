@@ -101,6 +101,51 @@ public sealed class UserNotificationInboxServiceTests
     }
 
     [Fact]
+    public async Task GetInboxPageAsync_WhenFilterKeepsRecentRows()
+    {
+        await using ApplicationDbContext db = CreateDb();
+        db.UserNotifications.AddRange(
+            Note(1, "u1", false, DateTime.UtcNow.AddDays(-40)),
+            Note(2, "u1", false, DateTime.UtcNow.AddHours(-2)));
+        await db.SaveChangesAsync();
+
+        UserNotificationInboxService sut = new(db);
+        UserNotificationInboxPageData recent = await sut.GetInboxPageAsync(new UserNotificationInboxQuery
+        {
+            UserId = "u1",
+            UnreadOnly = true,
+            When = "30d",
+            PageSize = 25
+        });
+
+        Assert.Equal(1, recent.FilteredCount);
+        Assert.Equal(2, recent.Rows[0].Id);
+        Assert.Equal("30d", recent.NormalizedWhen);
+    }
+
+    [Fact]
+    public async Task GetInboxPageAsync_ExcludeKeysHidesMatchingRows()
+    {
+        await using ApplicationDbContext db = CreateDb();
+        db.UserNotifications.AddRange(
+            Note(1, "u1", false),
+            Note(2, "u1", false));
+        await db.SaveChangesAsync();
+
+        UserNotificationInboxService sut = new(db);
+        UserNotificationInboxPageData page = await sut.GetInboxPageAsync(new UserNotificationInboxQuery
+        {
+            UserId = "u1",
+            UnreadOnly = true,
+            PageSize = 25,
+            ExcludeKeys = ["k1"]
+        });
+
+        Assert.Equal(1, page.FilteredCount);
+        Assert.Equal(2, page.Rows[0].Id);
+    }
+
+    [Fact]
     public async Task MarkReadManyAsync_MarksSelectedUnreadOnly()
     {
         await using ApplicationDbContext db = CreateDb();
@@ -117,15 +162,16 @@ public sealed class UserNotificationInboxServiceTests
         Assert.Equal(0, await sut.GetUnreadCountAsync("u1"));
     }
 
-    private static UserNotification Note(int id, string userId, bool isRead) => new()
+    private static UserNotification Note(int id, string userId, bool isRead, DateTime? createdAt = null) => new()
     {
         Id = id,
         UserId = userId,
+        Key = $"k{id}",
         Title = $"t{id}",
         Message = "m",
         Type = NotificationType.ClientTopUpSubmitted,
         IsRead = isRead,
-        CreatedAt = DateTime.UtcNow.AddMinutes(-id)
+        CreatedAt = createdAt ?? DateTime.UtcNow.AddMinutes(-id)
     };
 
     private static ApplicationDbContext CreateDb()

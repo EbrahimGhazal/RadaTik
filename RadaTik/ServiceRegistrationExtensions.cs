@@ -225,6 +225,7 @@ internal static class ServiceRegistrationExtensions
         services.AddScoped<Services.ClientPortal.IClientPortalRenewalPageService, Services.ClientPortal.ClientPortalRenewalPageService>();
         services.AddScoped<Services.CollectionPoint.ICollectionPointTopUpApprovalService, Services.CollectionPoint.CollectionPointTopUpApprovalService>();
         services.AddScoped<Services.Notifications.IUserNotificationInboxService, Services.Notifications.UserNotificationInboxService>();
+        services.AddScoped<Services.JoinRequests.IJoinRequestNotificationDecisionService, Services.JoinRequests.JoinRequestNotificationDecisionService>();
         services.AddScoped<Services.Notifications.INotificationRequestDecisionService, Services.Notifications.NotificationRequestDecisionService>();
         services.AddScoped<Services.Profiles.IProfileImportPricingService, Services.Profiles.ProfileImportPricingService>();
         services.AddScoped<Services.Profiles.IProfileExcelImportService, Services.Profiles.ProfileExcelImportService>();

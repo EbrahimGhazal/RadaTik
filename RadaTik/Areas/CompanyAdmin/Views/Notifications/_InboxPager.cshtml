@@ -2,14 +2,16 @@
 @{
     int pageStart = Math.Max(1, Model.Page - 2);
     int pageEnd = Math.Min(Model.TotalPages, Model.Page + 2);
-    string InboxUrl(int pageNumber) => Url.RouteUrl("networkManager-notifications", new
+    string inboxRoute = ViewData["InboxRoute"] as string ?? "networkManager-notifications";
+    string InboxUrl(int pageNumber) => Url.RouteUrl(inboxRoute, new
     {
         unreadOnly = Model.UnreadOnly,
         sort = Model.Sort,
         type = Model.Type,
         page = pageNumber,
         pageSize = Model.PageSize,
-        q = Model.Query
+        q = Model.Query,
+        when = Model.When
     }) ?? "/networkManager/notifications";
 }
 
